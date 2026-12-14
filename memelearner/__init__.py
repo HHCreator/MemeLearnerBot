@@ -14,6 +14,9 @@ apps learn them from it. Other apps only need what is in this file.
     memelearner.watching()                  # what the model wasn't sure of yet
     memelearner.accept("绷不住了", meaning="笑得忍不住了")   # a candidate becomes a meme
     memelearner.reject("下路")              # not a meme: never list it again
+    memelearner.write_uses()                # a model writes when and how each meme is said
+    memelearner.say("TheShy 一级被抓送了两个")  # a few danmu lines with the memes that fit it
+    memelearner.rate(said, 0, "funny")      # its first line was funny: say more like it
 
 A meme is a dict:
 
@@ -26,9 +29,13 @@ A meme is a dict:
      "sources": ["https://www.bilibili.com/video/BV17XxP6CE7n"],   videos those came from
      "variants": [],                   other ways the same meme is written: lookup() and
                                        find() find it by any (超威同意了: chovy同意了 ...)
-     "source": None}                   the meme it comes from, and how the judge knows:
+     "source": None,                   the meme it comes from, and how the judge knows:
                                        {"phrase": "我们是冠军", "how": "learned"} for
                                        我们是路边 (see store.py), or None
+     "use": None}                      when and how it is said, once write_uses() did:
+                                       {"when": ["打得烂"], "tone": "骂", "how": "...",
+                                       "template": "XX出", "who": "选手", "by": "...",
+                                       "of": "...", "checked": False} (see uses.py), or None
 
 A candidate is a short danmu that many people send on their own, with how new it is, its
 numbers, its variants (the same meme written differently: variants.py), its pattern
@@ -51,7 +58,8 @@ API_VERSION = 3  # 2: a candidate is a phrase people send on their own, new or n
 #                 3: a meme written in more than one way is one meme, with its "variants"
 
 __all__ = ["memes", "lookup", "find", "candidates", "learn", "judge", "explain", "watching",
-           "accept", "reject", "forget", "ModelUnavailable", "API_VERSION"]
+           "accept", "reject", "forget", "write_uses", "say", "rate", "ModelUnavailable",
+           "API_VERSION"]
 
 
 def candidates(game=None):
@@ -166,3 +174,56 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
                         examples=[example["text"] for example in examples],
                         sources=[urls[e["video"]] for e in examples if urls.get(e["video"])],
                         note=note)
+
+
+def write_uses(phrases=None, again=False, model=None, quiet=False):
+    """Have a model write when and how each learned meme is said, and where a name goes in
+    it: the "use" of a meme (see uses.py), which a bot that says memes by itself picks memes
+    by. Only the memes that need one get one: those without a use, and those whose meaning,
+    notes or variants changed since; again=True writes again every use the model wrote, and
+    phrases only those memes' (again, too). A use you changed or ticked on the page
+    (py -m memelearner uses) is never written again. It takes a few seconds per meme.
+
+    model: as for judge(), with qwen3:14b standing in when an online one can't be reached.
+    Returns {"written": [phrase, ...], "failed": [phrase, ...], "kept": the number that
+    needed none, "model", "spent"} (uses.write()). Raises ModelUnavailable when no model can
+    be asked (the uses written until then are kept), and ValueError when data/occasions.txt
+    can't be read or a phrase isn't a learned meme. quiet: print nothing.
+    """
+    from . import uses
+    with contextlib.redirect_stdout(io.StringIO()) if quiet else contextlib.nullcontext():
+        return uses.write(phrases, again, model)
+
+
+def say(situation, count=5, game=None, model=None, quiet=False):
+    """A few danmu lines that say the learned memes fitting what is going on in a match
+    (situation, a sentence like "TheShy 一级被抓送了两个"), the way people in the danmu would.
+    A model judges the moment (its occasions, its game and the people in it); the memes whose
+    use fits it are drawn, those about someone in it most; the model writes up to count
+    short lines with them; and each line is checked to say its meme as learned, or on its
+    template with a name from the moment (see saying.py). Nothing is made up: a line that
+    doesn't say a learned meme is left out. It takes a few seconds, and the same moment gets
+    other lines next time.
+
+    game: the game it is in (lol, valorant ...), when the model mustn't judge that; model:
+    as for judge(), with qwen3:14b standing in when an online one can't be reached. Returns
+    {"situation", "when": its occasions, "game", "names": the people in it, "lines": [{"line",
+    "meme", "template", "name"}], "rejected": the lines left out and why, "drawn", "model",
+    "spent", "why": why there are no lines, or ""} (saying.say()). Raises ModelUnavailable
+    when no model can be asked, and ValueError when situation is empty or
+    data/occasions.txt can't be read. quiet: print nothing (it says so when a model stands
+    in for another).
+    """
+    from . import saying
+    with contextlib.redirect_stdout(io.StringIO()) if quiet else contextlib.nullcontext():
+        return saying.say(situation, count, game, model)
+
+
+def rate(said, index, rating):
+    """Rate line number index (from 0) of what say() returned (said): "funny" (好笑) or
+    "wrong" (用错了), or "" to take your rating back. say() goes by your ratings from then
+    on: the memes you rated funny in such moments come more often, with those lines for the
+    model to go by, and the ones you said were wrong less, with those lines not to. They are
+    kept in data/said.json. Returns the line as kept, or None when taken back."""
+    from . import saying
+    return saying.rate(said, index, rating)

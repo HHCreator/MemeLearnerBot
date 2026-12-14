@@ -17,6 +17,10 @@
     py -m memelearner live-phrases             the phrases in the last recording, and which are new
     py -m memelearner report                   the report in your browser: mark, decide, then 完成
     py -m memelearner live-report              live-phrases, judge and explain, then the report
+    py -m memelearner uses                     a model writes when and how each meme is said
+    py -m memelearner say "TheShy 一级被抓送了两个"   a few danmu lines with the memes that fit
+    py -m memelearner say                      the page: say what's going on, rate the lines
+    py -m memelearner live-say https://live.bilibili.com/6   say lines by itself as a room goes on
     py -m memelearner sources 阿一古 --explain   which search engines and wikis explain some memes
     py -m memelearner auto start               run by itself for days (Windows Task Scheduler)
     py -m memelearner auto extend --days 4     ... for 4 days from its start instead
@@ -24,7 +28,7 @@
 
 py surf.py is short for learn, with the same options (py -m memelearner learn --help), and
 learn --judge also judges what it found (learn --explain then also reads videos that explain
-the memes, and judges them again). candidates, watching, memes, lookup and find take
+the memes, and judges them again). candidates, watching, memes, lookup, find and say take
 --json to print JSON for another program (UTF-8) instead of lines for people, in the shapes
 __init__.py describes; lookup exits with 1 when the phrase isn't a learned meme. With
 MEMELEARNER_LOG set to a file, what a command prints goes to that file too (and only there
@@ -38,7 +42,7 @@ import sys
 import time
 
 from . import (ModelUnavailable, accept, auto, candidates, explainers, find, forget, judging,
-               lookup, meanings, memes, nicknames, reject, store, surf, watching, web)
+               livesay, lookup, meanings, memes, nicknames, reject, store, surf, watching, web)
 
 
 def _print_json(value):
@@ -315,6 +319,80 @@ def _report(args):
     result = report.run(not args.no_browser)
     if result:
         print("\n".join(review.summary(result)))
+
+
+def _uses(args):
+    """The model writes the uses of the memes that need one, then the page opens."""
+    from . import uses
+    if not args.no_model:
+        try:
+            with judging.awake():  # a few seconds a meme: Windows mustn't sleep meanwhile
+                result = uses.write(args.phrases or None, args.again, args.model)
+        except ValueError as error:  # occasions.txt, or a phrase that isn't learned
+            sys.exit(str(error))
+        except ModelUnavailable as error:
+            print(f"Couldn't ask a model: {error}.")
+            if args.no_page:
+                sys.exit(1)
+            print("So the page shows the uses written before.")
+        else:
+            print(uses.summary(result))
+    if args.no_page:
+        return
+    print()
+    try:
+        page = uses.UsesPage(args.port)
+    except OSError as error:
+        sys.exit(f"Couldn't open the page on port {args.port}: {error}")
+    result = page.run(not args.no_browser)
+    if result:
+        print(f"Of {result['memes']} memes, {result['uses']} have a use, and you checked "
+              f"{result['checked']}.")
+
+
+def _say(args):
+    """A few lines with the memes that fit what's going on; with nothing said about, the page
+    to say and rate them."""
+    from . import saying
+    if not args.situation:
+        try:
+            page = saying.SayPage(args.port, args.model)
+        except OSError as error:
+            sys.exit(f"Couldn't open the page on port {args.port}: {error}")
+        result = page.run(not args.no_browser)
+        if result:
+            print(f"It said {result['lines']} lines in {result['said']} moments; you rated "
+                  f"{result['funny']} funny and {result['wrong']} wrong (kept in "
+                  f"{saying.SAID_FILE}).")
+        return
+    try:
+        result = saying.say(" ".join(args.situation), args.count, args.game, args.model)
+    except ValueError as error:  # nothing said, occasions.txt, a count that can't be
+        sys.exit(str(error))
+    except ModelUnavailable as error:
+        print(f"Couldn't ask a model: {error}.")
+        sys.exit(1)
+    if args.json:
+        _print_json(result)
+    else:
+        print(saying.show(result))
+
+
+def _live_say(args):
+    """Listen to a live room and say lines that fit what is going on, until Ctrl+C."""
+    from . import bilibili, live
+    try:
+        until = live.end_time(args.until, args.hours)
+        livesay.run(args.room, args.count, args.every, args.port, args.model, args.game, until)
+    except ValueError as error:  # the room, the time, the count, occasions.txt, said.json
+        sys.exit(str(error))
+    except live.NeedBrotli as error:
+        sys.exit(str(error))
+    except (bilibili.Error, bilibili.Blocked, KeyError, TypeError) as error:
+        sys.exit(f"Couldn't open the live room: {error!r}")
+    except OSError as error:
+        sys.exit(f"Couldn't listen on port {args.port} ({error}): is it saying lines in another "
+                 "window already? Close that one, or give another --port")
 
 
 def _live_report(args):
@@ -670,6 +748,58 @@ def parser():
     whole.add_argument("--no-audio", action="store_true",
                        help="don't hear the videos, even with Whisper installed")
     whole.set_defaults(run=_live_report)
+
+    said = sub.add_parser("uses", help="a model writes when and how each learned meme is "
+                          "said, then a page opens to look through them")
+    said.add_argument("phrases", nargs="*", metavar="PHRASE",
+                      help="only these memes, written again (default: every meme that needs "
+                      "a use)")
+    said.add_argument("--again", action="store_true",
+                      help="write again every use the model wrote (the ones you checked stay)")
+    said.add_argument("--no-model", action="store_true",
+                      help="ask no model: only open the page")
+    said.add_argument("--no-page", action="store_true",
+                      help="only write the uses: don't open the page")
+    _report_options(said, "the model that writes the uses (default %(default)s; "
+                    f"{judging.LOCAL_MODEL} when it can't be reached)")
+    said.set_defaults(run=_uses)
+
+    speak = sub.add_parser("say", help="a few danmu lines with the learned memes that fit what "
+                           "is going on in a match; without it, the page to say and rate them")
+    speak.add_argument("situation", nargs="*", metavar="WHAT",
+                       help="what is going on in the match, in a sentence (no quotes needed); "
+                       "leave it out to open the page")
+    speak.add_argument("-n", "--count", type=int, default=5, metavar="N",
+                       help="lines to say, at most (default %(default)s)")
+    speak.add_argument("--game", choices=sorted(judging.GAMES),
+                       help="the game it is in (default: the model tells from what you wrote)")
+    speak.add_argument("--json", action="store_true",
+                       help="print what it said as JSON for another program (UTF-8)")
+    _report_options(speak, "the model that judges what's going on and writes the lines "
+                    f"(default %(default)s; {judging.LOCAL_MODEL} when it can't be reached)")
+    speak.set_defaults(run=_say)
+
+    chime = sub.add_parser("live-say", help="listen to a live room and say a few lines that "
+                           "fit what is going on every so often, for the translator's overlay "
+                           "to show (only reads: sends nothing)")
+    chime.add_argument("room", help="the room's link or number, like "
+                       "https://live.bilibili.com/6")
+    chime.add_argument("-n", "--count", type=int, default=livesay.COUNT, metavar="N",
+                       help="lines to say each time, at most (default %(default)s)")
+    chime.add_argument("--every", type=float, default=livesay.EVERY, metavar="S",
+                       help="seconds between two looks at the danmu (default %(default)s)")
+    chime.add_argument("--port", type=int, default=livesay.PORT, metavar="N",
+                       help="where the overlay asks for the lines, on this computer only "
+                       "(default %(default)s)")
+    chime.add_argument("--game", choices=sorted(judging.GAMES),
+                       help="the game the room shows (default: the model tells from the danmu)")
+    chime.add_argument("--until", metavar="HH:MM",
+                       help="stop at this time on this computer's clock, like 22:55")
+    chime.add_argument("--hours", type=float, metavar="N", help="stop after N hours")
+    chime.add_argument("--model", default=judging.MODEL,
+                       help="the model that tells what is going on and writes the lines "
+                       f"(default %(default)s; {judging.LOCAL_MODEL} when it can't be reached)")
+    chime.set_defaults(run=_live_say)
 
     look = sub.add_parser("sources", help="ask every search engine and wiki about some "
                           "phrases, to see which ones explain memes from this computer")
