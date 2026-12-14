@@ -604,6 +604,9 @@ py -m memelearner explain 阿一古 --video https://b23.tv/xxxx   # this video e
 py surf.py --explain                         # read Bilibili, judge, read explainers, judge again
 ```
 
+A sentence template (人类XX) isn't looked up: no title names it the way it is written, so
+the judge goes by its lines and by what people put in XX instead.
+
 For each phrase it:
 
 1. **Finds** videos whose titles name the phrase (or a variant). They come from the links
