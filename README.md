@@ -302,7 +302,8 @@ The bot finds, judges and learns a meme as one group: the candidate is its most 
 phrase, with the others as its `variants`; the judge sees them all, with who the names in
 them are; the report shows it as one row, so you decide once; and `memes.json` keeps it as
 one entry with its `variants`. A new variant of a learned meme (ruler同意了, once
-超威同意了 is learned) says so in the report, and Add puts it into that meme. A meme found
+超威同意了 is learned; chovy这把同意了 on its skeleton; 水杯翻了 on a template learned with
+other words in XX, 「XX翻了」) says so in the report, and Add puts it into that meme. A meme found
 as more than one candidate is still one row: the same phrase in two games' danmu (笑嘻了
 in LoL's and in Valorant's, which says so under it), two new variants of one learned meme
 (多兰好兄弟 and 兰子好兄弟 of 好兄弟), or two candidates the rules above put together; the
@@ -726,8 +727,15 @@ found (a video, a web page, a line or a learned meme says so) or only guessed. U
 meme's meaning, 解释来源 says where it comes from: the video or web page that explains it
 (with its link), a line explaining it (观众弹幕里的解释), the learned meme it is, or else the
 model (模型猜的, or 模型猜的，盲测通过 when it passed its blind test); 没查到解释 marks a
-meme the bot looked up and found nothing that explains. You fill in, once for the whole
-meme:
+meme the bot looked up and found nothing that explains.
+
+A sentence template the bot found (「我们是XX」) is one row too: under it, as buttons, what
+people put in XX, with how many sent each (冠军 9, 路边 6, 马桶 4), and what you learned or
+turned down on it before (以前定过的：谁（拒过）); click off what isn't this meme. A template
+with a learned meme on it (「高手不赢XX」 with 高手不赢第一把) says so: Add learns it as a meme
+of its own, and if it is the same meme, `regroup` proposes putting the two together.
+Copypasta (a long line many people send) is one row with its other versions under it. You
+fill in, once for the whole meme:
 
 - **Mark**: how right the answer is: Correct, Half correct, Correct, no meaning, No point,
   Wrong, or I don't know.
@@ -752,9 +760,18 @@ empty again. Click **完成** when you're done. The bot then:
   Two memes never come from each other: of two guesses that would, neither is kept. A new
   variant of a learned meme goes into that meme, which keeps its meaning (merged with My
   meaning, if you wrote one).
+- learns a template marked Add as one meme: under the line most people send of the ones
+  you left on (我们是冠军), with the others as its variants, the template as its
+  `skeletons` and what was put in XX as its `fills`; its `slot` is 谁 (anyone the bot knows
+  by name goes in) when names are half of its people, else 词 (only the words it was seen
+  with). The lines you clicked off go in its `apart`. A line on it later with a word it
+  wasn't seen with (我们是饭桶) is a new variant of it in the report, for you to say.
 - turns down the ones marked Not a meme, with their variants, and My meaning as the reason.
   The judge is shown it for phrases that look alike, so a cheer like ig加油 isn't taken for
-  a meme again.
+  a meme again. A template marked Not a meme is turned down whole, as a pattern
+  (`"rejected": {"我们是XX": {...}}`), so no line on it is listed again (ig加油 once is
+  enough for blg加油 and 加油啊ig); if you clicked some of its lines off, only the others
+  are turned down, one by one.
 - leaves Not sure yet and the rest for the next report.
 - scores the model from your Marks, as on the first scorecard: Correct 1, Half correct and
   Correct, no meaning ½, No point 0, Wrong −1, I don't know not counted; an answer counts

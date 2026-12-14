@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
+import memelearner
 from memelearner import cli, explainers, judging, meanings, review, store, surf
 from tests import test_judge
 
@@ -305,6 +306,126 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(sorted(row["phrase"] for row in review.rows(last)),
                          sorted(["正义必胜", "怎么翻", "神中神", "fpx"]))  # none of them again
 
+    TEMPLATE = {"kind": "template", "pattern": "我们是XX", "people": 22, "alone": 0.8,
+                "fills": [{"fill": fill, "phrase": "我们是" + fill, "people": n, "known": fill == "谁"}
+                          for fill, n in (("冠军", 9), ("路边", 6), ("马桶", 4), ("谁", 3))]}
+
+    def write_template(self):
+        """A run with the template 「我们是XX」 as the finder lists it: 我们是冠军 9 people,
+        我们是路边 6, 我们是马桶 4, and 我们是谁 3, which you turned down before. Its row."""
+        store.reject("我们是谁", "an everyday question")
+        self.write_run(more={"我们是XX": (["我们是冠军！", "我们是路边", "这把我们是冠军了吧"],
+                                         ["我们是冠军", "我们是路边啊兄弟们", "我们是马桶"])},
+                       found={"我们是XX": self.TEMPLATE},
+                       variants={"我们是XX": [(f["phrase"], f["people"])
+                                              for f in self.TEMPLATE["fills"]]})
+        return next(row for row in review.rows() if row["shape"] == "template")
+
+    def test_a_template_is_one_row_and_add_learns_it_as_one_meme_on_its_skeleton(self):
+        row = self.write_template()
+        self.assertEqual((row["phrase"], row["pattern"], row["people"], row["learned"]),
+                         ("我们是XX", "我们是XX", 22, None))
+        self.assertEqual(row["variants"], [  # its lines, with what they put in XX
+            {"phrase": "我们是冠军", "people": 9, "fill": "冠军"},
+            {"phrase": "我们是路边", "people": 6, "fill": "路边"},
+            {"phrase": "我们是马桶", "people": 4, "fill": "马桶"}])
+        self.assertEqual(row["settled"], [{"fill": "谁", "phrase": "我们是谁", "people": 3,
+                                           "learned": ""}])  # turned down before: not again
+        self.assertEqual(row["names"], [])  # its XX is no name
+        rows = review.rows()
+        review.choose(rows, row["key"], "decision", "Add")
+        review.choose(rows, row["key"], "apart", ["我们是路边"])  # another meme: 自嘲
+        result = review.finish(rows)
+        meme = store.load()["memes"]["我们是冠军"]  # the line most people send of those kept
+        self.assertEqual((meme["variants"], meme["apart"], meme["skeletons"], meme["slot"],
+                          meme["fills"]),
+                         (["我们是马桶"], ["我们是路边"], ["我们是XX"], "词", ["冠军", "马桶"]))
+        self.assertEqual([(a["phrase"], a["template"], a["variants"]) for a in result["added"]],
+                         [("我们是冠军", "我们是XX", ["我们是马桶"])])
+        self.assertIn("    on its template 我们是XX", review.summary(result))
+        self.assertNotIn("我们是XX", [r["phrase"] for r in review.rows()])  # learned
+        # Found by its lines; not the one you clicked off, nor a word it wasn't seen with
+        self.assertEqual([(m["phrase"], m["match"]["how"]) for m in memelearner.find("我们是马桶")],
+                         [("我们是冠军", "whole")])
+        self.assertEqual(memelearner.find("我们是路边", unsure=True), [])
+        self.assertEqual([m["match"]["how"] for m in memelearner.find("我们是饭桶", unsure=True)],
+                         ["context"])
+        # ... which the report offers as a new variant of it, for you to say
+        self.write_run(more={"我们是饭桶": (["我们是饭桶", "我们是饭桶！"], ["我们是饭桶啊"])})
+        self.assertEqual(next(row["learned"]["phrase"] for row in review.rows()
+                              if row["phrase"] == "我们是饭桶"), "我们是冠军")
+
+    def test_not_a_meme_turns_a_template_down_whole_unless_you_clicked_lines_off(self):
+        row = self.write_template()
+        rows = review.rows()
+        review.choose(rows, row["key"], "decision", "Not a meme")
+        review.choose(rows, row["key"], "note", "大家随便造句")
+        result = review.finish(rows)
+        lines = ["我们是冠军", "我们是路边", "我们是马桶"]
+        self.assertEqual(result["rejected"], [{"phrase": "我们是XX", "reason": "大家随便造句",
+                                               "variants": lines, "pattern": True}])
+        self.assertEqual(store.load()["rejected"]["我们是XX"]["phrases"], sorted(lines))
+        self.assertNotIn("我们是冠军", store.load()["rejected"])  # the template holds them
+        self.assertIn("  - 我们是XX (the whole template: no line on it is listed again) "
+                      "(大家随便造句)", review.summary(result))
+        self.assertNotIn("我们是XX", [r["phrase"] for r in review.rows()])
+        # With a line clicked off, only the others are turned down, one by one
+        store.forget("我们是XX")
+        rows = review.rows()
+        review.choose(rows, row["key"], "decision", "Not a meme")
+        review.choose(rows, row["key"], "apart", ["我们是冠军"])
+        result = review.finish(rows)
+        rejected = store.load()["rejected"]
+        self.assertEqual(sorted(rejected), ["我们是谁", "我们是路边", "我们是马桶"])
+        self.assertEqual(result["rejected"][0]["pattern"], False)
+        self.assertIn("    only its lines: 我们是路边, 我们是马桶", review.summary(result))
+        # All clicked off: nothing to learn or turn down, so it is left
+        store.forget("我们是路边")
+        store.forget("我们是马桶")
+        rows = review.rows()
+        review.choose(rows, row["key"], "decision", "Add")
+        review.choose(rows, row["key"], "apart", ["我们是冠军", "我们是路边", "我们是马桶"])
+        result = review.finish(rows)
+        self.assertEqual((result["added"], result["rejected"]), ([], []))
+        self.assertIn({"phrase": "我们是XX", "decision": "Add"}, result["left"])
+
+    def test_a_new_word_on_a_learned_template_is_a_new_variant_of_it(self):
+        store.accept("桌子翻了", meaning="比赛太离谱，气得掀桌子", variants=["椅子翻了"],
+                     skeletons=["XX翻了"], slot="词", fills=["桌子"])
+        store.accept("wei出", meaning="让 wei 出来", skeletons=["XX出"], slot="谁")
+        cup = (["水杯翻了", "水杯翻了！"], ["水杯翻了啊", "我的水杯翻了"])
+        self.write_run(more={"水杯翻了": cup, "chovy出": (["chovy出"], ["chovy出！"]),
+                             "装备出": (["装备出"], ["装备出了"])})
+        by = {row["phrase"]: row for row in review.rows()}
+        self.assertEqual(by["水杯翻了"]["learned"]["phrase"], "桌子翻了")
+        self.assertEqual(by["chovy出"]["learned"]["phrase"], "wei出")  # a name: it takes it
+        self.assertIsNone(by["装备出"]["learned"])  # no name: not that meme
+        rows = review.rows()
+        review.choose(rows, "lol:水杯翻了", "decision", "Add")
+        review.finish(rows)
+        meme = store.load()["memes"]["桌子翻了"]
+        self.assertEqual((meme["variants"], meme["fills"]), (["椅子翻了", "水杯翻了"], ["桌子"]))
+        self.assertEqual([(m["phrase"], m["match"]["how"]) for m in memelearner.find("水杯翻了")],
+                         [("桌子翻了", "whole")])
+
+    def test_copypasta_is_one_row_with_its_other_versions(self):
+        long = "每一把都当最后一把然后就也不要怕输"
+        self.write_run(more={long: ([long, long + "！"], [long])},
+                       variants={long: [("每一把都当最后一把 然后就也不要怕输了", 2)]},
+                       found={long: {"kind": "copypasta", "alone": None}})
+        row = next(row for row in review.rows() if row["shape"] == "copypasta")
+        self.assertEqual((row["phrase"], row["variants"]),
+                         (long, [{"phrase": "每一把都当最后一把 然后就也不要怕输了", "people": 2}]))
+        rows = review.rows()
+        review.choose(rows, row["key"], "decision", "Add")
+        review.finish(rows)
+        self.assertEqual(store.load()["memes"][long]["variants"], ["每一把都当最后一把然后就也不要怕输了"])
+        # A copy with a few characters changed is a new version of it
+        copy = "每一把都当成最后一把然后就不要怕输了吧"
+        self.write_run(more={copy: ([copy], [copy])}, found={copy: {"kind": "copypasta"}})
+        self.assertEqual(next(row["learned"]["phrase"] for row in review.rows()
+                              if row["phrase"] == copy), long)
+
     def test_where_a_meme_comes_from_is_shown_and_kept_as_far_as_your_mark_lets_it(self):
         store.accept("我们是冠军", meaning="庆祝夺冠的口号", note="我们是路边是从它变来的")
         self.model.answers_for["deepseek-r1:14b"] = {
@@ -417,6 +538,7 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(list(data["marks"]), list(review.MARKS))
         self.assertEqual((data["rows"][0]["games"], data["games"]["valorant"]),
                          (["lol"], judging.GAMES["valorant"]))  # a meme in two games says so
+        self.assertEqual((data["rows"][0]["shape"], data["rows"][0]["settled"]), ("", []))
 
     def test_the_page_is_only_served_through_its_link_and_done_stops_the_bot(self):
         rows = review.rows()

@@ -774,8 +774,10 @@ def names_in(candidate):
     """The names in a candidate and its variants, each once, with who they are by the
     nickname table as it is now: [{"name", "player"}]. First the ones the finder saw
     (variants.groups(): 兰子 too, where other names go), then any it didn't: a nickname you
-    added to the table since. Not a word in letters alone (ggg): it's no name."""
-    phrases = [candidate["phrase"]] + [v["phrase"] for v in candidate.get("variants") or []]
+    added to the table since. Not a word in letters alone (ggg): it's no name, nor a
+    template's XX (its lines say what goes in it)."""
+    phrases = ([] if candidate.get("kind") == "template" else [candidate["phrase"]]) + \
+        [v["phrase"] for v in candidate.get("variants") or []]
     found = [name["name"] for name in candidate.get("names") or []]
     found += [name for phrase in phrases if not variants.only_names(phrase)
               for name, _ in variants.names(phrase)]
@@ -788,12 +790,26 @@ def names_in(candidate):
 
 
 def same_memes(candidates, data=None):
-    """{"game:phrase": the learned memes each candidate is the same meme as} (variants.py)."""
+    """{"game:phrase": the learned memes each candidate is the same meme as}: by the variant
+    rules (variants.py), then by the learned memes' skeletons the whole line is
+    (skeletons.Matcher.same(): chovy这把同意了 is 超威同意了 on 「XX同意了」, a copy of a
+    learned copypasta, 水杯翻了 a new fill of 「XX翻了」), unless the meme's "apart" holds it.
+    Not a template: the lines on it may be several memes (我们是冠军, 我们是路边)."""
+    from . import skeletons  # here: skeletons.py imports meanings.py, which imports this
     data = store.load() if data is None else data
-    return variants.learned_of(
+    alone = [c for c in candidates if c.get("kind") != "template"]
+    found = variants.learned_of(
         {f"{c['game']}:{c['phrase']}": [c["phrase"]] + [v["phrase"] for v in
                                                          c.get("variants") or []]
-         for c in candidates}, data["memes"])
+         for c in alone}, data["memes"])
+    if data["memes"]:
+        matcher = skeletons.Matcher(data["memes"], rejected=data.get("rejected") or ())
+        for c in alone:
+            for phrase in matcher.same(c["phrase"]):
+                hits = found.setdefault(f"{c['game']}:{c['phrase']}", [])
+                if phrase not in hits:
+                    hits.append(phrase)
+    return found
 
 
 def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None,

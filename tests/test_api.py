@@ -185,6 +185,27 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual((memelearner.lookup("阿一古"), store.accept("阿一古")["meme_when"]),
                          (None, ""))
 
+    def test_a_template_learned_keeps_its_skeleton_and_what_went_in_it(self):
+        store.accept("桌子翻了", variants=["椅子翻了"], skeletons=["XX翻了"], slot="词",
+                     fills=["桌子", "椅子"])
+        entry = store.load()["memes"]["桌子翻了"]
+        self.assertEqual((entry["skeletons"], entry["slot"], entry["fills"]),
+                         (["XX翻了"], "词", ["桌子", "椅子"]))
+        # Learned again: what is new is added, and its slot stays as it was
+        store.accept("桌子翻了", skeletons=["XX翻了", "XX又翻了"], slot="谁", fills=["水杯"])
+        entry = store.load()["memes"]["桌子翻了"]
+        self.assertEqual((entry["skeletons"], entry["slot"], entry["fills"]),
+                         (["XX翻了", "XX又翻了"], "词", ["桌子", "椅子", "水杯"]))
+        # Folded into another meme, they come along
+        store.accept("掀桌", variants=["桌子翻了"])
+        entry = store.load()["memes"]["掀桌"]
+        self.assertEqual((entry["skeletons"], entry["slot"], entry["fills"]),
+                         (["XX翻了", "XX又翻了"], "词", ["桌子", "椅子", "水杯"]))
+        self.assertEqual([m["phrase"] for m in memelearner.find("水杯又翻了")], ["掀桌"])
+        # Without a skeleton, none of them
+        store.accept("阿一古")
+        self.assertNotIn("slot", store.load()["memes"]["阿一古"])
+
     def test_find_prefers_longer_memes_and_whole_words(self):
         for phrase in ["绷不住了", "不住", "yyds", "下饭"]:
             memelearner.accept(phrase)

@@ -411,6 +411,29 @@ class Matcher:
             how = INSIDE
         return (start, end, phrase, skeleton, fills, how)
 
+    def same(self, text):
+        """The learned memes a whole line is (mood words at its end aside), each once, the
+        surest first: [phrase]. The meme as it is, or on a skeleton filled the way it takes
+        (chovy这把同意了 is 超威同意了), a copy of a long one with a few characters changed,
+        or a skeleton of its own in memes.json (a template learned whole: review.py) whose
+        slot for a word (词) holds one it wasn't seen with (水杯翻了 on 「XX翻了」, learned
+        with 桌子 and 椅子): a new fill, for you to say. Not a meme only inside the line, nor
+        one whose slot for someone holds what isn't a name, nor a use's template (我们是区's
+        「我们是XX」 takes no new word: 我们是路边 is another meme)."""
+        chars, cuts = prepare(text, self.keep)
+        found = []
+        for start, end, phrase, skeleton, fills, how in self._found(chars, cuts):
+            if how == COPYPASTA:
+                whole = end - start >= COPY_SHARE * len(chars)
+            else:
+                whole = start == 0 and all(char in PARTICLES for char in chars[end:])
+            new = [n for n, fill in fills if not skeleton.slots[n].takes(fill, self.names)]
+            if whole and (how in (WHOLE, COPYPASTA) or how == CONTEXT and new and
+                          self.memes[phrase].get("skeletons") and
+                          all(skeleton.slots[n].kind == WORD for n in new)):
+                found.append((RANK[how], phrase))
+        return list(dict.fromkeys(phrase for _, phrase in sorted(found, key=lambda f: f[0])))
+
     def every(self, text):
         """Every match in a line, overlapping ones too, in the order they start (the longest
         first): [{"phrase", "how", "fills": [(slot number, fill), ...], "piece": the part of

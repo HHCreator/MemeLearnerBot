@@ -206,12 +206,15 @@ def _merge(old, new):
 
 
 def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), note="",
-           variants=(), apart=(), source=None, when="", plain_share=None):
+           variants=(), apart=(), source=None, when="", plain_share=None, skeletons=(),
+           slot="", fills=()):
     """Learn a phrase as a meme; returns it. Accepting it again updates it: a meaning or an
     English gloss given replaces the old one, and games, examples and sources are added.
     note: your own note on it, kept word for word in its "notes" (meanings.py merges it
     with the meaning; the meaning given here is the merged one). when, plain_share: the
     judge's, kept as "meme_when" and "plain_share" (judging.judge()), replacing the old ones.
+    skeletons, slot, fills: a sentence template it is (我们是XX), what its slot takes (谁 or
+    词, see skeletons.py; kept when it has one) and what was put in it, added to its own.
 
     variants: other phrases of the same meme (variants.py). A learned meme among them joins
     this one, with its variants, notes, games, examples and sources (its meaning only when
@@ -244,6 +247,9 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
             when = when or entry.get("meme_when") or folded.get("meme_when", "")
             if plain_share is None and "plain_share" not in entry:
                 plain_share = folded.get("plain_share")
+            skeletons = list(skeletons) + list(folded.get("skeletons") or [])
+            slot = slot or folded.get("slot", "")
+            fills = list(fills) + list(folded.get("fills") or [])
             games = list(games) + list(folded.get("games") or [])
             examples = list(examples) + list(folded.get("examples") or [])
             sources = list(sources) + list(folded.get("sources") or [])
@@ -271,6 +277,10 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
         entry["meme_when"] = " ".join(when.split())
     if plain_share is not None:
         entry["plain_share"] = plain_share
+    if skeletons:
+        entry["skeletons"] = _merge(entry.get("skeletons"), skeletons)
+        entry["slot"] = entry.get("slot") or slot or "词"
+        entry["fills"] = _merge(entry.get("fills"), [normal(fill) for fill in fills])
     if source and normal(source.get("phrase")):
         entry["source"] = {"phrase": source["phrase"], "how": source.get("how") or "guess"}
     for field in ("variants", "apart", "source"):
