@@ -71,7 +71,8 @@ import memelearner
 memelearner.memes()                     # the memes learned so far, newest first
 memelearner.memes(game="lol")           # only one game's
 memelearner.lookup("绷不住了")            # one learned meme, or None (any case or width)
-memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order
+memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order, and how
+memelearner.find("多读书", unsure=True)  # ... also the ones that may be (an everyday word)
 memelearner.candidates()                # what the last run found, not looked at yet
 memelearner.learn(games=["lol"], known=my_words)  # read Bilibili now: takes minutes
 memelearner.judge()                     # a model judges the candidates: minutes too
@@ -99,7 +100,9 @@ A meme is a dict:
 `phrase` is lowercase and half-width, the way the bot finds it; `meaning` (Chinese) and
 `english` are "" until someone fills them in. `variants` are the other ways the same meme
 is written (超威同意了 has chovy同意了, 大超同意了 and 三叔不同意: see Variants of one meme
-below); `lookup()` and `find()` find a meme by any of them. A meme made from another one
+below); `lookup()` and `find()` find a meme by any of them, and `find()` by its template
+too (see Finding a learned meme in a line below), giving each meme it finds with `match`:
+`{"how", "fills", "pieces", "skeleton"}`. A meme made from another one
 also has a `source`: `{"phrase": "我们是冠军", "how": "learned"}`, where it comes from and
 how it is known (`video`, `explanation`, `learned`, or `guess`, see The judge; `note`
 when your note in the report says so). A candidate has the phrase, its game, how new
@@ -134,7 +137,10 @@ https://raw.githubusercontent.com/HHCreator/MemeLearnerBot/main/memelearner/data
 `version` in the file, and `memelearner.API_VERSION`, only change when a field changes
 meaning or goes away. New fields can appear any time, so ignore the ones you don't know.
 `API_VERSION` 2 (November 2026): candidates are the phrases people send on their own, new or
-not, and their `people` counts the people who send them on their own.
+not, and their `people` counts the people who send them on their own. 3 (November 2026): a
+meme written in more than one way is one meme, with its `variants`. 4 (December 2026):
+`find()` finds memes by their skeletons, each with `match`, and leaves an everyday word in a
+longer line out unless `unsure=True`.
 
 **Telling the bot what your app knows.** Phrases your app knows already aren't news to it.
 Pass them to `learn(known=...)`, or name your app's word files:
@@ -255,6 +261,39 @@ as more than one candidate is still one row: the same phrase in two games' danmu
 in LoL's and in Valorant's, which says so under it), two new variants of one learned meme
 (多兰好兄弟 and 兰子好兄弟 of 好兄弟), or two candidates the rules above put together; the
 likeliest one shows it, and the others are its variants.
+
+**Finding a learned meme in a line.** A meme is more than its phrase: people fill it in
+(千言万语，感谢兰子), say it with a name of their own (chovy这把同意了), write it five ways
+in one line (41中，41上，41教，41翻，41评), or put an everyday word that is a meme into an
+everyday sentence (所以还是要多读书). `memelearner/skeletons.py` finds a learned meme in a
+whole line by its **skeletons**: the words that stay the same, in order, with XX where
+something goes. A meme's skeletons are its phrase and variants as they are, and the
+template of its use (「千言万语感谢XX」, see When and how memes are said) when they fit it;
+`memes.json` may give them itself (`"skeletons": ["XX同意了", "XX不同意"]`, with what the
+slot takes: `"slot": "谁"`, a player, team or champion; `位置`, a position; `按键`, a key;
+`词`, only the words it was seen with). Each meme found says how sure that is:
+
+| `how` | 中文 | when |
+|---|---|---|
+| `whole` | 整句 | the line is the meme, or the meme again and again: 千言万语，感谢兰子, 警钟长鸣警钟长鸣 |
+| `pattern` | 句式 | on its template, with what the slot takes: chovy这把同意了, 让我们把光借给IG吧 |
+| `inside` | 句中 | in a longer line: 下雨了阿一古 |
+| `copypasta` | 长文案 | most of a long meme (13 characters or more) in order, a few characters changed |
+| `context` | 要看上下文 | an everyday word in a longer line (`"wordlike": true` in memes.json: 读书), or a template filled with what it doesn't take (好吃 on 「好XX」): `find()` leaves these out unless `unsure=True` |
+
+Where memes overlap, the longest wins: 千言万语，感谢退役 is 千言万语感谢退役, not 千言万语 and
+退役 too. Case, width, traditional characters, stickers ([doge]) and a letter typed more
+times (chooooovy, gggggg) don't matter. Spaces and punctuation may come between a meme's
+parts (千言万语，感谢现役), and inside its words only where both sides keep 2 characters:
+早上好，兄弟们 isn't 好兄弟. A meme in letters is a whole word (yyds isn't in yydsx). A
+template with a single character of its own (「XX出」, 「好XX」) must have it where a part of
+the line starts or ends: 这把TheShy出了 is 「XX出」, bin出装了 isn't. Nothing in a slot ends
+with 不 or 没 (三叔不同意 is 「XX同意了」 turned around), and a word or two may come after a
+name only before two characters or more of the meme, in one part of the line
+(chovy这把同意了, not 多兰0输出). A mood word at a meme's end may be left out where another
+comes or the part ends (超威同意吗), and a phrase you turned down is never a meme's part of
+a line though a template fits it (恭喜blg on 「恭喜XX」). `py -m memelearner find "..."`
+shows how each meme was found; `--unsure` adds the ones that may be.
 
 **Finding videos.** Bilibili asks a visitor's search for a captcha more often than not,
 and the bot never solves captchas, so it finds videos the way a viewer does: in the related
@@ -731,7 +770,9 @@ TheShy 一级被抓，送了两个  ->  打得烂、要输了 · 英雄联盟（
    is, or on its template with a name from the moment (theshy出 from wei出). It may leave
    memes out that don't fit, so there may be fewer lines than you asked for.
 4. **Check.** A line must say its meme: its phrase or a variant, or its template with a
-   name for XX. When someone is in the moment, the name for a player, team or champion must
+   name for XX, found the way `find()` finds memes (spaces between its parts and a word or
+   two after the name don't matter; an everyday word only counts as the whole line or on
+   its template). When someone is in the moment, the name for a player, team or champion must
    be one of them or one of their nicknames (wei出 isn't about TheShy); else one the meme
    has itself. The same goes for a name where XX goes next to a meme said as it is: when
    Chovy is in the moment, 多兰好兄弟 doesn't pass for 好兄弟 (XX好兄弟). The bot knows a
@@ -875,6 +916,7 @@ found, how many memes were explained, and the problems.
 | `memelearner/data/surf_common.txt` | everyday phrases the bot never lists |
 | `memelearner/data/nicknames.txt` | players' nicknames, which you edit (`nicknames.py` reads it) |
 | `memelearner/variants.py` | tells the variants of one meme (XX同意了) |
+| `memelearner/skeletons.py` | finds learned memes in a line by their skeletons (`find()`) |
 | `memelearner/data/same_memes.txt` | ways of writing one meme no rule tells, which you edit |
 | `memelearner/data/t2s.txt`, `pinyin.txt` | traditional to simplified characters, and how characters sound, for `variants.py` |
 | `surf.py` | `py surf.py`, short for `py -m memelearner learn` |

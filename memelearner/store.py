@@ -24,10 +24,12 @@ comes from, and how the judge knows ("video", "page", "explanation" or "learned"
 of them says so, "guess" when it only looks like it; see judging.judge()). A meme the model
 wrote a use for has "use": when and how it is said, and where a name goes in it
 ({"when": ["打得烂"], "tone": "骂", "how": "...", "template": "XX出", "who": "选手", ...};
-see uses.py). Every
-phrase is written the way the bot finds it (normal()): lowercase, half-width, only letters,
-digits and Chinese characters. "version" changes when a field changes meaning or goes away; a
-new field doesn't change it.
+see uses.py). A meme may also say how it is found in a line: its "skeletons" with what
+their slots take ("slot", "fills", and "slot2", "fills2" for a second one), and "wordlike"
+when its phrase is an everyday word (see skeletons.py). Every phrase is written the way
+the bot finds it (normal()): lowercase, half-width, only letters, digits and Chinese
+characters. "version" changes when a field changes meaning or goes away; a new field
+doesn't change it.
 """
 
 import json
@@ -138,31 +140,23 @@ def _whole(text, start, end):
     return not (LATIN.match(text[end - 1]) and end < len(text) and LATIN.match(text[end]))
 
 
-def find(text):
-    """The learned memes in a text, in the order they come, each once.
+def find(text, unsure=False):
+    """The learned memes in a text, in the order they come, each once, each with "match":
+    how it was found ({"how", "fills", "pieces", "skeleton"}, see skeletons.py).
 
-    Where two overlap, the longer one wins (这下真的绷不住了 has 绷不住了, not 不住), and
-    a meme of letters or digits only counts as a whole word: "zywoo yyds" has yyds, "yydsx"
-    doesn't. The text may be in any case or width.
+    A meme is found by its skeletons: its phrase and its variants, and the template of its
+    use with what goes in it (千言万语，感谢兰子 is 千言万语, on 「千言万语感谢XX」). Where
+    two overlap, the longer one wins (这下真的绷不住了 has 绷不住了, not 不住), and a meme of
+    letters or digits only counts as a whole word: "zywoo yyds" has yyds, "yydsx" doesn't.
+    The text may be in any case or width. A meme that is an everyday word ("wordlike"),
+    found in a longer line, or a template filled with what it doesn't take, isn't sure
+    without the moment ("how": "context"): it is left out unless unsure.
     """
-    known = load()["memes"]
-    owner = owners(known)  # a meme's variants count as the meme
-    text = unicodedata.normalize("NFKC", text or "").lower()
-    longest = max(map(len, owner), default=0)
-    found, seen, start = [], set(), 0
-    while start < len(text):
-        for length in range(min(longest, len(text) - start), 0, -1):
-            piece = text[start:start + length]
-            if piece in owner and _whole(text, start, start + length):
-                meme = owner[piece]
-                if meme not in seen:
-                    seen.add(meme)
-                    found.append(_meme(meme, known[meme]))
-                start += length
-                break
-        else:
-            start += 1
-    return found
+    from . import skeletons  # here, not at the top: skeletons.py imports this file
+    matcher = skeletons.matcher()
+    return [dict(_meme(found["phrase"], matcher.memes[found["phrase"]]),
+                 match={key: found[key] for key in ("how", "fills", "pieces", "skeleton")})
+            for found in matcher.match(text, unsure)]
 
 
 def phrases():

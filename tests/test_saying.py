@@ -317,6 +317,31 @@ class SayingTest(unittest.TestCase):
                                                "why": "「好兄弟」里的 三叔 不在场面里：XX 要换成 "
                                                       "names 里的名字"}])
 
+    def test_a_line_says_its_meme_the_way_find_finds_it(self):
+        chovy = {"when": ["输了"], "game": "lol", "names": [{"name": "Chovy", "who": "选手"}]}
+        self.assertEqual(self.says("chovy这把同意了", "超威同意了", "Chovy 又输了", chovy),
+                         {"template": "XX同意了", "name": "chovy"})  # a word after a name
+        self.assertEqual(self.says("Chooooovy 同意了吧", "超威同意了", "Chovy 又输了", chovy),
+                         {"template": "", "name": ""})  # chovy同意了, spaced and written longer
+        self.assertIn("没有照原样说", self.says("chovy不同意了", "超威同意了", "Chovy 又输了",
+                                          chovy))  # 不 turns it around
+        # An everyday word only as the whole line, or on its template
+        memes, moment = store.load()["memes"], self.moment()
+        plain = dict(memes["阿一古"], wordlike=True)
+        self.assertEqual(saying.says("阿一古！", "阿一古", plain, moment, THESHY),
+                         ({"template": "", "name": ""}, ""))
+        self.assertEqual(saying.says("主播又在阿一古了", "阿一古", plain, moment, THESHY),
+                         (None, "「阿一古」是平常的词，放在句子里看不出是梗：要整句只说它"))
+        # Two slots: what each takes, both names
+        ig = {"when": ["加油"], "game": "lol", "names": [{"name": "IG", "who": "战队"}]}
+        lend = {"skeletons": ["把XX借给YY"], "slot": "词", "fills": ["光", "力量"], "slot2": "谁"}
+        self.assertEqual(saying.says("把光借给IG！", "把力量借给ig", lend,
+                                     self.moment("IG 要打团了", ig), "IG 要打团了"),
+                         ({"template": "把XX借给YY", "name": "光、ig"}, ""))
+        self.assertEqual(saying.says("把光借给BLG", "把力量借给ig", lend,
+                                     self.moment("IG 要打团了", ig), "IG 要打团了"),
+                         (None, "没有照原样说「把力量借给ig」或「把XX借给YY」"))
+
     def test_lines_are_checked_and_the_model_is_asked_again_for_the_ones_that_failed(self):
         written = [{"lines": [
             {"meme": "wei出", "line": "TheShy出"},

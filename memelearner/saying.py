@@ -52,7 +52,7 @@ import re
 import time
 import unicodedata
 
-from . import judging, meanings, nicknames, review, store, uses
+from . import judging, meanings, nicknames, review, skeletons, store, uses
 
 SAID_FILE = os.path.join(store.HERE, "data", "said.json")
 VERSION = 1  # said.json's format
@@ -70,6 +70,8 @@ WRITE_TEMPERATURE = 1.0  # how freely the model writes lines (it judges at judgi
 RATINGS = ("funny", "wrong")  # 好笑, 用错了
 NAMES = ("选手", "战队", "英雄", "位置")  # who a name in a moment is
 NAMED = ("选手", "战队", "英雄")  # what a template takes that must be someone in the moment
+SLOT_WHO = {skeletons.WHO: "选手", skeletons.POSITION: "位置", skeletons.WORD: "别的",
+            skeletons.KEY: "按键"}  # who a slot of a meme's own skeletons takes, as a use says
 POSITIONS = ("上", "中", "野", "下", "辅", "ad", "adc", "上单", "中单", "打野", "射手", "辅助")
 RUN = re.compile(r"([0-9a-z])\1+")  # a letter or digit more than once in a row: ggg, 666
 # How much a meme weighs (weigh()): times its weight when ...
@@ -221,9 +223,10 @@ def _keys(names):
 
 
 def _has(text, piece):
-    """Whether text (as store.normal() or _texts() writes it) has piece in it, a whole word
-    when it starts or ends with letters or digits (shy出 isn't in theshy出). A letter or
-    digit that piece has more than once in a row may come more times (gggggg has ggg)."""
+    """Whether text (as store.normal() writes it, or a word of a line) has piece in it, a
+    whole word when it starts or ends with letters or digits (shy出 isn't in theshy出). A
+    letter or digit that piece has more than once in a row may come more times (gggggg has
+    ggg)."""
     if not piece:
         return False
     if RUN.search(piece):
@@ -245,18 +248,6 @@ def _has(text, piece):
             return True
         at = text.find(piece, at + 1)
     return False
-
-
-def _texts(line):
-    """A line the two ways memes are looked for in it: as store.normal() writes it (TheShy 出
-    -> theshy出, which says XX出), and with a space between its words (faker yyds, which
-    has yyds as a word)."""
-    words = store.NOT_TEXT.split(unicodedata.normalize("NFKC", line or "").lower())
-    return store.normal(line), " ".join(word for word in words if word)
-
-
-def _said(texts, piece):
-    return any(_has(text, piece) for text in texts)
 
 
 def _named(memes):
@@ -369,59 +360,77 @@ def _may_fill(fill, who, keys, own, situation):
                    for key in keys)
     if fill in own:
         return True
-    if who == "位置" and fill in POSITIONS:
+    if who == "位置" and fill in POSITIONS or who == "按键" and fill in skeletons.KEYS:
         return True
     return who not in NAMED and fill in situation  # 复刻s8 when it's about s8
-
-
-def _on(template, name):
-    """A template with name where XX goes, as store.normal() writes it (XX出, theshy ->
-    theshy出)."""
-    return store.normal(meanings.PLACEHOLDER.sub(lambda _: name,
-                                                 unicodedata.normalize("NFKC", template)))
 
 
 def says(line, phrase, entry, moment, situation, others=None):
     """Step 4 for one line and the meme it says it has: ({"template", "name"}, "") when the
     line says it, "" for both when it has the phrase or a variant as it is; (None, why not)
-    when it doesn't, in Chinese for the model. others: the names the bot knows (_named(),
-    of memes.json's memes when not given), for one where XX goes next to a phrase said as
-    it is (多兰好兄弟 on XX好兄弟)."""
+    when it doesn't, in Chinese for the model. The meme is found in the line by its
+    skeletons (skeletons.py): spaces and punctuation between its parts, a letter written
+    more times, and a word or two after a name (chovy这把同意了) don't matter, and an
+    everyday word (wordlike) only counts as the whole line or on a template. With two
+    slots, name is both names, apart by 、. others: the names the bot knows (_named(), of
+    memes.json's memes when not given), for one where XX goes next to a phrase said as it
+    is (多兰好兄弟 on XX好兄弟)."""
     if others is None:
         others = _named(store.load()["memes"])
     use = entry.get("use") or {}
     template, who = use.get("template") or "", use.get("who") or ""
-    texts, keys, situation = _texts(line), _keys(moment["names"]), store.normal(situation)
+    keys, situation = _keys(moment["names"]), store.normal(situation)
     ways = [phrase, *(entry.get("variants") or [])]
     own = {fill for fill in (_fill(template, way) for way in ways) if fill} if template else set()
-    someone_else, bare = "", False  # bare: a way with no name in it (好兄弟) is in the line
-    for way in ways:
-        if _said(texts, store.normal(way)):
-            fill = _fill(template, way) if template else None
-            if fill is not None and _may_fill(fill, who, keys, own, situation):
-                return {"template": "", "name": ""}, ""
-            bare = bare or fill is None
-            someone_else = someone_else or fill or ""
-    if template:
-        tried = keys + sorted(own) + (list(POSITIONS) if who == "位置" else [])
-        if who not in NAMED:  # anything of what's going on: 复刻s8
-            tried += [situation[start:end] for start in range(len(situation))
-                      for end in range(start + 1, min(len(situation), start + meanings.NAME) + 1)]
-        for fill in dict.fromkeys(tried):
-            if _may_fill(fill, who, keys, own, situation) and _said(texts, _on(template, fill)):
-                return {"template": template, "name": fill}, ""
-        if bare and who in NAMED and not someone_else:  # 多兰好兄弟, when it's about Chovy
-            someone_else = next((name for name in sorted(own | set(others),
-                                                         key=lambda name: (-len(name), name))
-                                 if len(name) > 1 and
-                                 not _may_fill(name, who, keys, own, situation) and
-                                 _said(texts, _on(template, name))), "")
+    matcher = skeletons.Matcher({phrase: entry}, set(others) | set(keys))
+    found = matcher.every(line)
+    someone_else, bare, plain = "", False, False  # bare: a way with no name in it (好兄弟)
+    for match in found:  # the phrase or a variant, as it is
+        if match["skeleton"].slots:
+            continue
+        if match["how"] == skeletons.CONTEXT:  # an everyday word in a longer line
+            plain = True
+            continue
+        fill = _fill(template, match["skeleton"].written) if template else None
+        if fill is not None and _may_fill(fill, who, keys, own, situation):
+            return {"template": "", "name": ""}, ""
+        bare = bare or fill is None
+        someone_else = someone_else or fill or ""
+    known, others_named = sorted(own | set(others)), []
+    for match in found:  # a template, with a name of the moment (or one it may have)
+        skeleton = match["skeleton"]
+        if not skeleton.slots:
+            continue
+        names = []
+        for n, fill in match["fills"]:
+            slot = skeleton.slots[n]
+            its, mine = skeleton.who or SLOT_WHO[slot.kind], own | slot.fills
+            name = _spelled(fill, keys + sorted(mine) + known)
+            if not _may_fill(name, its, keys, mine, situation):
+                if its in NAMED and len(name) > 1 and name in known:
+                    others_named.append(name)
+                break
+            names.append(name)
+        else:
+            return {"template": skeleton.shown, "name": "、".join(names)}, ""
+    if bare and not someone_else and others_named:  # 多兰好兄弟, when it's about Chovy
+        someone_else = min(others_named, key=lambda name: (-len(name), name))
     if bare and not someone_else:
         return {"template": "", "name": ""}, ""
     if someone_else:
         return None, f"「{phrase}」里的 {someone_else} 不在场面里：XX 要换成 names 里的名字"
-    shapes = "」或「".join(ways[:3] + ([template] if template else []))
+    templates = [skeleton.shown for _, skeleton in matcher.skeletons if skeleton.slots]
+    if plain:
+        on = f"，或者照「{'」或「'.join(templates)}」说" if templates else ""
+        return None, f"「{phrase}」是平常的词，放在句子里看不出是梗：要整句只说它{on}"
+    shapes = "」或「".join(ways[:3] + templates)
     return None, f"没有照原样说「{shapes}」"
+
+
+def _spelled(fill, names):
+    """The name of names that fill is (chooooovy is chovy: skeletons.squeezed()), or fill."""
+    return next((name for name in names
+                 if skeletons.squeezed(name) == skeletons.squeezed(fill)), fill)
 
 
 def check(item, drawn, memes, moment, situation, used, others=None):

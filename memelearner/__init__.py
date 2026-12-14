@@ -6,7 +6,8 @@ apps learn them from it. Other apps only need what is in this file.
     memelearner.memes()                     # the memes learned so far, newest first
     memelearner.memes(game="lol")           # only one game's
     memelearner.lookup("绷不住了")            # one learned meme, or None
-    memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order
+    memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order, and how
+    memelearner.find("多读书", unsure=True)  # ... also the ones that may be (an everyday word)
     memelearner.candidates()                # what the last run found, not looked at yet
     memelearner.learn(games=["lol"])        # read Bilibili now (takes minutes)
     memelearner.judge()                     # a model tells memes from names (minutes)
@@ -37,6 +38,19 @@ A meme is a dict:
                                        "template": "XX出", "who": "选手", "by": "...",
                                        "of": "...", "checked": False} (see uses.py), or None
 
+find() gives each meme it finds with "match", how it was found (see skeletons.py):
+
+    {"how": "pattern",                 whole (the line is the meme), pattern (on a template
+                                       with a slot filled: chovy这把同意了), inside (in a
+                                       longer line), copypasta (a copy of a long meme), or
+                                       context (an everyday word in a longer line, or a
+                                       template filled with what it doesn't take: only
+                                       with unsure=True)
+     "fills": ["chovy"],               what went where XX is, each once
+     "pieces": ["chovy这把同意了"],     the parts of the text that are the meme, as the bot
+                                       reads them (lowercase, no spaces or punctuation)
+     "skeleton": "XX同意了"}            the phrase, variant or template it was found by
+
 A candidate is a short danmu that many people send on their own, with how new it is, its
 numbers, its variants (the same meme written differently: variants.py), its pattern
 (XX同意了), the names in it and example lines (see surf.find_candidates()), and once
@@ -54,8 +68,10 @@ from .judging import ModelUnavailable, watching
 from .store import find, forget, lookup, memes, reject
 
 __version__ = "0.3.0"
-API_VERSION = 3  # 2: a candidate is a phrase people send on their own, new or not;
-#                 3: a meme written in more than one way is one meme, with its "variants"
+API_VERSION = 4  # 2: a candidate is a phrase people send on their own, new or not;
+#                 3: a meme written in more than one way is one meme, with its "variants";
+#                 4: find() finds memes by their skeletons, each with "match", and leaves out
+#                    an everyday word in a longer line unless unsure=True
 
 __all__ = ["memes", "lookup", "find", "candidates", "learn", "judge", "explain", "watching",
            "accept", "reject", "forget", "write_uses", "say", "rate", "ModelUnavailable",

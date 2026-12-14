@@ -49,6 +49,10 @@ def _print_json(value):
     print(json.dumps(value, ensure_ascii=False, indent=1))
 
 
+FOUND = {"whole": "the whole line", "pattern": "on its template", "inside": "in the line",
+         "copypasta": "a copy of it", "context": "may be: an everyday word, or a new fill"}
+
+
 def _show_meme(meme):
     games = ", ".join(meme["games"]) or "-"
     meaning = " / ".join(part for part in (meme["meaning"], meme["english"]) if part)
@@ -238,13 +242,19 @@ def _lookup(args):
 
 
 def _find(args):
-    found = find(args.text)
+    from . import skeletons
+    found = find(args.text, args.unsure)
     if args.json:
         return _print_json(found)
     if not found:
-        print("No learned memes in it.")
+        print("No learned memes in it." + ("" if args.unsure else
+                                          " (--unsure: also the ones that may be)"))
     for meme in found:
         _show_meme(meme)
+        match = meme["match"]
+        fills = f", XX = {' / '.join(match['fills'])}" if match["fills"] else ""
+        print(f"      {skeletons.HOW[match['how']]} ({FOUND[match['how']]}): "
+              f"{match['skeleton']}{fills}")
 
 
 def _live(args):
@@ -861,6 +871,9 @@ def parser():
 
     scan = sub.add_parser("find", help="the learned memes in a text")
     scan.add_argument("text")
+    scan.add_argument("--unsure", action="store_true",
+                      help="also an everyday word that is a meme, in a longer line, and a "
+                           "template filled with what it doesn't take: they may be the meme")
     scan.add_argument("--json", action="store_true", help="print JSON")
     scan.set_defaults(run=_find)
     return commands
