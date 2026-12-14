@@ -342,6 +342,26 @@ class SayingTest(unittest.TestCase):
                                      self.moment("IG 要打团了", ig), "IG 要打团了"),
                          (None, "没有照原样说「把力量借给ig」或「把XX借给YY」"))
 
+    def test_a_template_learned_whole_is_said_with_its_words_and_when_it_is_the_meme(self):
+        table = {"meaning": "比赛太离谱，气得掀桌子", "games": ["lol"], "variants": ["椅子翻了"],
+                 "skeletons": ["XX翻了"], "slot": "词", "fills": ["桌子", "椅子"],
+                 "meme_when": "离谱的时候刷是梗；真的在说桌子不是", "examples": ["桌子翻了"],
+                 "use": use(["离谱"], "惊叹", "离谱的时候刷", "XX翻了", "别的")}
+        shown = saying._shown("桌子翻了", table, [])
+        self.assertEqual((shown["template"], shown["fills"], shown["meme_when"]),
+                         ("XX翻了", ["桌子", "椅子"], "离谱的时候刷是梗；真的在说桌子不是"))
+        self.assertNotIn("fills", saying._shown("wei出", MEMES["wei出"], []))  # its own
+        self.assertNotIn("meme_when", saying._shown("wei出", MEMES["wei出"], []))
+        self.assertIn("换成 fills 里的词", saying.WRITE)
+        moment = self.moment("TheShy 又送了", JUDGED)
+        self.assertEqual(saying.says("椅子翻了", "桌子翻了", table, moment, "TheShy 又送了"),
+                         ({"template": "", "name": ""}, ""))  # a way of writing it
+        self.assertEqual(saying.says("键盘翻了", "桌子翻了", dict(table, variants=[]), moment,
+                                     "TheShy 又送了，键盘都砸了"),
+                         ({"template": "XX翻了", "name": "键盘"}, ""))  # a word of the moment
+        self.assertIn("没有照原样说", saying.says("水杯翻了", "桌子翻了", table, moment,
+                                          "TheShy 又送了")[1])  # nor seen, nor in it
+
     def test_lines_are_checked_and_the_model_is_asked_again_for_the_ones_that_failed(self):
         written = [{"lines": [
             {"meme": "wei出", "line": "TheShy出"},

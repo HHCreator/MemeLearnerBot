@@ -23,9 +23,10 @@ memes the bot learned only, never one it makes up:
                lines were wrong in such moments. CANDIDATES of them are drawn, the heavier
                the likelier (DRAW_POWER), so the same moment gets other memes next time.
     3. Write   The model gets what's going on, its occasions, the names and their nicknames,
-               and the memes drawn: each with its meaning, use, LINES example lines, and the
-               lines you rated (FUNNY_SHOWN funny ones to go by, WRONG_SHOWN wrong ones not
-               to). It writes up to COUNT short lines, each with another meme: as it is, or
+               and the memes drawn: each with its meaning, use, LINES example lines, when it
+               is the meme (meme_when, the judge's), what its own skeleton was seen with in
+               XX (fills, for a template learned whole), and the lines you rated
+               (FUNNY_SHOWN funny ones to go by, WRONG_SHOWN wrong ones not to). It writes up to COUNT short lines, each with another meme: as it is, or
                on its template with a name from what's going on. It writes more freely
                (WRITE_TEMPERATURE) than it judges, so the lines vary too.
     4. Check   A line must say its meme (says()): its phrase or a variant, or its template
@@ -112,6 +113,8 @@ WRITE = """你在帮一个只读的机器人看比赛的时候自己说梗，像
   - meaning：它的意思
   - how：什么时候、对谁、怎么说；tone：语气
   - template：能换名字的说法，XX 是放名字的地方；who：XX 放什么（可能没有）
+  - fills：template 的 XX 里放过的词（可能没有）
+  - meme_when：什么时候是梗、什么时候只是字面意思（可能没有）
   - lines：大家用到它的弹幕
   - funny：以前用它说过、用户觉得好笑的弹幕，和当时的场面（可能没有）
   - wrong：以前用它说过、用户说用错了的弹幕，和当时的场面（可能没有）
@@ -120,7 +123,8 @@ WRITE = """你在帮一个只读的机器人看比赛的时候自己说梗，像
 
 写最多 count 句弹幕：
 - 每句用 memes 里的一个梗，每句用不同的梗。只挑贴合 situation 的梗：意思、how 和场面都要对得上；对不上的梗不要用，宁可少写几句。
-- 梗照 phrase 或 variants 原样写，或者照 template 写，把 XX 换成 names 里的名字或外号。不要改梗里的字，XX 里也不要放 situation 里没有的人；照原样写梗的时候，放 XX 的地方也不要加 situation 里没有的人。
+- 梗照 phrase 或 variants 原样写，或者照 template 写，把 XX 换成 names 里的名字或外号（who 是「别的」的，换成 fills 里的词，或者 situation 里的词）。不要改梗里的字，XX 里也不要放 situation 里没有的人；照原样写梗的时候，放 XX 的地方也不要加 situation 里没有的人。
+- 有 meme_when 的，只在它说是梗的时候用这个梗。
 - 照 lines 和 funny 里那样说：短，一般不超过 15 个字，像看比赛的人随手发的弹幕；可以在梗的前后加几个字，但不要解释梗。
 - lines 是大家在别的时候发的：学它们怎么说，但要说现在 situation 里的人和事，不要整句照抄。
 - 不要像 wrong 里那样用，也不要再犯 rejected 里的错。
@@ -334,13 +338,18 @@ def _shown(phrase, entry, said):
         return [{"line": line["line"], "situation": line["situation"]}
                 for line in mine if line["rating"] == rating][:shown]
 
-    return {"phrase": phrase, "variants": list(entry.get("variants") or []),
-            "meaning": entry.get("meaning") or "", "how": use.get("how") or "",
-            "tone": use.get("tone") or "", "template": use.get("template") or "",
-            "who": use.get("who") or "",
-            "lines": [" ".join(line.split())[:EXAMPLE_LENGTH]
-                      for line in (entry.get("examples") or [])[:LINES]],
-            "funny": rated("funny", FUNNY_SHOWN), "wrong": rated("wrong", WRONG_SHOWN)}
+    shown = {"phrase": phrase, "variants": list(entry.get("variants") or []),
+             "meaning": entry.get("meaning") or "", "how": use.get("how") or "",
+             "tone": use.get("tone") or "", "template": use.get("template") or "",
+             "who": use.get("who") or "",
+             "lines": [" ".join(line.split())[:EXAMPLE_LENGTH]
+                       for line in (entry.get("examples") or [])[:LINES]],
+             "funny": rated("funny", FUNNY_SHOWN), "wrong": rated("wrong", WRONG_SHOWN)}
+    if use.get("template") and use["template"] == uses.skeleton_of(entry) and entry.get("fills"):
+        shown["fills"] = list(entry["fills"])  # what its own skeleton was seen with
+    if entry.get("meme_when"):
+        shown["meme_when"] = entry["meme_when"]
+    return shown
 
 
 def _fill(template, way):

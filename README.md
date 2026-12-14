@@ -821,21 +821,26 @@ py -m memelearner uses --no-page      # only the model
 - `how`: when, about whom and how it's said, in one Chinese sentence.
 - `template` and `who`: where a name goes (XX出, XX同意了, 把光借给XX), and what goes there:
   a player, a team, a champion, a position (41XX) or something else. Empty when no other
-  name goes in it.
+  name goes in it. A template learned whole in the report (`skeletons`: XX翻了) is its
+  template, whatever the model writes, and `who` follows what its slot takes (a word: 别的).
 
 The model gets the meme's meaning, English gloss, your notes, its variants, where it comes
 from, a few of its lines, and the names in it with who they are (by the nickname table),
-and writes the use from those only, as the judge writes meanings. The bot keeps only what
+when it is the meme and when only its words (`meme_when`, the judge's: it picks the
+occasions and writes how by it), whether it is an everyday word too, and its own skeleton
+with what went in XX, and writes the use from those only, as the judge writes meanings. The bot keeps only what
 fits: occasions of the table (at most 3), a tone and a who of the lists, a template that
 is the meme, or one of its variants, with a name for XX (XX出 is wei出; XX进 isn't). A
 use without an occasion or a sentence in Chinese is asked for once more, then left for the
 next run. Only the memes that need a use are asked: the ones without one, and the ones
-whose meaning, English gloss, notes, variants or source changed since theirs was written
-(after `accept --note`, say), or none of whose occasions is in the table any more. That is
+whose meaning, English gloss, notes, variants, source, `meme_when` or skeletons changed
+since theirs was written (after `accept --note`, say), or none of whose occasions is in the
+table any more. That is
 about 200 answers for the 205 memes learned by 2026-11-24, a few cents with deepseek-flash;
 the model and the fallback to qwen3:14b are the judge's (`--model` picks another).
 
-The page lists every meme with its meaning and use, the ones you haven't looked at first.
+The page lists every meme with its meaning (and when it is the meme) and use, the ones you
+haven't looked at first.
 Click an occasion to take it out, add one with + 场面, change the tone, how or the template
 (XX 是… says what goes there), or tick 对 when it's right. Each change is saved in
 `memes.json` at once, and makes the use **checked**: the model never writes a checked use
@@ -882,9 +887,11 @@ TheShy 一级被抓，送了两个  ->  打得烂、要输了 · 英雄联盟（
    its template wants a name and nobody is in the moment, and when you said its lines were
    wrong in such moments.
 3. **Write.** The model gets the moment, the names and their nicknames, and the memes
-   drawn, each with its meaning, use, example lines and the lines you rated (the funny ones
+   drawn, each with its meaning, use, example lines, when it is the meme (`meme_when`), what
+   went in XX of a template learned whole (`fills`), and the lines you rated (the funny ones
    to go by, the wrong ones not to). It writes short lines, each with another meme: as it
-   is, or on its template with a name from the moment (theshy出 from wei出). It may leave
+   is, or on its template with a name from the moment (theshy出 from wei出), or a word for a
+   template that takes words: one it was seen with, or one of the moment. It may leave
    memes out that don't fit, so there may be fewer lines than you asked for.
 4. **Check.** A line must say its meme: its phrase or a variant, or its template with a
    name for XX, found the way `find()` finds memes (spaces between its parts and a word or
@@ -931,9 +938,13 @@ for finding phrases later. Every 30 seconds, when at least 8 danmu came from peo
 last looked (gifts and stickers don't count):
 
 1. **Judge.** The model gets the room's title and the danmu of the last 45 seconds: each line
-   once, with how many people sent it (下雨了 ×12), the most sent first. It says in a
-   sentence what is going on in the match, which occasions that is, the game and the names
-   (a name must be in the danmu or the title). When the danmu don't tell (people say hello,
+   once, with how many people sent it (下雨了 ×12), the most sent first; and the learned
+   memes people are sending, found by their skeletons the way `find()` finds them, each with
+   how many sent it (2 or more), what it means and when it is the meme (警钟长鸣 ×85 in one
+   window of the 2026-11-08 recording). An everyday word in a longer line only counts there
+   while 3 people or more send it as the whole line: a wave of it (合影 合影 BLG牛逼 while
+   everyone sends 合影). It says in a sentence what is going on in the match, which
+   occasions that is, the game and the names (a name must be in the danmu or the title). When the danmu don't tell (people say hello,
    talk about something else, send gifts), it says nothing that time.
 2. **Steps 2 to 4 above,** for that sentence: 3 lines at most, checked the same way. Memes it
    said in the last 5 minutes are drawn less, and the ones of its last 2 looks are left out
