@@ -432,6 +432,13 @@ py -m memelearner watching          # what the model wasn't sure of yet
 py -m memelearner judge --again     # judge everything again, say with another model
 ```
 
+A sentence template (「我们是XX」) is judged whole: the model is shown the lines on it, what
+people put where XX is and how many send each (`fills`), and says what the template means
+and what goes in it. Copypasta is judged from its copies, and an ad, a time or a text copied
+from the news isn't a meme. For every meme the model also says `when` it is the meme and
+when it is only its words (「恭喜XX」 sent before a team has won is mocking; after, it is
+just congratulations), or "" when it always is.
+
 **Which model.** By default it asks deepseek-flash (DeepSeek-V4.1-Flash), one of DeepSeek's
 online models, which are far bigger than a model that fits on a graphics card. Of five
 models compared on the 60 phrases of a real run, it scored best (see Picking a model

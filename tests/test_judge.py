@@ -221,6 +221,38 @@ class JudgeTest(unittest.TestCase):
         self.assertIn("5 个人单独发过，在 2 个视频里", explained["how"])
         self.assertIn("90%", explained["how"])
 
+    def test_a_template_is_judged_whole_from_its_lines_and_copypasta_from_its_copies(self):
+        long = "每一把都当最后一把，然后就也不要怕输"
+        template = {"kind": "template", "pattern": "我们是XX", "people": 15,
+                    "fills": [{"fill": "冠军", "phrase": "我们是冠军", "people": 9, "known": False},
+                              {"fill": "路边", "phrase": "我们是路边", "people": 6, "known": False}]}
+        self.write_run(more={"我们是XX": (["我们是冠军！", "我们是路边", "这把我们是冠军了吧"],
+                                         ["我们是冠军", "我们是路边啊兄弟们"]),
+                             long: ([long, long + "！"], ["每一把都当最后一把 然后就也不要怕输"])},
+                       variants={long: [("每一把都当最后一把然后就也不要怕输", 2)]},
+                       found={"我们是XX": template, long: {"kind": "copypasta", "alone": None}})
+        self.model.answers_for["deepseek-r1:14b"] = {
+            "我们是XX": {"kind": "meme", "meaning": "赢了说我们是冠军，输了自嘲是路边", "literal": "",
+                       "when": "输了以后刷「路边」是自嘲", "why": "大家往里放不同的词"},
+            long: {"kind": "meme", "meaning": "给选手打气的一段话", "when": "", "why": "很多人复制"}}
+        verdicts = self.judge()
+        asked = self.model.explained["我们是XX"]
+        self.assertEqual((asked["shape"], asked["pattern"], asked["variants"], asked["fills"]),
+                         ("句式", "我们是XX", [], [{"fill": "冠军", "people": 9},
+                                                 {"fill": "路边", "people": 6}]))
+        self.assertIn("15 个人整句发过套上这个句式的话", asked["how"])
+        # The lines with a fill in them first, then the lines that are only a fill
+        self.assertEqual(sorted(asked["lines"][:2]), ["我们是路边啊兄弟们", "这把我们是冠军了吧"])
+        self.assertEqual(sorted(asked["lines"][2:]), ["我们是冠军", "我们是路边"])
+        verdict = verdicts["我们是XX"]
+        self.assertEqual((verdict["verdict"], verdict["when"]), ("untested", "输了以后刷「路边」是自嘲"))
+        asked = self.model.explained[long]
+        self.assertEqual((asked["shape"], asked["lines"]), ("长文案", [long + "！"]))  # copies: one
+        self.assertIn("一字不差，或者改了几个字", asked["how"])
+        self.assertEqual(verdicts[long]["when"], "")
+        self.assertEqual(verdicts["阿一古"]["when"], "")  # a phrase: no shape, no fills
+        self.assertNotIn("shape", self.model.explained["阿一古"])
+
     def test_a_meme_only_ever_sent_on_its_own_is_untested(self):
         self.write_run()
         chant = self.judge()["正义必胜"]
@@ -480,8 +512,13 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(judging._split(lines), (["1", "3", "5", "7", "9"], ["2", "4", "6", "8"]))
         self.assertEqual(judging._split(lines[:7]), (lines[:7], []))  # 3 to test on: too few
         self.assertEqual(judging._split(lines[:2]), (lines[:2], []))
-        self.assertTrue(judging._says_more("这还怎么翻", "怎么翻的"))
-        self.assertFalse(judging._says_more("怎么翻的啊！", "怎么翻的"))
+        self.assertEqual(judging._bare(["这还怎么翻", "怎么翻的啊！"], {"phrase": "怎么翻的"}),
+                         {"这还怎么翻": False, "怎么翻的啊！": True})
+        template = {"phrase": "我们是XX", "kind": "template",
+                    "fills": [{"fill": "冠军", "phrase": "我们是冠军"},
+                              {"fill": "路边", "phrase": "我们是路边"}]}
+        self.assertEqual(judging._bare(["我们是路边！", "我们是冠军吧", "这把我们是冠军"], template),
+                         {"我们是路边！": True, "我们是冠军吧": True, "这把我们是冠军": False})
 
     def test_a_meaning_is_only_tested_on_4_lines_or_more(self):
         crazy = {"kind": "meme", "meaning": "比赛打得离谱，离谱到好笑", "english": "absurd",

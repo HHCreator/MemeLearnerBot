@@ -248,9 +248,8 @@ def rows(last=None):
     found = [c for c in last.get("candidates") or [] if store.normal(c["phrase"]) not in done]
     memes = store.load()["memes"]
     same = judging.same_memes(found, {"memes": memes}) if found else {}
-    wanted = {(c["game"], c["phrase"]) for c in found}
-    used = judging.uses(wanted) if wanted else {}
-    shown = judging.usage_lines(wanted, found=used)  # the lines the judge saw, in its order
+    used = judging.uses_of(found) if found else {}
+    shown = judging.usage_lines(set(used), found=used)  # the lines the judge saw, in its order
     urls = {video: entry.get("url") for video, entry in (last.get("videos") or {}).items()}
     looked = explainers.load()["phrases"]
     made = []
