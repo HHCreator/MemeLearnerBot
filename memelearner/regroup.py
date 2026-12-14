@@ -805,8 +805,8 @@ class RegroupPage(review.Page):
     """The page, served on this computer until 完成 is clicked: its url is its link."""
 
     name = "regroup page"
-    again = "py -m memelearner regroup --no-model"
-    finished = "完成过了：运行 py -m memelearner regroup --no-model 再打开"
+    again = "合并旧梗.bat (py -m memelearner regroup)"
+    finished = "完成过了：双击 合并旧梗.bat 再打开"
 
     def __init__(self, rows_, port=0, about=""):
         """about: a line on the model's part, shown at the top."""
