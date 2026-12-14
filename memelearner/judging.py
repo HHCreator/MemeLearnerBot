@@ -19,7 +19,10 @@ change faster than that, so the judge never goes by what the model remembers:
                   between the videos.
     2. Explain    The model gets the lines that explain the phrase, what the videos that
                   explain it say (阿一古是什么梗, read by explainers.py), half of the other
-                  longer lines and BARE_LINES of the short ones, how many people send the
+                  longer lines and BARE_LINES of the short ones, each with its moment where
+                  the bot knows when it was sent (moments(): how many people sent the
+                  phrase as a whole line WAVE_SECONDS around it, and how many a minute
+                  usually do there), how many people send the
                   phrase on its own, and the titles of its videos; its variants and how many
                   send each (chovy同意了 and 三叔不同意 with 超威同意了: one meme,
                   「XX同意了」, see variants.py), the names in them and who they are by the
@@ -84,6 +87,7 @@ several models from the same lines, to pick one, without changing the verdicts j
 keeps. A judge run takes a few seconds per candidate.
 """
 
+import bisect
 import collections
 import contextlib
 import ctypes
@@ -125,6 +129,8 @@ MIN_FITS = 2  # test lines that must pick the meaning for it to pass
 FIT_SHARE = 0.75  # ... and the share of the test lines that picked a meaning
 MIN_LABELS = 4  # lines labeled as using a meme or its words that it takes to say how often
 #                 they use its words (plain_share)
+WAVE_SECONDS = 30  # a line's moment (当时): who sent the meme as a whole line this many
+#                    seconds before or after it, against how many a minute usually do
 MIN_TEST_LINES = 4  # lines to test a meaning on, or it isn't tested: on a real run, tests on
                     # 2 or 3 lines threw out more right meanings than wrong ones
 AGAIN_PEOPLE = 1.5  # an untested or watching phrase is judged again once this many times as
@@ -171,6 +177,7 @@ EXPLAIN = """你在帮一个只读的机器人整理 B 站弹幕和评论里的�
 - videos：B 站上专门讲它的视频（比如「XX是什么梗」）说它是什么意思、出自哪里，是机器人看完视频记下来的（可能没有，也可能说错）；带 about 的视频讲的是 about 这个说法（它可能的来源），不是它本身
 - pages：网上讲它的网页（百科、问答、文章）说它是什么意思、出自哪里，是机器人看完网页记下来的（可能没有，也可能说错，也可能讲的是同名的别的东西）
 - lines：其他用到它的弹幕或评论，先是比说法本身多一些字的，后面是只有这个说法的
+- moments：和 lines 一一对应，每句发出的「当时」：前后 30 秒有几个人整句发它，这个视频或这段直播里平时每分钟几个人整句发它；"" 是不知道（评论没有时间）。比平时多很多，就是大家正在刷它，这时句子里的它多半是当梗用的（可能没有）
 - learned：机器人已经学会的、和它样子相近的梗（可能没有）：phrase、meaning（意思）、variants（它的其他写法），和审核梗的人写的补充（notes，最可靠，是他改过的地方）；same 是 true 的，和这个说法是同一个梗
 - turned_down：审核梗的人判定不是梗的相近说法和理由（可能没有）
 - alike：这次找到的别的说法里，和它是同一个句式、但不是同一个梗的（比如「我们是冠军」之于「我们是路边」），和多少人单独发过（可能没有）
@@ -205,7 +212,7 @@ EXPLAIN = """你在帮一个只读的机器人整理 B 站弹幕和评论里的�
 
 只输出 JSON：{"kind": "...", "meaning": "...", "english": "...", "literal": "...", "source": "...", "source_how": "...", "when": "...", "why": "一句话理由"}"""
 
-TEST = """你在检查一个说法的解释对不对。你会拿到一个 JSON：说法（phrase），两个意思（A 和 B），和几句用到这个说法的弹幕或评论（lines）。
+TEST = """你在检查一个说法的解释对不对。你会拿到一个 JSON：说法（phrase），两个意思（A 和 B），和几句用到这个说法的弹幕或评论（lines）。可能还有 moments：和 lines 一一对应，每句发出的「当时」：前后 30 秒有几个人整句发这个说法，平时每分钟几个人；比平时多很多，就是大家正在刷它（"" 是不知道）。
 
 对每一句，判断这个说法在这句里是哪个意思（说法里的 XX 是空位，放什么词都算这个说法）：
 - "A" 或 "B"：这句里是这个意思
@@ -496,41 +503,65 @@ def _bare(lines, candidate):
     return {line: surf.key_of(line) in keys for line in lines}
 
 
-def uses_of(candidates):
-    """uses() for candidates (as surf.find_candidates() lists them): {(game, phrase): [(says
-    more, sent, bvid, text), ...]}, a template's lines being those of its fills and
-    copypasta's those of its versions too (searched()), each line once."""
+# A line that uses a phrase (uses()): whether it says more than the phrase, when it was sent,
+# its video, its text, and where it is (place, at: place(); None for a comment) and who sent it
+Use = collections.namedtuple("Use", "says_more sent bvid text place at who")
+
+
+def uses_of(candidates, spans=None):
+    """uses() for candidates (as surf.find_candidates() lists them): {(game, phrase): [Use,
+    ...]}, a template's lines being those of its fills and copypasta's those of its versions
+    too (searched()), each line once. spans: as for uses()."""
     owners = collections.defaultdict(set)  # (game, phrase looked for): the candidates'
     for c in candidates:
         for phrase in searched(c):
             owners[(c["game"], phrase)].add(c["phrase"])
     merged = collections.defaultdict(list)
-    for where, lines in uses(set(owners)).items():
+    for where, lines in uses(set(owners), spans).items():
         for phrase in owners[where]:
             merged[(where[0], phrase)].extend(lines)
     return {where: list(dict.fromkeys(lines)) for where, lines in merged.items()}
 
 
-def uses(wanted):
-    """{(game, phrase): [(says more, sent, bvid, text), ...]} for a set of (game, phrase):
-    every line from what the bot read that uses each phrase, as whole units (aq isn't in
-    aqua), and whether it says more than the phrase."""
+def uses(wanted, spans=None):
+    """{(game, phrase): [Use, ...]} for a set of (game, phrase): every line from what the
+    bot read that uses each phrase, as whole units (aq isn't in aqua), whether it says more
+    than the phrase, and where it is. spans, a dict, gets {place: [first, last second]} of
+    every line read in those games' videos and recordings (place())."""
     phrases = collections.defaultdict(dict)  # {game: {phrase: (its units, as text)}}
     for game, phrase in wanted:
         parts = surf.units(surf.clean(phrase))
         key = surf.phrase_of(parts)[1] or parts  # 怎么翻的 is used in 这还怎么翻
         phrases[game][phrase] = (key, "".join(key))
     found = collections.defaultdict(list)
+    spans = {} if spans is None else spans
     for game, bvid, message in surf.load_messages():
         if game not in phrases:
             continue
+        where, at = place(bvid, message)
+        if where is not None:
+            span = spans.setdefault(where, [at, at])
+            span[0], span[1] = min(span[0], at), max(span[1], at)
         parts = surf.units(surf.clean(message.get("text", "")))
         text, own = "".join(parts), surf.phrase_of(parts)[1]
         for phrase, (key, joined) in phrases[game].items():
             if joined in text and surf.contains(parts, key):
-                found[(game, phrase)].append((own != key, message.get("sent") or 0, bvid,
-                                              message["text"]))
+                found[(game, phrase)].append(Use(
+                    own != key, message.get("sent") or 0, bvid, message["text"], where, at,
+                    message.get("who") or message.get("id") or ""))
     return found
+
+
+def place(bvid, message):
+    """Where a line is, to tell what people were sending around it: (place, second). A live
+    danmu's place is its recording (each hour of it is a "video" of its own, live.slices()),
+    at the second it was sent; a video's danmu's is the video and its part, at its second
+    of the video. (None, None) for a comment, or a danmu read before the bot kept that."""
+    if message.get("kind") == "live" and message.get("sent"):
+        return bvid.partition("#")[0], float(message["sent"])
+    if message.get("at") is not None:
+        return f"{bvid}#{message.get('part') or 1}", float(message["at"])
+    return None, None
 
 
 def usage_lines(wanted, limit=LINES, found=None):
@@ -543,7 +574,7 @@ def usage_lines(wanted, limit=LINES, found=None):
     picked = {}
     for key, lines in found.items():
         seen, groups = set(), ({}, {}, {})  # {bvid: lines} that explain, say more, the others
-        for says_more, _, bvid, text in sorted(lines, key=lambda line: (not line[0], -line[1])):
+        for says_more, _, bvid, text, *_ in _ordered(lines):
             text = _shown(text)
             # The same line written slightly differently (阿一古！！！, 阿一古) is not a new one
             same = surf.NOT_TEXT.sub("", surf.clean(text))
@@ -562,18 +593,60 @@ def usage_lines(wanted, limit=LINES, found=None):
     return picked
 
 
+def _ordered(lines):
+    """uses()' lines in the order usage_lines() takes them: the ones that say more than the
+    phrase first, each newest first."""
+    return sorted(lines, key=lambda line: (not line.says_more, -line.sent))
+
+
 def _shown(text):
     """A line as the model is shown it: on one line, LINE_LENGTH characters at most."""
     return " ".join(text.split())[:LINE_LENGTH]
 
 
+def line_uses(found):
+    """{line, as the model is shown it (usage_lines()): the Use it is} for the lines uses()
+    found for a phrase (the one usage_lines() takes, of the same line sent more than once)."""
+    picked = {}
+    for use in _ordered(found):
+        picked.setdefault(_shown(use.text), use)
+    return picked
+
+
 def line_videos(found):
-    """{line, as the model is shown it (usage_lines()): the video it is from} for the lines
-    uses() found for a phrase."""
-    videos = {}
-    for _, _, bvid, text in found:
-        videos.setdefault(_shown(text), bvid)
-    return videos
+    """{line, as the model is shown it: the video it is from} (line_uses())."""
+    return {line: use.bvid for line, use in line_uses(found).items()}
+
+
+def moments(found, spans, lines=None):
+    """{line, as the model is shown it: its moment (当时), in a few words}: how many people
+    sent the phrase as a whole line WAVE_SECONDS before or after it, and how many a minute
+    usually do in its video or recording, for the lines of a phrase (lines: only these) that
+    have a place (place(); found: their uses(), spans: uses()' spans). A wave of people
+    sending it right then, far more than usually, says it is the meme even in a longer line
+    (下雨了 among many 下雨了 and 阿一古)."""
+    whole = collections.defaultdict(list)  # {place: [(second, who)]} of whole-line sends
+    for use in found:
+        if not use.says_more and use.place is not None:
+            whole[use.place].append((use.at, use.who or f"#{len(whole[use.place])}"))
+    for sends in whole.values():
+        sends.sort()
+    told, picked = {}, line_uses(found)
+    for line in picked if lines is None else lines:
+        use = picked.get(line)
+        if use is None or use.place is None:
+            continue
+        sends = whole[use.place]
+        start = bisect.bisect_left(sends, (use.at - WAVE_SECONDS,))
+        end = bisect.bisect_right(sends, (use.at + WAVE_SECONDS, "\uffff"))
+        near = {who for _, who in sends[start:end] if who != use.who}
+        first, last = spans.get(use.place) or (use.at, use.at)
+        usual = len({who for _, who in sends}) / max(1.0, (last - first) / 60)
+        live = use.place.startswith("live:")
+        told[line] = (f"前后{WAVE_SECONDS}秒有{len(near)}个人整句发它；"
+                      f"{'这段直播' if live else '这个视频'}里平时每分钟"
+                      + (f"{usual:.1f}个人" if usual >= 0.1 else "不到0.1个人"))
+    return told
 
 
 def _split(lines):
@@ -606,7 +679,7 @@ def _titles(lines, videos):
     """The titles of the videos a phrase is used in, from its uses(): the one with the most
     lines first, each title once."""
     titles = []
-    for bvid, _ in collections.Counter(line[2] for line in lines).most_common():
+    for bvid, _ in collections.Counter(line.bvid for line in lines).most_common():
         title = (videos.get(bvid) or {}).get("title")
         if title and title not in titles:
             titles.append(title)
@@ -615,15 +688,18 @@ def _titles(lines, videos):
 
 # -- judging ------------------------------------------------------------------------------
 
-def _picks(phrase, meaning, literal, lines, model):
+def _picks(phrase, meaning, literal, lines, model, moment=None):
     """Which of two meanings the phrase has in each of lines, by the model (TEST): the meme's
     (meaning) or its words' (literal, or a name when it has none), in an order set by the
-    phrase. ["meme", "plain", "both", "neither" or "unsure", ...], one for each line
-    ("unsure" where the model didn't answer)."""
+    phrase, with the lines' moments (moment: {line: its moment}, moments()). ["meme",
+    "plain", "both", "neither" or "unsure", ...], one for each line ("unsure" where the
+    model didn't answer)."""
     meaning_first = int(hashlib.sha1(phrase.encode("utf-8")).hexdigest(), 16) % 2 == 0
     other = literal or NO_LITERAL
     first, second = (meaning, other) if meaning_first else (other, meaning)
-    answer = _answer(TEST, {"phrase": phrase, "A": first, "B": second, "lines": lines}, model)
+    question = {"phrase": phrase, "A": first, "B": second, "lines": lines}
+    question.update(_moments(lines, moment))
+    answer = _answer(TEST, question, model)
     answers = answer.get("answers")
     picks = [_pick(pick) for pick in answers][:len(lines)] if isinstance(answers, list) else []
     mine = "a" if meaning_first else "b"
@@ -632,12 +708,19 @@ def _picks(phrase, meaning, literal, lines, model):
     return picks + ["unsure"] * (len(lines) - len(picks))
 
 
-def blind_test(phrase, meaning, literal, lines, model):
+def _moments(lines, moment):
+    """{"moments": [each line's moment, or ""]} for a question about lines, or {} when none
+    of them has one (moment: {line: its moment}, moments())."""
+    told = [(moment or {}).get(line, "") for line in lines]
+    return {"moments": told} if any(told) else {}
+
+
+def blind_test(phrase, meaning, literal, lines, model, moment=None):
     """Step 3: which of two meanings each test line picks (_picks()). Returns ({"lines",
     "fits", "misses", "plain"}, picks): the lines asked about, those that picked the meaning,
     those that picked the other one or neither, and of those, the ones that picked its
     words' literal meaning (none when it has none: the other one is then a name)."""
-    picks = _picks(phrase, meaning, literal, lines, model)
+    picks = _picks(phrase, meaning, literal, lines, model, moment)
     return {"lines": len(lines), "fits": picks.count("meme"),
             "misses": picks.count("plain") + picks.count("neither"),
             "plain": picks.count("plain") if literal else 0}, picks
@@ -713,13 +796,15 @@ def same_memes(candidates, data=None):
          for c in candidates}, data["memes"])
 
 
-def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None):
+def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None,
+              moment=None):
     """Steps 2 to 5 for one candidate, given the lines that use it, the titles of its videos,
     what videos and web pages explaining it (or where it may come from) say
     (explainers.explained(): a page's has "kind": "page"), the learned memes and turned-down
     phrases that look like it (learned_like()), the phrases of the run on its template
-    (alike_of()) and the videos the lines are from (where: {line: bvid}, line_videos()): its
-    verdict, a dict (see judge())."""
+    (alike_of()), the videos the lines are from (where: {line: bvid}, line_videos()) and
+    their moments (moment: {line: what people were sending then}, moments()): its verdict, a
+    dict (see judge())."""
     phrase, game = candidate["phrase"], candidate["game"]
     pages = [summary for summary in videos if summary.get("kind") == "page"]
     videos = [summary for summary in videos if summary.get("kind") != "page"]
@@ -748,6 +833,7 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
                   for page in pages],
         "lines": explaining + bare[:BARE_LINES], "learned": learned["learned"],
         "turned_down": learned["turned_down"], "alike": list(alike)}
+    question.update(_moments(question["lines"], moment))
     if shape in SHAPES:
         question["shape"] = SHAPES[shape]
     if shape == "template":
@@ -788,9 +874,11 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
     if meaning:
         verdict.update(meaning=meaning, english=_text(answer.get("english")), literal=literal)
         if explaining:  # asked apart from the blind test, which stays blind
-            picks.update(zip(explaining, _picks(phrase, meaning, literal, explaining, model)))
+            picks.update(zip(explaining, _picks(phrase, meaning, literal, explaining, model,
+                                                moment)))
         if len(testing) >= MIN_TEST_LINES:
-            verdict["test"], tested = blind_test(phrase, meaning, literal, testing, model)
+            verdict["test"], tested = blind_test(phrase, meaning, literal, testing, model,
+                                                 moment)
             picks.update(zip(testing, tested))
         verdict["labels"], verdict["plain_share"] = _labels(picks, literal, where or {})
         verdict["wordlike"] = (verdict["plain_share"] or 0) >= store.WORDLIKE_SHARE
@@ -974,7 +1062,7 @@ def judge(games=None, model=None, again=False, phrases=None):
         return {k for k in todo if again or not _still_good(
             data["judged"].get(k), by_key[k], LOCAL_MODEL, told.get(k, ()), like[k])}
 
-    found, lines = {}, {}
+    found, lines, spans = {}, {}, {}
     if todo:
         try:
             check_model(model)
@@ -982,7 +1070,7 @@ def judge(games=None, model=None, again=False, phrases=None):
             todo, model, instead = stand_in(error), LOCAL_MODEL, True
     if todo:
         print(f"Judging {len(todo)} phrases with {model} ...")
-        found = uses_of([c for c in wanted if key(c) in todo])
+        found = uses_of([c for c in wanted if key(c) in todo], spans)
         lines = usage_lines(set(found), found=found)
     videos = surf._load_json(surf.VIDEOS_FILE, {})
     for candidate in wanted:
@@ -994,18 +1082,19 @@ def judge(games=None, model=None, again=False, phrases=None):
             titles = _titles(found.get(where) or [], videos)
             from_videos = line_videos(found.get(where) or []) or \
                 {_shown(e["text"]): e.get("video") for e in candidate.get("examples") or []}
+            moment = moments(found.get(where) or [], spans, used)
             try:
                 explained = told.get(key(candidate), ())
                 try:
                     data["judged"][key(candidate)] = judge_one(
                         candidate, used, titles, model, explained, like[key(candidate)],
-                        alike[key(candidate)], from_videos)
+                        alike[key(candidate)], from_videos, moment)
                 except _Unreachable as error:  # the online model stopped answering
                     todo, model, instead = stand_in(error, rest=True), LOCAL_MODEL, True
                     if key(candidate) in todo:
                         data["judged"][key(candidate)] = judge_one(
                             candidate, used, titles, model, explained, like[key(candidate)],
-                            alike[key(candidate)], from_videos)
+                            alike[key(candidate)], from_videos, moment)
             finally:
                 _save(last, data)  # keep the verdicts so far if the model stops answering
         candidate["judge"] = data["judged"][key(candidate)]
@@ -1224,7 +1313,8 @@ def compare(models, games=None, top=None, add=False):
     if not asking:
         raise ModelUnavailable("none of the models can be asked")
     print(f"Judging {len(wanted)} phrases with {', '.join(asking)}, one after another ...")
-    found, videos = uses_of(wanted), surf._load_json(surf.VIDEOS_FILE, {})
+    spans = {}
+    found, videos = uses_of(wanted, spans), surf._load_json(surf.VIDEOS_FILE, {})
     lines = usage_lines(set(found), found=found)
     shown = {}  # what every model is shown about a candidate: its lines, video titles, and
     memes_data = store.load()  # the learned memes and turned-down phrases that look like it
@@ -1236,7 +1326,8 @@ def compare(models, games=None, top=None, add=False):
                         _titles(found.get(where) or [], videos),
                         learned_like(c["phrase"], memes_data,
                                      same.get(f"{c['game']}:{c['phrase']}", ())),
-                        alike[f"{c['game']}:{c['phrase']}"])
+                        alike[f"{c['game']}:{c['phrase']}"],
+                        moments(found.get(where) or [], spans, lines.get(where) or []))
     result = {"made": time.strftime("%Y-%m-%d %H:%M"), "run": last.get("made"),
               "models": list(asking), "verdicts": {}, "stats": {},
               "candidates": [dict({k: c.get(k) for k in ("phrase", "game", "people", "videos",
@@ -1289,9 +1380,9 @@ def _compare_one(model, wanted, shown, result):
 
     try:
         for c in todo:
-            lines, titles, learned, alike = shown[(c["game"], c["phrase"])]
+            lines, titles, learned, alike, moment = shown[(c["game"], c["phrase"])]
             verdicts[f"{c['game']}:{c['phrase']}"] = verdict = judge_one(
-                c, lines, titles, model, learned=learned, alike=alike)
+                c, lines, titles, model, learned=learned, alike=alike, moment=moment)
             show(dict(c, judge=verdict))
             keep()
     except ModelUnavailable as error:

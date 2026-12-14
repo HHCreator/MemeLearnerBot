@@ -458,6 +458,14 @@ lines that are just the meme), and put `meme_when` and `plain_share` into memes.
 a `plain_share` of 0.25 or more makes `find()` take it as an everyday word, unless you said
 it isn't (`"wordlike": false`).
 
+Each line the model is shown, in both questions, comes with its moment (当时) when the bot
+knows where in a video or a live recording it was sent: how many people sent the meme as a
+whole line within 30 seconds of it, and how many a minute usually do there
+(前后30秒有146个人整句发它；这段直播里平时每分钟25.4个人). People send a meme in waves when
+something happens; a line in a wave far bigger than usual uses the meme even when it says
+more (下雨了 among many 下雨了 and 阿一古), and everyday Chinese doesn't come in waves. A
+comment has no moment, nor does a video's danmu read before the bot kept its second.
+
 **Which model.** By default it asks deepseek-flash (DeepSeek-V4.1-Flash), one of DeepSeek's
 online models, which are far bigger than a model that fits on a graphics card. Of five
 models compared on the 60 phrases of a real run, it scored best (see Picking a model

@@ -642,6 +642,47 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(judging.meme_uses({}, [("所以还是要多读书", "BV1")], {"phrase": "读书"}),
                          [("所以还是要多读书", "BV1")])
 
+    def test_the_model_sees_what_people_were_sending_when_each_line_was_sent(self):
+        # 合影: in a third video, five people send it on its own at about 1:45, and someone
+        # writes a longer line with it right then; another line, 20 minutes later, is alone
+        self.write_run(more={"合影": (["合影", "赛后合影"], ["合影！", "来合影"])})
+        videos = surf._load_json(surf.VIDEOS_FILE, {})
+        videos["BV1ccccccccc"] = dict(videos["BV1aaaaaaaaa"], title="英雄联盟 c 组比赛")
+        surf._save_json(surf.VIDEOS_FILE, videos)
+        sent = int(self.now - DAY)
+        danmu = [(0, "开始了"), (100, "合影"), (102, "合影"), (104, "合影"), (105, "五个人一起合影了"),
+                 (106, "合影！"), (110, "合影"), (900, "合影"), (1500, "赛后大家合影留念"),
+                 (1800, "结束了")]
+        with open(surf.messages_path("BV1ccccccccc"), "w", encoding="utf-8") as f:
+            for n, (at, text) in enumerate(danmu):
+                f.write(json.dumps({"id": f"c{n}", "kind": "danmu", "who": f"c{n}", "text": text,
+                                    "sent": sent + n, "at": at}, ensure_ascii=False) + "\n")
+        spans = {}
+        found = judging.uses_of([{"phrase": "合影", "game": "lol"}], spans)[("lol", "合影")]
+        self.assertEqual(spans["BV1ccccccccc#1"], [0, 1800])  # 30 minutes of danmu
+        moment = judging.moments(found, spans)
+        # 6 people sent it on its own in 30 minutes: 0.2 a minute; 5 of them right then
+        self.assertEqual(moment["五个人一起合影了"], "前后30秒有5个人整句发它；这个视频里平时每分钟0.2个人")
+        self.assertEqual(moment["赛后大家合影留念"], "前后30秒有0个人整句发它；这个视频里平时每分钟0.2个人")
+        self.assertNotIn("赛后合影", moment)  # a danmu read before the bot kept its second
+        # The model sees each line's moment, in both questions
+        self.model.answers_for["deepseek-r1:14b"] = {"合影": {
+            "kind": "meme", "meaning": "一方五个人一起被团灭", "literal": "一起照相", "why": "刷屏"}}
+        self.judge()
+        asked = self.model.explained["合影"]
+        self.assertIn("五个人一起合影了", asked["lines"])
+        self.assertEqual(asked["moments"], [moment.get(line, "") for line in asked["lines"]])
+        labeled = self.model.labeled["合影"]  # its 4 longer lines are too few to test on
+        self.assertEqual(labeled["moments"], [moment.get(line, "") for line in labeled["lines"]])
+        # Without a line that has a moment, the question has no moments
+        self.assertNotIn("moments", self.model.explained["阿一古"])
+        # Where a line is: a live danmu by its recording and when it was sent; none for a comment
+        self.assertEqual(judging.place("live:6-20261103-1905#2", {"kind": "live", "sent": 1.5}),
+                         ("live:6-20261103-1905", 1.5))
+        self.assertEqual(judging.place("BV1x", {"kind": "danmu", "at": 12.5, "part": 2}),
+                         ("BV1x#2", 12.5))
+        self.assertEqual(judging.place("BV1x", {"kind": "comment", "sent": 5}), (None, None))
+
     def test_the_blind_test_reads_answers_written_in_different_ways(self):
         self.assertEqual([judging._pick(a) for a in ["A", " b", "A：这句是这个意思", "Both",
                                                      "（B）", "选A", "neither", None, 1]],
