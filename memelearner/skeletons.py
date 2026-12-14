@@ -354,7 +354,8 @@ class Matcher:
     def __init__(self, memes, names=None, rejected=()):
         self.memes = memes
         self.keep = {store.normal(form) for form in store.owners(memes)}
-        self.rejected = {prepare(phrase)[0] for phrase in rejected}
+        self.rejected = {prepare(phrase)[0] for phrase in rejected
+                         if not store.is_pattern(phrase)}  # XX加油: no line's text
         self.skeletons = [(phrase, skeleton) for phrase, entry in memes.items()
                           for skeleton in of(phrase, entry)]
         self.names = (_learned_names(self.skeletons) if names is None else

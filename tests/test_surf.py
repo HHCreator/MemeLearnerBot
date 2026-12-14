@@ -351,6 +351,28 @@ class PhraseTest(unittest.TestCase):
                                              {"name": "chovy", "player": "Chovy"},
                                              {"name": "三叔", "player": "Canyon"}])
 
+    def test_a_pattern_turned_down_as_a_whole_lists_no_phrase_on_it(self):
+        lines = []
+        for i in range(60):
+            text = ("t1加油" if i < 20 else "ig加油吧" if i < 30 else "阿一古" if i < 45
+                    else "加油t1")  # 加油t1 is on 「加油XX」, which isn't turned down
+            lines.append(("lol", f"BV1v{i % 3}", message(f"p{i}", text, NOW - DAY)))
+        store.reject("blg加油")
+        self.assertEqual(store.reject_pattern("xx 加油！", ["ig加油", "BLG加油"], "not a meme"),
+                         "XX加油")
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        self.assertEqual(sorted(c["phrase"] for c in found), ["加油t1", "阿一古"])
+        self.assertEqual(store.load()["rejected"]["XX加油"]["phrases"], ["blg加油", "ig加油"])
+        with self.assertRaises(ValueError):
+            store.reject_pattern("加油")  # no XX: a phrase, for reject()
+        self.assertTrue(store.forget("xx加油"))
+        self.assertNotIn("XX加油", store.load()["rejected"])
+        self.assertIn("blg加油", store.load()["rejected"])  # turned down on its own still
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        self.assertEqual(sorted(c["phrase"] for c in found), ["t1加油", "加油t1", "阿一古"])
+
     def test_a_handful_of_new_users_is_not_enough_to_call_it_new(self):
         lines = [("cs2", "BV1old", message(f"b{i}", "好家伙", NOW - 20 * DAY)) for i in range(300)]
         lines += [("cs2", f"BV1new{i % 2}", message(f"r{i}", "好家伙" if i > 3 else "神中神",

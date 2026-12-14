@@ -18,6 +18,7 @@
     py -m memelearner report                   the report in your browser: mark, decide, then 完成
     py -m memelearner live-report              live-phrases, judge and explain, then the report
     py -m memelearner uses                     a model writes when and how each meme is said
+    py -m memelearner regroup                  put the old memes together by their skeletons
     py -m memelearner say "TheShy 一级被抓送了两个"   a few danmu lines with the memes that fit
     py -m memelearner say                      the page: say what's going on, rate the lines
     py -m memelearner live-say https://live.bilibili.com/6   say lines by itself as a room goes on
@@ -358,6 +359,42 @@ def _uses(args):
     if result:
         print(f"Of {result['memes']} memes, {result['uses']} have a use, and you checked "
               f"{result['checked']}.")
+
+
+def _regroup(args):
+    """What the bot proposes for the old memes (a model asked first), then the page."""
+    from . import regroup
+    try:
+        found = regroup.propose()
+    except (OSError, ValueError) as error:  # memes.json can't be read
+        sys.exit(f"Couldn't read the memes: {error}")
+    about = "这次没问模型：提议是 bot 按理由猜的，日常词没问。"
+    if not args.no_model:
+        try:
+            with judging.awake():  # a few seconds a question: Windows mustn't sleep meanwhile
+                asked = regroup.ask(found, args.model)
+        except ModelUnavailable as error:
+            print(f"Couldn't ask a model: {error}. The page shows the bot's own proposals.")
+        else:
+            print(regroup.asked(asked))
+            about = ""
+    rows = regroup.rows(found)
+    if about and any(row["by"] for row in rows):
+        about = "这次没问模型：有模型名字的提议是它以前给的，别的是 bot 按理由猜的。"
+    if args.json:
+        _print_json(rows)
+        return
+    if not any(row["choices"] for row in rows):
+        print("Nothing to propose: the memes are as they should be, as far as the bot can tell.")
+        return
+    print()
+    try:
+        page = regroup.RegroupPage(rows, args.port, about)
+    except OSError as error:
+        sys.exit(f"Couldn't open the page on port {args.port}: {error}")
+    result = page.run(not args.no_browser)
+    if result:
+        print(regroup.summary(result))
 
 
 def _say(args):
@@ -773,6 +810,17 @@ def parser():
     _report_options(said, "the model that writes the uses (default %(default)s; "
                     f"{judging.LOCAL_MODEL} when it can't be reached)")
     said.set_defaults(run=_uses)
+
+    together = sub.add_parser("regroup", help="put the old memes together by their skeletons: "
+                              "the bot proposes which are one meme, branches, too wide or "
+                              "everyday words, and a page opens to choose")
+    together.add_argument("--no-model", action="store_true",
+                          help="ask no model: the page shows the bot's own proposals")
+    together.add_argument("--json", action="store_true",
+                          help="print the proposals as JSON instead of opening the page")
+    _report_options(together, "the model that proposes how the memes go together (default "
+                    f"%(default)s; {judging.LOCAL_MODEL} when it can't be reached)")
+    together.set_defaults(run=_regroup)
 
     speak = sub.add_parser("say", help="a few danmu lines with the learned memes that fit what "
                            "is going on in a match; without it, the page to say and rate them")

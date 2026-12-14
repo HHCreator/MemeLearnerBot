@@ -33,10 +33,14 @@ A meme is a dict:
      "source": None,                   the meme it comes from, and how the judge knows:
                                        {"phrase": "我们是冠军", "how": "learned"} for
                                        我们是路边 (see store.py), or None
-     "use": None}                      when and how it is said, once write_uses() did:
+     "use": None,                      when and how it is said, once write_uses() did:
                                        {"when": ["打得烂"], "tone": "骂", "how": "...",
                                        "template": "XX出", "who": "选手", "by": "...",
                                        "of": "...", "checked": False} (see uses.py), or None
+     "family": "",                     the meme it is a branch of, with another meaning:
+                                       "我们是冠军" for 我们是路边 (see regroup.py), or ""
+     "wordlike": False}                whether it is an everyday word (读书): find() leaves
+                                       it out of a longer line unless unsure=True
 
 find() gives each meme it finds with "match", how it was found (see skeletons.py):
 

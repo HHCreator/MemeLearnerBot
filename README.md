@@ -35,6 +35,7 @@ py -m memelearner forget 笑死                        # undo accept or reject
 py -m memelearner memes                             # the memes learned so far
 py -m memelearner report                            # or mark, decide and learn in your browser
 py -m memelearner uses                              # when and how each learned meme is said
+py -m memelearner regroup                           # put the old memes together, on a page
 py -m memelearner say "TheShy 一级被抓送了两个"        # the bot says memes that fit, by itself
 py -m memelearner live-say https://live.bilibili.com/6   # ... and as a live room goes on
 ```
@@ -294,6 +295,29 @@ name only before two characters or more of the meme, in one part of the line
 comes or the part ends (超威同意吗), and a phrase you turned down is never a meme's part of
 a line though a template fits it (恭喜blg on 「恭喜XX」). `py -m memelearner find "..."`
 shows how each meme was found; `--unsure` adds the ones that may be.
+
+**Putting the old memes together.** The memes learned before skeletons were learned one
+phrase at a time, so `memes.json` may hold one meme as several (wei出, 兰出 and 尺出 are all
+「XX出」), a meme made from another doesn't say which (我们是路边, from 我们是冠军), a
+template may take what you turned down (「恭喜XX」, though 恭喜blg isn't a meme), phrases
+turned down one by one share a pattern (ig加油, blg加油 ...), and nothing says which memes
+are everyday words. `py -m memelearner regroup` (or `合并旧梗.bat`) finds these, asks the
+model what it proposes for each, then opens a page with every proposal, its reasons and an
+empty choice:
+
+| Proposal | Found by | Your choices, and what 完成 writes |
+|---|---|---|
+| memes that may go together, under the one the others come from (the head) | the same template, one on another's template, learned as made from another (`source`), the same with words added or a few characters changed, a meaning that names another | **并进 X**: one meme (its variants, notes and examples join X's); **分支**: another meme in the head's family (`"family"`); **不相干**: `"apart"` on both, so they aren't proposed together again |
+| a template too wide | phrases you turned down fit it with a name in XX | **只认学过的写法**: the use has no template any more; **XX 放谁都算**: those phrases are its variants now |
+| a pattern turned down | 3 phrases or more you turned down, one pattern with a name in XX | **整个句式都不要**: `"XX加油"` in `"rejected"`, and the bot lists no phrase on it again; **只拒这几个**: nothing, and it isn't proposed again |
+| an everyday word | the model says so | **是日常词** / **不是**: `"wordlike"`: in a longer line it only counts with `unsure=True` |
+
+Nothing is chosen for you; every choice is saved as you make it, and what you leave is
+proposed again next time. The model groups each set by meaning (one meme, a branch with
+another meaning, or unrelated), with judge's model (`--model`); without one (`--no-model`,
+or none can be reached) the bot proposes from the reasons alone, and asks nothing about
+everyday words. Its answers are kept in the cache folder, so the page opens again without
+asking. `--json` prints the proposals instead. The code is in `memelearner/regroup.py`.
 
 **Finding videos.** Bilibili asks a visitor's search for a captcha more often than not,
 and the bot never solves captchas, so it finds videos the way a viewer does: in the related
@@ -917,11 +941,13 @@ found, how many memes were explained, and the problems.
 | `memelearner/data/nicknames.txt` | players' nicknames, which you edit (`nicknames.py` reads it) |
 | `memelearner/variants.py` | tells the variants of one meme (XX同意了) |
 | `memelearner/skeletons.py` | finds learned memes in a line by their skeletons (`find()`) |
+| `memelearner/regroup.py` | puts the old memes together: what the bot proposes, the page, and what 完成 writes (`regroup`) |
 | `memelearner/data/same_memes.txt` | ways of writing one meme no rule tells, which you edit |
 | `memelearner/data/t2s.txt`, `pinyin.txt` | traditional to simplified characters, and how characters sound, for `variants.py` |
 | `surf.py` | `py surf.py`, short for `py -m memelearner learn` |
 | `开始自动跑.bat` and the three beside it | `auto start`, `stop`, `status` and `report`, to double-click |
 | `梗的用法.bat` | `uses`, to double-click |
+| `合并旧梗.bat` | `regroup`, to double-click |
 | `说梗.bat` | `say`, to double-click: opens the page |
 | `看直播出梗.bat` | `live-say`, to double-click: asks for the room |
 

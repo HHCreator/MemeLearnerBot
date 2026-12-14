@@ -25,11 +25,15 @@ of them says so, "guess" when it only looks like it; see judging.judge()). A mem
 wrote a use for has "use": when and how it is said, and where a name goes in it
 ({"when": ["打得烂"], "tone": "骂", "how": "...", "template": "XX出", "who": "选手", ...};
 see uses.py). A meme may also say how it is found in a line: its "skeletons" with what
-their slots take ("slot", "fills", and "slot2", "fills2" for a second one), and "wordlike"
-when its phrase is an everyday word (see skeletons.py). Every phrase is written the way
-the bot finds it (normal()): lowercase, half-width, only letters, digits and Chinese
-characters. "version" changes when a field changes meaning or goes away; a new field
-doesn't change it.
+their slots take ("slot", "fills", and "slot2", "fills2" for a second one), and "wordlike":
+true when its phrase is an everyday word, false when you said it isn't (see skeletons.py).
+A meme made from another one, with another meaning, says which family it is in: "family":
+"我们是冠军" for 我们是路边 (regroup.py). Every phrase is written the way the bot finds it
+(normal()): lowercase, half-width, only letters, digits and Chinese characters. "rejected"
+may also hold a whole pattern you turned down, with XX where any name goes, in upper case
+so it is never a phrase: "XX加油": {"reason", "date", "phrases": the ones turned down on
+it}; the bot then lists no phrase on it again (surf.py). "version" changes when a field
+changes meaning or goes away; a new field doesn't change it.
 """
 
 import json
@@ -48,6 +52,7 @@ NOTE = ("Memes learned by MemeLearnerBot (https://github.com/HHCreator/MemeLearn
 
 NOT_TEXT = re.compile(r"[^0-9a-z一-鿿]+")
 LATIN = re.compile(r"[0-9a-z]")
+SLOT = "XX"  # where any name goes in a pattern turned down as a whole: never a phrase's text
 
 
 def shown(path):
@@ -102,7 +107,8 @@ def _meme(phrase, entry):
             "sources": list(entry.get("sources") or []),
             "variants": list(entry.get("variants") or []),
             "source": dict(entry["source"]) if entry.get("source") else None,
-            "use": dict(entry["use"]) if entry.get("use") else None}
+            "use": dict(entry["use"]) if entry.get("use") else None,
+            "family": entry.get("family") or "", "wordlike": bool(entry.get("wordlike"))}
 
 
 def owners(memes):
@@ -161,7 +167,8 @@ def find(text, unsure=False):
 
 def phrases():
     """Every phrase learned (a meme's variants too) or turned down: the bot doesn't list them
-    again."""
+    again. A pattern turned down as a whole is in it the way "rejected" holds it (XX加油):
+    nor are the phrases on it listed (surf.py)."""
     data = load()
     return set(owners(data["memes"])) | set(data["rejected"])
 
@@ -247,14 +254,20 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
             entry.pop(field, None)
     for p in [key] + entry.get("variants", []):
         data["rejected"].pop(p, None)
-    memes[key] = dict(sorted(entry.items(), key=lambda item: FIELDS.index(item[0])
-                             if item[0] in FIELDS else len(FIELDS)))
+    memes[key] = ordered(entry)
     save(data)
     return _meme(key, memes[key])
 
 
 FIELDS = ("meaning", "english", "games", "added", "examples", "sources", "notes", "source",
-          "variants", "apart", "use")  # the order of a meme's fields in the file
+          "variants", "apart", "use", "family", "skeletons", "slot", "fills", "slot2",
+          "fills2", "wordlike")  # the order of a meme's fields in the file
+
+
+def ordered(entry):
+    """A meme's fields in the order of FIELDS (others after them)."""
+    return dict(sorted(entry.items(), key=lambda item: FIELDS.index(item[0])
+                       if item[0] in FIELDS else len(FIELDS)))
 
 
 def _drop_variant(entry, phrase):
@@ -281,11 +294,41 @@ def reject(phrase, reason=""):
     save(data)
 
 
-def forget(phrase):
-    """Undo accept() or reject(): the phrase is neither learned nor turned down, so the bot
-    may list it again (a learned meme's variants too). Returns whether it was either."""
-    key = _key(phrase)
+def is_pattern(phrase):
+    """Whether a key of "rejected" is a whole pattern turned down (XX加油), not a phrase."""
+    return SLOT in (phrase or "")
+
+
+def _pattern(text):
+    """A pattern written any way (xx加油, XX 加油！) the way "rejected" holds it: XX加油."""
+    return SLOT.join(normal(part) for part in (text or "").upper().split(SLOT))
+
+
+def reject_pattern(pattern, phrases=(), reason=""):
+    """Turn a whole pattern down, with XX where any name goes (XX加油, see variants.pattern()):
+    the bot lists no phrase on it again. phrases: the ones turned down on it so far. Returns
+    the pattern, written the way "rejected" holds it."""
+    key = _pattern(pattern)
+    if not is_pattern(key) or not key.replace(SLOT, ""):
+        raise ValueError(f"{pattern!r} isn't a pattern: write XX where a name goes (XX加油)")
     data = load()
+    data["rejected"][key] = {"reason": reason, "date": time.strftime("%Y-%m-%d"),
+                             "phrases": sorted({normal(p) for p in phrases} - {""})}
+    save(data)
+    return key
+
+
+def forget(phrase):
+    """Undo accept() or reject() (or reject_pattern(), for a pattern written with XX): the
+    phrase is neither learned nor turned down, so the bot may list it again (a learned meme's
+    variants too). Returns whether it was either."""
+    data = load()
+    pattern = _pattern(phrase)
+    if is_pattern(pattern) and pattern in data["rejected"]:
+        del data["rejected"][pattern]
+        save(data)
+        return True
+    key = _key(phrase)
     memes = data["memes"]
     owner = owners(memes).get(key)
     if owner and owner != key:

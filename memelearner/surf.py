@@ -40,9 +40,10 @@ How it works:
                        (_group()); twists that mean something else (千言万语赶紧退役 next to
                        千言万语感谢现役) are listed on their own. Known phrases
                        are left out (known_phrases()): the memes already learned or turned
-                       down, everyday ones in data/surf_common.txt, and another app's words
-                       if you say where; so are players' nicknames on their own (chooovy),
-                       from data/nicknames.txt (nicknames.py).
+                       down, and the phrases on a pattern turned down as a whole (ig加油 on
+                       「XX加油」), everyday ones in data/surf_common.txt, and another app's
+                       words if you say where; so are players' nicknames on their own
+                       (chooovy), from data/nicknames.txt (nicknames.py).
     4. How new         Each phrase's share of the people writing in the last DAYS days is
                        compared with its share before that: nobody sent it before = new, at
                        least RISE times as common = rising, RISE times rarer = older, else
@@ -583,6 +584,8 @@ def _game_candidates(game, lines, min_people, min_videos, min_before, known, top
         entry["videos"].add(line.bvid)
         entry["forms"][line.form].add(line.who)
         _keep(entry["examples"], line)
+    from . import variants  # here, not at the top: variants.py imports this file
+    patterns = {phrase for phrase in known if store.is_pattern(phrase)}  # XX加油, turned down
     wanted, popular = {}, set()
     for key, entry in alone.items():
         senders = entry["recent"] | entry["before"]
@@ -590,7 +593,8 @@ def _game_candidates(game, lines, min_people, min_videos, min_before, known, top
             continue
         popular.add(key)
         if key not in known and not any(form in known for form in entry["forms"]) and \
-                not nicknames.is_name(key):  # chooovy alone is a name
+                not nicknames.is_name(key) and \
+                not (patterns and variants.pattern(key) in patterns):  # chooovy is a name
             wanted[key] = (entry, senders)
 
     # ... and who writes them inside a longer line, which is how names and game words are
