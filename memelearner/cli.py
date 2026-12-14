@@ -1,6 +1,7 @@
 """The command line: py -m memelearner COMMAND, or memelearner COMMAND once pip-installed.
 
-    py -m memelearner learn                    read Bilibili, then list the phrases people send
+    py -m memelearner learn                    read Bilibili, then list the phrases, sentence
+                                               templates and copypasta people send
     py -m memelearner judge                    a model tells memes from names
     py -m memelearner explain                  read videos that explain the memes it found
     py -m memelearner compare qwen3:14b deepseek/deepseek-flash   several models side by side
@@ -65,7 +66,17 @@ def _show_meme(meme):
 def _show_candidate(c):
     how = c["status"] if c["status"] != "rising" else f"rising x{c['rise']}"
     alone = f", {round(c['alone'] * 100)}% on its own" if c.get("alone") is not None else ""
-    also = "".join(f", also {v['phrase']}" for v in (c.get("variants") or [])[:2])
+    kind, phrase = c.get("kind"), c["phrase"]
+    if kind == "template":  # a sentence with a space: what goes in it, and how many say each
+        fills = c.get("fills") or []
+        also = ", fills " + ", ".join(f"{f['fill']} {f['people']}" for f in fills[:4]) + (
+            " ..." if len(fills) > 4 else "")
+        phrase = f"template {phrase}"
+    elif kind == "copypasta":  # a long text many people copy, a little changed
+        also = f", {len(c['variants']) + 1} versions" if c.get("variants") else ""
+        phrase = f"copypasta {phrase[:30]}{'...' if len(phrase) > 30 else ''}"
+    else:
+        also = "".join(f", also {v['phrase']}" for v in (c.get("variants") or [])[:2])
     example = c["examples"][0]["text"] if c["examples"] else ""
     verdict = c.get("judge") or {}
     said = {"meme": f"  -> a meme: {verdict.get('meaning', '')}",
@@ -79,7 +90,7 @@ def _show_candidate(c):
     if said and verdict.get("model") and verdict["model"] != judging.MODEL:
         said += f"  (judged by {verdict['model']})"  # like the offline model, standing in
     pattern = f" 「{c['pattern']}」" if c.get("pattern") not in (None, c["phrase"]) else ""
-    print(f"  {c['game']:<9} {how:<12} {c['phrase']}{pattern}  ({c['people']} people{alone}, "
+    print(f"  {c['game']:<9} {how:<12} {phrase}{pattern}  ({c['people']} people{alone}, "
           f"{c['videos']} videos{also})  e.g. {example[:40]}{said}")
 
 
@@ -131,8 +142,10 @@ def _learn(args):
         print(f"{game}: {s['videos']} videos, {s['recent']} lines from the last {args.days} "
               f"days, {s['before']} from before" + (
                   "" if s["baseline"] else " (too few to compare with: all are a first look)"))
-    print(f"\n{len(found)} phrases people send on their own (at least {args.people} people, "
-          f"in at least {surf.MIN_VIDEOS} videos):")
+    kinds = [c.get("kind") for c in found]
+    print(f"\n{kinds.count(None)} phrases people send on their own (at least {args.people} "
+          f"people, in at least {surf.MIN_VIDEOS} videos), {kinds.count('template')} sentence "
+          f"templates and {kinds.count('copypasta')} copypasta:")
     for c in found:
         _show_candidate(c)
     print(f"\nSaved them with example lines to {surf.CANDIDATES_FILE}")

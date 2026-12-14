@@ -211,6 +211,27 @@ class EntryPointTest(unittest.TestCase):
                 code = stop.code
         return code, printed.getvalue()
 
+    def test_the_command_line_shows_templates_with_their_fills_and_copypasta(self):
+        LONG = "每一把都当最后一把，然后就也不要怕输，冲就完了，兄弟们我们一起加油"
+        example = {"text": "我们是冠军！", "video": "BV1lol", "kind": "danmu", "sent": "2026-12-14"}
+        surf._save_json(surf.CANDIDATES_FILE, {"candidates": [
+            {"phrase": "我们是XX", "kind": "template", "game": "lol", "status": "new",
+             "people": 21, "alone": 1.0, "videos": 4, "rise": None, "score": 63.0,
+             "fills": [{"fill": fill, "phrase": f"我们是{fill}", "people": people,
+                        "known": False} for fill, people in
+                       (("冠军", 9), ("区", 6), ("路边", 6), ("马桶", 3), ("大区", 2))],
+             "variants": [], "pattern": "我们是XX", "names": [], "examples": [example]},
+            {"phrase": LONG, "kind": "copypasta", "game": "lol", "status": "new", "people": 7,
+             "alone": None, "videos": 2, "rise": None, "score": 14.0,
+             "variants": [{"phrase": LONG[:-1], "people": 2}], "pattern": LONG, "names": [],
+             "examples": [example]}]})
+        code, printed = self.run_cli("candidates")
+        self.assertEqual(code, 0)
+        template, copypasta = printed.splitlines()
+        self.assertIn("template 我们是XX  (21 people, 100% on its own, 4 videos, fills 冠军 9, "
+                      "区 6, 路边 6, 马桶 3 ...)", template)
+        self.assertIn(f"copypasta {LONG[:30]}...  (7 people, 2 videos, 2 versions)", copypasta)
+
     def test_the_command_line_learns_and_prints_json_for_other_programs(self):
         self.write_messages()
         code, printed = self.run_cli("learn", "--no-fetch", "--games", "lol")

@@ -80,7 +80,8 @@ MAX_INSERT = 2  # characters that may come between a name and the words after it
 PIECE_MIN = 2  # characters a skeleton's words keep on each side of a space inside them
 SHORT = 2  # a skeleton with fewer characters of its own than this must have them where a
 #            part of the line starts or ends (wei出, 好e: 出 and 好 are in too many lines)
-COPY_MIN = 13  # characters from which a skeleton without slots is copypasta
+COPY_MIN = surf.COPY_MIN  # characters from which a skeleton without slots is copypasta (13,
+#                           the finder's)
 COPY_SHARE = 0.8  # its characters a line must have in order to be a copy of it
 NAME_MIN = 2  # characters a name learned from skeletons has (兰 is in too many words)
 

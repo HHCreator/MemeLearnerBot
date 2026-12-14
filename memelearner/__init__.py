@@ -58,7 +58,10 @@ find() gives each meme it finds with "match", how it was found (see skeletons.py
 A candidate is a short danmu that many people send on their own, with how new it is, its
 numbers, its variants (the same meme written differently: variants.py), its pattern
 (XX同意了), the names in it and example lines (see surf.find_candidates()), and once
-judged, the model's verdict and meaning ("judge", see judging.judge()). Apps that aren't written
+judged, the model's verdict and meaning ("judge", see judging.judge()). One with "kind" is
+another kind of meme: "template", a line with a space people put different words in (its
+phrase is 我们是XX, its "fills" what goes in it: 冠军, 路边), or "copypasta", a long text
+many people copy (its variants are the other versions). Apps that aren't written
 in Python get the same through the command line with --json (cli.py), or read
 data/memes.json, which holds the learned memes (its format is in store.py). API_VERSION
 changes when a field changes meaning or goes away; a new field doesn't change it.
@@ -75,7 +78,8 @@ __version__ = "0.3.0"
 API_VERSION = 4  # 2: a candidate is a phrase people send on their own, new or not;
 #                 3: a meme written in more than one way is one meme, with its "variants";
 #                 4: find() finds memes by their skeletons, each with "match", and leaves out
-#                    an everyday word in a longer line unless unsure=True
+#                    an everyday word in a longer line unless unsure=True; a candidate can
+#                    be a template (我们是XX) or copypasta ("kind")
 
 __all__ = ["memes", "lookup", "find", "candidates", "learn", "judge", "explain", "watching",
            "accept", "reject", "forget", "write_uses", "say", "rate", "ModelUnavailable",

@@ -20,7 +20,9 @@ py surf.py --no-fetch             # don't visit Bilibili; list again from what w
 
 `py surf.py` is short for `py -m memelearner learn`. What it lists are candidates: short
 danmu that many people send on their own. Most memes are like that, but so are cheers
-(ig加油) and everyday words (笑死), and the bot can't tell them apart by itself. An AI
+(ig加油) and everyday words (笑死), and the bot can't tell them apart by itself. It also
+lists sentence templates, lines with a space people put different words in (我们是冠军,
+我们是区 and 我们是路边 are 「我们是XX」), and copypasta, long texts many people copy. An AI
 model can judge them first (see [The judge](#the-judge)), and you decide:
 
 ```
@@ -111,7 +113,13 @@ it is (`new`, `rising`, `steady`, `older`, or a `first look` when there's too li
 compare with yet), how many `people` send it on its own and in how many `videos`, the share of the
 people using it who send it on its own (`alone`), its `variants` with how many send each,
 its `pattern` (`XX同意了`), the `names` in it and who they are, and example lines (see
-`find_candidates()` in `memelearner/surf.py`). Once judged it also has `judge`: the
+`find_candidates()` in `memelearner/surf.py`; a danmu from a video has `at`, the second of
+the video it shows at). A candidate with a `kind` is another kind of meme: a `template`,
+whose `phrase` is the line with XX where its space is (`我们是XX`) and whose `fills` say
+what people put there (`{"fill": "冠军", "phrase": "我们是冠军", "people": 9, "known": false}`;
+`known` when it is a meme learned or turned down already), or `copypasta`, whose
+`variants` are the other versions of the text and whose `alone` is `null` (see Sentence
+templates and copypasta below). Once judged it also has `judge`: the
 `verdict` (`meme`, `untested`, `not a meme` or `watching`), what `kind` of phrase the model
 said it is, its `meaning`, `english` and `literal` meaning, whether that meaning is only a
 `guess`, the `explanations` it was shown, what the `videos` explaining it said, `why`, the
@@ -141,7 +149,8 @@ meaning or goes away. New fields can appear any time, so ignore the ones you don
 not, and their `people` counts the people who send them on their own. 3 (November 2026): a
 meme written in more than one way is one meme, with its `variants`. 4 (December 2026):
 `find()` finds memes by their skeletons, each with `match`, and leaves an everyday word in a
-longer line out unless `unsure=True`.
+longer line out unless `unsure=True`; a candidate can be a sentence template (`我们是XX`, with
+its `fills`) or copypasta: its `kind`.
 
 **Telling the bot what your app knows.** Phrases your app knows already aren't news to it.
 Pass them to `learn(known=...)`, or name your app's word files:
@@ -158,8 +167,9 @@ last 7 days, reads their danmu and hot comments, and lists the phrases that many
 send on their own. It only reads, like a visitor who isn't logged in: it never posts, likes or
 replies, it waits 5 to 7 seconds between requests (ask faster and Bilibili stops answering
 for an hour), and it keeps what it read in `memelearner/.cache/surf/` with every sender
-replaced by a short hash. That folder is never committed; set `MEMELEARNER_HOME` to keep it
-somewhere else.
+replaced by a short hash, and each danmu with the second of the video it shows at (what was
+going on; a danmu read before the bot kept that gets it when the video is read again). That
+folder is never committed; set `MEMELEARNER_HOME` to keep it somewhere else.
 
 **What counts.** Memes are sent on their own. On the first real run (about 100,000 danmu
 from LoL and Valorant videos), ig牛逼, 正义必胜, 阿一古 and 屏蔽w were the whole danmu for 95
@@ -169,10 +179,40 @@ is a whole danmu of up to 12 characters that at least 3 different people send, i
 2 videos, and that at least half of the people who use it at all send on its own (a danmu
 that many send on their own, like 这怎么翻的, doesn't count as using 怎么翻的). A danmu
 that repeats itself counts once (正义必胜正义必胜 is 正义必胜, 阿一古！！！ is 阿一古), and so
-does one with a mood word at its end (怎么翻的 and 怎么翻). Digits only (666), English words
+does a piece said three times or more in a row inside it (blg加油加油加油 is blg加油,
+4848484848 is 48), and one with a mood word at its end (怎么翻的 and 怎么翻). Digits only (666), English words
 (nice) and single characters don't count. Variants of one pattern, like 千言万语感谢现役 and
 千言万语赶紧退役, or 我们是冠军 and 我们是路边, are listed together under the one most
 people send. A slang word people only ever write inside longer lines isn't found this way.
+
+**Sentence templates and copypasta.** Many memes aren't one phrase. A sentence template is
+a line with a space people put different words in: 我们是冠军, 我们是区 and 我们是路边 are
+「我们是XX」, and 高手不赢第一把, 高手不赢前三把 and 高手不赢第一局 are 「高手不赢XX」. The bot
+grows templates from the phrases it lists and the memes it knows: XX is a name or a word of
+letters anywhere in a line, or 1 to 4 characters at its start or its end. A template needs
+at least 3 fills that 2 people or more send each, at least 2 of them new (not learned,
+turned down or everyday), sent by at least 3 people and 30% of its people, and by more
+people than its lines you turned down (bin哥加油 and 李哥加油 make 「XX哥加油」 a template
+you'd turn down too). Its most sent line must have under 60% of its people (保持质疑 next to
+保持警惕 and 保持冷静 is one meme next to everyday Chinese), fills of one character under
+half (老霸道了 and 老霸到了 is one meme written with another character), and names under
+half (超威同意了 and chovy同意了 are one meme, listed with its variants). A character that
+75% of its people have next to XX goes into the template, unless that leaves most of them a
+single character (今天也要赢, 明天也要赢, 后天也要赢 and 一起赢 make 「XX也要赢」, not 「XX赢」
+or 「XX天也要赢」); when one of its lines is then the template alone, it is a phrase with
+words added (塞拉斯, ban塞拉斯, 小心塞拉斯). Last, at least 35% of the people who write its own words at
+all must send them as a whole line on it: 这么XX and 还是XX are just Chinese, written in all
+sorts of lines. A template learned already (the template of a meme's use, or a learned
+line with a name in it as XX: 三叔不同意 is 「XX不同意」) or turned down as a whole isn't
+listed, and the lines on a template are listed with it (its `fills`), not on their own.
+Copypasta is a long text, 13 characters or more, that at least 5 people send word for word
+or a little changed (翻过这座山，他们就会听到你的故事; 斩断昔日旧枷锁 and 抛开昔日旧枷锁), in
+at least 2 videos, with its most sent version sent by 2 people or more (lines that only
+look alike, like a date and a time, aren't copied). On the Worlds weeks of danmu (879,067
+lines from LoL and Valorant videos and live rooms) the bot listed 4 LoL templates (「刚来XX」:
+刚来几比几了, 刚来哪边是好的, 刚来谁是好人 ...), 3 Valorant ones (「惊天XX」) and 10 LoL
+copypasta (每一把都当最后一把，然后就也不要怕输: 77 people, 8 videos), next to the phrases, in
+117 seconds instead of 101.
 
 **How new.** Each phrase's share of the people writing in the last 7 days is compared with
 its share before that: `new` (nobody sent it before), `rising` (at least 3 times as common),
@@ -921,7 +961,7 @@ found, how many memes were explained, and the problems.
 |---|---|
 | `memelearner/__init__.py` | the entry point other apps use |
 | `memelearner/cli.py` | the command line (`py -m memelearner`) |
-| `memelearner/surf.py` | the bot: find videos, read them, find the phrases people send on their own |
+| `memelearner/surf.py` | the bot: find videos, read them, find the phrases people send on their own, the sentence templates and the copypasta |
 | `memelearner/judging.py` | the judge: a model tells memes from names and explains them; compare |
 | `memelearner/explainers.py` | finds, reads and sums up the videos and web pages that explain memes |
 | `memelearner/web.py` | search engines (Bilibili's pages only) and wikis, for what explains a meme (read only) |
