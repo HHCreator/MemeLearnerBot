@@ -39,8 +39,14 @@ A meme is a dict:
                                        "of": "...", "checked": False} (see uses.py), or None
      "family": "",                     the meme it is a branch of, with another meaning:
                                        "我们是冠军" for 我们是路边 (see regroup.py), or ""
-     "wordlike": False}                whether it is an everyday word (读书): find() leaves
+     "wordlike": False,                whether it is an everyday word (读书): find() leaves
                                        it out of a longer line unless unsure=True
+     "meme_when": "",                  when it is the meme and when only its words, by the
+                                       judge (恭喜XX: 比赛还没赢就刷是反讽), or ""
+     "plain_share": None}              of the lines that say more than it, the share that
+                                       use its words literally, by the judge, or None: from
+                                       store.WORDLIKE_SHARE on, it is wordlike unless you
+                                       said it isn't
 
 find() gives each meme it finds with "match", how it was found (see skeletons.py):
 
@@ -168,7 +174,9 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
     When the phrase was a candidate in the last run, its games, example lines and videos
     come from there, and when the judge found it a meme and its meaning isn't only a guess
     (it was tested, or lines explained it), so do its meaning and English gloss, unless you
-    give them. Accepting it again updates it: a meaning or
+    give them, and when it is the meme and how often only its words ("meme_when",
+    "plain_share"); its example lines are then only ones that use it as the meme, by the
+    judge (so 所以还是要多读书 isn't one for 读书). Accepting it again updates it: a meaning or
     English gloss given replaces the old one.
 
     note: your own note on it, like something to add to the meaning (一般只用在theshy选手的
@@ -183,7 +191,15 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
     last = surf._load_json(surf.CANDIDATES_FILE, {})
     urls = {bvid: video.get("url") for bvid, video in (last.get("videos") or {}).items()}
     found = [c for c in last.get("candidates") or [] if c["phrase"] == key]
-    examples = [example for c in found for example in c["examples"]][:store.EXAMPLES]
+    verdict = judging.verdict_of(key) or {}
+    lines = [(label["line"], label.get("video")) for label in verdict.get("labels") or []
+             if label["use"] == "meme"] + [(e["text"], e.get("video"))
+                                           for c in found for e in c["examples"]]
+    examples, seen = [], set()  # the lines that use it as the meme, each once
+    for line, video in judging.meme_uses(verdict, lines, found[0] if found else {"phrase": key}):
+        if store.normal(line) not in seen and len(examples) < store.EXAMPLES:
+            seen.add(store.normal(line))
+            examples.append((line, video))
     learned = store.lookup(key)
     if not (meaning and english) and not learned:
         judged = judging.meaning_of(key)
@@ -195,9 +211,10 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
         meaning, english = merged["meaning"], merged["english"]
     return store.accept(key, meaning, english,
                         games=[c["game"] for c in found] + ([game] if game else []),
-                        examples=[example["text"] for example in examples],
-                        sources=[urls[e["video"]] for e in examples if urls.get(e["video"])],
-                        note=note)
+                        examples=[line for line, _ in examples],
+                        sources=[urls[video] for _, video in examples if urls.get(video)],
+                        note=note, when=verdict.get("when", ""),
+                        plain_share=verdict.get("plain_share"))
 
 
 def write_uses(phrases=None, again=False, model=None, quiet=False):

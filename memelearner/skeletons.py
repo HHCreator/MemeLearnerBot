@@ -20,8 +20,9 @@ and one that doesn't has the ones its data gives (of()): its phrase and its vari
 are, and the template of its use (use.template, use.who: uses.py) when its phrase or a
 variant fits it. fills are what the meme has been seen with; a slot of 谁, 位置 or 按键 also
 takes any name, position or key, but one of 词 only what it has been seen with. A meme
-whose phrase is an everyday word (wordlike: 读书, 团队, 开门) is only sure as the whole line,
-said again and again, or in a skeleton with a slot.
+whose phrase is an everyday word (wordlike: 读书, 团队, 开门; or, when you didn't say, its
+plain_share from the judge: store.is_wordlike()) is only sure as the whole line, said again
+and again, or in a skeleton with a slot.
 
 Matcher(memes).match(line) finds them. Where matches overlap, the ones kept cover most of
 the line with sure matches, then most of it at all, with the fewest matches (so the longest:
@@ -404,7 +405,7 @@ class Matcher:
             how = PATTERN
         elif skeleton.copypasta:
             how = COPYPASTA
-        elif self.memes[phrase].get("wordlike"):
+        elif store.is_wordlike(self.memes[phrase]):
             how = CONTEXT
         else:
             how = INSIDE

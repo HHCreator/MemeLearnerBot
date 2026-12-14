@@ -160,6 +160,31 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual((meme["source"], meme["variants"], meme["meaning"]),
                          (None, ["阿一古啊", "哎一古", "大喊阿一古"], "아이고 的音译"))
 
+    def test_a_meme_keeps_when_it_is_the_meme_and_how_often_only_its_words(self):
+        meme = store.accept("合影", meaning="一方被团灭", when="团战打完才刷是梗；赛后真的合影不是",
+                            plain_share=0.5)
+        self.assertEqual((meme["meme_when"], meme["plain_share"], meme["wordlike"]),
+                         ("团战打完才刷是梗；赛后真的合影不是", 0.5, True))
+        self.assertEqual(list(store.load()["memes"]["合影"]),
+                         ["meaning", "english", "meme_when", "games", "added", "examples",
+                          "sources", "plain_share"])
+        # Accepted again without them, it keeps them; with them, they are replaced
+        self.assertEqual(store.accept("合影", examples=["五个人合影"])["plain_share"], 0.5)
+        meme = store.accept("合影", when="团灭时刷", plain_share=0.1)
+        self.assertEqual((meme["meme_when"], meme["plain_share"], meme["wordlike"]),
+                         ("团灭时刷", 0.1, False))
+        # Folded into another meme, they come along when that one has none
+        store.accept("大合影", meaning="同上")
+        meme = store.accept("大合影", variants=["合影"])
+        self.assertEqual((meme["meme_when"], meme["plain_share"]), ("团灭时刷", 0.1))
+        # What you said wins over the judge's plain_share; without either it isn't one
+        self.assertTrue(store.is_wordlike({"plain_share": store.WORDLIKE_SHARE}))
+        self.assertFalse(store.is_wordlike({"plain_share": 0.9, "wordlike": False}))
+        self.assertTrue(store.is_wordlike({"plain_share": 0.1, "wordlike": True}))
+        self.assertFalse(store.is_wordlike({}))
+        self.assertEqual((memelearner.lookup("阿一古"), store.accept("阿一古")["meme_when"]),
+                         (None, ""))
+
     def test_find_prefers_longer_memes_and_whole_words(self):
         for phrase in ["绷不住了", "不住", "yyds", "下饭"]:
             memelearner.accept(phrase)

@@ -32,10 +32,11 @@ SNOW = "「这是雪豹」的谐音，拿来开玩笑"
 
 
 class FakeModel:
-    """Stands in for judging._ask: answers the explaining and the testing questions. 阿一古 is
-    a meme whose meaning fits, fpx a name, 怎么翻 a meme whose meaning doesn't fit, 正义必胜 a
-    chant that is only ever sent on its own, 芝士雪豹 a meme someone explains, 吓哭了 a meme
-    the model can't explain, and the answer about 神中神 isn't JSON."""
+    """Stands in for judging._ask: answers the explaining and the testing questions (the
+    blind test, and labeling the lines a meaning was written from). 阿一古 is a meme whose
+    meaning fits, fpx a name, 怎么翻 a meme whose meaning doesn't fit, 正义必胜 a chant that
+    is only ever sent on its own, 芝士雪豹 a meme someone explains, 吓哭了 a meme the model
+    can't explain, and the answer about 神中神 isn't JSON."""
 
     ANSWERS = {
         "阿一古": {"kind": "meme", "meaning": AYIGU, "english": "a streamer's catchphrase",
@@ -53,10 +54,12 @@ class FakeModel:
 
     def __init__(self):
         self.explained = {}  # phrase: the question it was asked
-        self.tested = {}
+        self.tested = {}  # ... in the blind test
+        self.labeled = {}  # ... about the lines it was explained from
         self.calls = 0
-        self.asked = []  # (model, "explain" or "test", phrase, question), in order
+        self.asked = []  # (model, "explain", "label" or "test", phrase, question), in order
         self.answers_for = {}  # {model: {phrase: answer}}: what another model says instead
+        self.uses = {}  # {phrase: {line: "meme", "plain" or "neither"}}: what lines use
         self.stop_after = {}  # {model: n}: that model stops answering after n questions,
         self.stop_error = judging.ModelUnavailable("Ollama answered 500: out of memory")  # so
 
@@ -68,15 +71,22 @@ class FakeModel:
         phrase = question["phrase"]
         answers = dict(self.ANSWERS, **self.answers_for.get(model, {}))
         explaining = messages[0]["content"] == judging.EXPLAIN
-        self.asked.append((model, "explain" if explaining else "test", phrase, question))
+        labeling = not explaining and set(question["lines"]) <= set(
+            self.explained.get(phrase, {}).get("lines") or ())
+        self.asked.append((model, "explain" if explaining else "label" if labeling else "test",
+                           phrase, question))
         if explaining:
             self.explained[phrase] = question
             if phrase not in answers:
                 return "Sorry, I can't tell."
             return json.dumps(answers[phrase], ensure_ascii=False)
-        self.tested[phrase] = question
+        (self.labeled if labeling else self.tested)[phrase] = question
         meaning = "A" if question["A"] == answers[phrase]["meaning"] else "B"
         other = "B" if meaning == "A" else "A"
+        if phrase in self.uses:  # the meme in some lines, its words in others
+            picks = {"meme": meaning, "plain": other, "neither": "neither"}
+            return json.dumps({"answers": [picks.get(self.uses[phrase].get(line), "unsure")
+                                           for line in question["lines"]]})
         if phrase == "阿一古":  # every line fits, except one the model can't tell
             return json.dumps({"answers": [meaning] * (len(question["lines"]) - 1) + ["unsure"]})
         return json.dumps({"answers": [other] * len(question["lines"])})  # none fits
@@ -214,7 +224,19 @@ class JudgeTest(unittest.TestCase):
         self.assertNotIn("阿一古", tested["lines"])
         self.assertIn("阿一古", explained["lines"])  # the bare line shows how it is sent
         self.assertIn(judging.NO_LITERAL, (tested["A"], tested["B"]))
-        self.assertEqual(ayigu["test"], {"lines": 4, "fits": 3, "misses": 0})
+        self.assertEqual(ayigu["test"], {"lines": 4, "fits": 3, "misses": 0, "plain": 0})
+        # The lines it was explained from are labeled apart, with the same question
+        labeled = self.model.labeled["阿一古"]
+        self.assertEqual(labeled["lines"], [line for line in explained["lines"] if line != "阿一古"])
+        self.assertEqual((labeled["A"], labeled["B"]), (tested["A"], tested["B"]))
+        self.assertEqual([label["line"] for label in ayigu["labels"]],
+                         labeled["lines"] + tested["lines"])
+        self.assertEqual([label["use"] for label in ayigu["labels"]],
+                         ["meme", "meme", "meme", "unsure"] * 2)
+        self.assertTrue(all(label["video"] in ("BV1aaaaaaaaa", "BV1bbbbbbbbb")
+                            for label in ayigu["labels"]))
+        # No literal meaning: the other choice is a name, so it says nothing of its words
+        self.assertEqual((ayigu["plain_share"], ayigu["wordlike"]), (None, False))
         self.assertEqual(explained["game"], judging.GAMES["lol"])
         # The video it is used most in first
         self.assertEqual(explained["titles"], ["英雄联盟 b 组比赛", "英雄联盟 a 组比赛"])
@@ -292,9 +314,9 @@ class JudgeTest(unittest.TestCase):
         self.write_run(people={"怎么翻": 9, "正义必胜": 8})
         self.judge()
         self.assertEqual(set(self.model.explained), {"阿一古", "fpx", "怎么翻", "正义必胜", "神中神"})
-        self.assertEqual(self.model.calls, calls + 2 + 1)  # explained (and tested) again
+        self.assertEqual(self.model.calls, calls + 3 + 1)  # explained (labeled, tested) again
         self.judge(again=True)
-        self.assertEqual(self.model.calls, calls + 3 + 7)  # everything again: 2 + 1 + 2 + 1 + 1
+        self.assertEqual(self.model.calls, calls + 4 + 9)  # everything again: 3 + 1 + 3 + 1 + 1
         with open(judging.judge_file(), "w", encoding="utf-8") as f:
             json.dump({"version": 1, "judged": {"lol:fpx": {"verdict": "not a meme",
                                                             "model": "deepseek-r1:14b"}}}, f)
@@ -533,13 +555,92 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual((verdict["verdict"], verdict["meaning"], verdict["guess"]),
                          ("untested", crazy["meaning"], True))
         self.assertNotIn("test", verdict)
+        # ... but its lines are labeled: here all of them use its words (太不正常了)
+        self.assertEqual(len(self.model.labeled["太变态了"]["lines"]), 6)
+        self.assertEqual((verdict["plain_share"], verdict["wordlike"]), (1.0, True))
         # With 8 lines, 4 test it, and here none of them picks the meaning
         self.write_run(more={"太变态了": (six[0] + ["太变态了这也行"], six[1] + ["这也太变态了吧"])})
         verdict = self.judge(again=True)["太变态了"]
         self.assertEqual(len(self.model.tested["太变态了"]["lines"]), 4)
         self.assertEqual((verdict["verdict"], verdict["test"]), ("watching",
                                                                  {"lines": 4, "fits": 0,
-                                                                  "misses": 4}))
+                                                                  "misses": 4, "plain": 4}))
+
+    BOOKS = {"kind": "meme", "meaning": "嘲讽别人没文化，叫他多读点书", "english": "read more books",
+             "literal": "看书学习", "when": "说别人没文化时是梗；真的在说看书学习就不是", "why": "大家都这么刷"}
+    BOOK_LINES = (["所以还是要多读书", "建议主播多读书", "读书人的事", "周末在家读书"],
+                  ["多读书多看报", "教练该读书了", "这波操作建议读书", "上学读书去吧"])
+
+    def judge_books(self, testing, explaining, again=False, **answer):
+        """Judge 读书, an everyday word that is a meme too, with its 8 longer lines labeled:
+        testing, explaining: what the blind test's lines and the others use, in order;
+        answer: what the model answers otherwise than BOOKS."""
+        self.model.answers_for["deepseek-r1:14b"] = {"读书": dict(self.BOOKS, **answer)}
+        self.write_run(more={"读书": self.BOOK_LINES})
+        lines = judging.usage_lines({("lol", "读书")})[("lol", "读书")]
+        explained, tested = judging._split([line for line in lines if line != "读书"])
+        self.model.uses["读书"] = dict(zip(tested, testing), **dict(zip(explained, explaining)))
+        return self.judge(again=again)["读书"], explained, tested
+
+    def test_an_everyday_word_that_is_a_meme_too_is_tested_on_the_lines_that_use_the_meme(self):
+        books, explained, tested = self.judge_books(["meme", "plain", "meme", "plain"],
+                                                    ["meme", "meme", "plain", "meme"])
+        # 3 of the 8 lines use its words (看书学习): it is an everyday word too, and the 2
+        # test lines that do don't count against its meaning
+        self.assertEqual(books["test"], {"lines": 4, "fits": 2, "misses": 2, "plain": 2})
+        self.assertFalse(judging.passed(books["test"]))
+        self.assertEqual((books["verdict"], books["plain_share"], books["wordlike"]),
+                         ("meme", 0.38, True))
+        self.assertEqual(books["when"], self.BOOKS["when"])
+        self.assertEqual({label["line"]: label["use"] for label in books["labels"]},
+                         dict(zip(tested, ["meme", "plain", "meme", "plain"]),
+                              **dict(zip(explained, ["meme", "meme", "plain", "meme"]))))
+        self.assertIn("an everyday word too: 38% of the lines use its words",
+                      judging.detail(books))
+        # The model is told to write the meaning from the lines that use the meme
+        self.assertIn("所以还是要多读书", judging.EXPLAIN)
+        # A line where neither meaning fits still counts against it
+        books, *_ = self.judge_books(["meme", "plain", "meme", "neither"],
+                                     ["meme", "meme", "plain", "meme"], again=True)
+        self.assertEqual((books["verdict"], books["test"]["misses"], books["wordlike"]),
+                         ("watching", 2, True))
+        # ... and with no literal meaning, so does one that picks the other choice: a name
+        books, *_ = self.judge_books(["meme", "plain", "meme", "plain"],
+                                     ["meme", "meme", "plain", "meme"], again=True, literal="")
+        self.assertEqual((books["verdict"], books["plain_share"], books["wordlike"]),
+                         ("watching", None, False))
+
+    def test_accept_keeps_only_lines_that_use_the_meme_and_when_and_how_often_it_is_words(self):
+        books, explained, tested = self.judge_books(["meme", "plain", "meme", "plain"],
+                                                    ["meme", "meme", "plain", "meme"])
+        meme = memelearner.accept("读书")
+        uses = {label["line"]: label["use"] for label in books["labels"]}
+        self.assertEqual(meme["examples"],
+                         [label["line"] for label in books["labels"] if label["use"] == "meme"][:3])
+        self.assertTrue(all(uses[line] == "meme" for line in meme["examples"]))
+        self.assertTrue(set(meme["sources"]) <= {"https://www.bilibili.com/video/BV1aaaaaaaaa",
+                                                 "https://www.bilibili.com/video/BV1bbbbbbbbb"})
+        self.assertEqual((meme["meme_when"], meme["plain_share"], meme["wordlike"]),
+                         (self.BOOKS["when"], 0.38, True))
+        entry = store.load()["memes"]["读书"]
+        self.assertNotIn("wordlike", entry)  # the judge's plain_share says so, not you
+        self.assertEqual(list(entry)[:3], ["meaning", "english", "meme_when"])
+        # An everyday word in a longer line isn't sure without the moment
+        self.assertEqual(memelearner.find("所以还是要多读书"), [])
+        self.assertEqual([m["match"]["how"] for m in memelearner.find("所以还是要多读书", unsure=True)],
+                         ["context"])
+        self.assertEqual([m["match"]["how"] for m in memelearner.find("读书！")], ["whole"])
+        # You said it isn't one: that wins over the judge
+        data = store.load()
+        data["memes"]["读书"]["wordlike"] = False
+        store.save(data)
+        self.assertEqual([m["match"]["how"] for m in memelearner.find("所以还是要多读书")],
+                         ["inside"])
+        # Accepted again, with the judge's answer the same: your word stays
+        self.assertFalse(memelearner.accept("读书")["wordlike"])
+        # Without labels (an older verdict, or no meaning), the examples are as they were
+        self.assertEqual(judging.meme_uses({}, [("所以还是要多读书", "BV1")], {"phrase": "读书"}),
+                         [("所以还是要多读书", "BV1")])
 
     def test_the_blind_test_reads_answers_written_in_different_ways(self):
         self.assertEqual([judging._pick(a) for a in ["A", " b", "A：这句是这个意思", "Both",
@@ -670,8 +771,8 @@ class JudgeTest(unittest.TestCase):
 
     def test_when_deepseek_stops_answering_qwen3_judges_the_rest(self):
         self.write_run()
-        # The model list and 阿一古's two questions are answered, then the balance runs out
-        api = FakeDeepSeek(self.model, [None, None, None] + [402] * 10)
+        # The model list and 阿一古's three questions are answered, then the balance runs out
+        api = FakeDeepSeek(self.model, [None, None, None, None] + [402] * 10)
         with self.online(api), self.two_models():
             code, printed = self.run_cli("judge", "--model", "deepseek/deepseek-flash")
         self.assertEqual(code, 0)
@@ -686,7 +787,7 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(verdicts["fpx"]["verdict"], "not a meme")  # qwen3:14b's answer
         self.assertIn("Judged by qwen3:14b (4 phrases) and deepseek/deepseek-flash (1 phrase). "
                       "qwen3:14b judged instead of deepseek/deepseek-flash", printed)
-        self.assertIn("deepseek/deepseek-flash read 2,000 tokens", printed)  # its 2 answers
+        self.assertIn("deepseek/deepseek-flash read 3,000 tokens", printed)  # its 3 answers
         # Once DeepSeek answers again, it judges what qwen3:14b judged, and only that
         self.model.asked.clear()
         with self.online(FakeDeepSeek(self.model)), self.two_models():
@@ -771,7 +872,7 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual((verdicts["阿一古"]["verdict"], verdicts["阿一古"]["kind"]),
                          ("watching", "unclear"))
         self.assertEqual(verdicts["fpx"]["verdict"], "not a meme")
-        self.assertEqual(len(api.chats()), 1 + 1 + 2 + 1 + 1)  # 阿一古 once, then as before
+        self.assertEqual(len(api.chats()), 1 + 1 + 3 + 1 + 1)  # 阿一古 once, then as before
 
     def test_an_api_that_turns_json_mode_down_is_asked_without_it(self):
         self.write_run()
@@ -849,7 +950,7 @@ class JudgeTest(unittest.TestCase):
 
     def test_the_command_line_compares_the_top_phrases_and_keeps_them_when_a_model_stops(self):
         self.write_run()
-        self.model.stop_after["qwen3:14b"] = 2
+        self.model.stop_after["qwen3:14b"] = 3  # 阿一古: explained, labeled and tested
         with self.two_models():
             code, printed = self.run_cli("compare", "deepseek-r1:14b", "qwen3:14b", "--top", "3")
         self.assertEqual(code, 0)
@@ -887,7 +988,7 @@ class JudgeTest(unittest.TestCase):
 
     def test_a_stopped_comparison_carries_on_where_it_stopped_and_windows_stays_awake(self):
         self.write_run()
-        self.model.stop_after["qwen3:14b"] = 3
+        self.model.stop_after["qwen3:14b"] = 4  # 阿一古's 3 questions and fpx's
         self.model.stop_error = KeyboardInterrupt()  # the run is stopped, or the computer is
         with self.two_models():
             code, printed = self.run_cli("compare", "deepseek-r1:14b", "qwen3:14b")
@@ -925,8 +1026,8 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(result["models"], ["deepseek/deepseek-flash", "deepseek/deepseek-v4-pro"])
         stats = result["stats"]["deepseek/deepseek-v4-pro"]
         self.assertEqual((stats["calls"], stats["input"], stats["cached"], stats["output"]),
-                         (3, 3000, 1800, 300))  # 阿一古 explained and tested, fpx explained
-        self.assertIn("deepseek/deepseek-v4-pro read 3,000 tokens", printed.getvalue())
+                         (4, 4000, 2400, 400))  # 阿一古 explained, labeled, tested; fpx explained
+        self.assertIn("deepseek/deepseek-v4-pro read 4,000 tokens", printed.getvalue())
 
 
 

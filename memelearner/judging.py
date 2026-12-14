@@ -40,7 +40,16 @@ change faster than that, so the judge never goes by what the model remembers:
                   lines, and FIT_SHARE of the lines that picked a meaning, pick it. The test
                   only runs with at least MIN_TEST_LINES lines to test on; with fewer, all
                   the longer lines go to step 2.
-    4. Verdict    "meme": it passed the test; "untested": a meme to the model, but too few
+    4. Labels     The same question, asked apart about the lines step 2 explained from,
+                  labels every longer line: it uses the meme ("meme"), its words or a name
+                  ("plain": 所以还是要多读书 for 读书), or the model can't tell ("unsure").
+                  plain_share is the share of the lines labeled either way that use its
+                  words literally (with at least MIN_LABELS of them, and a literal meaning).
+                  From store.WORDLIKE_SHARE on, it is an everyday word too ("wordlike"), and
+                  the lines that use its words literally don't count against its meaning in
+                  the test. accept keeps only the lines that use the meme as its examples,
+                  with plain_share, which tells find() it is an everyday word (store.py).
+    5. Verdict    "meme": it passed the test; "untested": a meme to the model, but too few
                   lines say more than the phrase to test the meaning on (people mostly send
                   it on its own); its meaning comes from the lines and videos that explain
                   it, and when none does, it is only the model's guess ("guess"), which
@@ -114,6 +123,8 @@ LINE_LENGTH = 100  # characters kept of each line
 TITLES = 4  # titles of the videos a phrase was sent in, shown to the model
 MIN_FITS = 2  # test lines that must pick the meaning for it to pass
 FIT_SHARE = 0.75  # ... and the share of the test lines that picked a meaning
+MIN_LABELS = 4  # lines labeled as using a meme or its words that it takes to say how often
+#                 they use its words (plain_share)
 MIN_TEST_LINES = 4  # lines to test a meaning on, or it isn't tested: on a real run, tests on
                     # 2 or 3 lines threw out more right meanings than wrong ones
 AGAIN_PEOPLE = 1.5  # an untested or watching phrase is judged again once this many times as
@@ -129,7 +140,8 @@ VERSION = 6  # judge.json's format; the verdicts in an older one are asked again
                  # (3: the model is shown the lines that explain a phrase, and guesses are marked;
                  # 4: a meaning is only tested on MIN_TEST_LINES lines or more; 5: the model
                  # sees a meme's variants and who the names in it are, and says where a
-                 # derived meme comes from; 6: templates and copypasta, and when it is a meme)
+                 # derived meme comes from; 6: templates and copypasta, when it is a meme,
+                 # and which lines use it as one: labels, plain_share)
 
 GAMES = {"cs2": "CS2（反恐精英2）", "lol": "英雄联盟（LOL）", "valorant": "无畏契约（瓦罗兰特）",
          "dota2": "DOTA2（刀塔）"}
@@ -182,6 +194,7 @@ EXPLAIN = """你在帮一个只读的机器人整理 B 站弹幕和评论里的�
 规则：
 - 只根据给你的解释、视频、网页、句子、相似说法和标题写，不要用你自己记得的东西：梗的意思变得很快，你记得的可能已经过时了。
 - 有 videos、pages 或 explanations 的话，意思主要照它们写，但要和 lines 对得上；几个解释说得不一样，就照大多数的写。
+- lines 里有的句子只是用了这几个字本来的意思，或者是普通的话（比如「读书」：所以还是要多读书）。意思只照把它当梗用的句子写；怎么分开写在 when 里。
 - phrase 和 variants 是同一个梗：意思要对它们都说得通，写这个梗本身是什么意思（比如「XX同意了」），不要只写其中一个人。names 里有外号的话，意思里照外号表写出是哪个选手（超威 = Chovy）。
 - learned 里 same 是 true 的梗就是它，意思照那个梗和它的 notes 写。它是 learned 里别的梗的变体的话（同一个句式换了人名或外号，或者多了、少了几个字），也照那个梗和它的 notes 写；notes 改过的错不要再犯。和 turned_down 里的说法是同一类的（比如同样是给队伍加油的口号），多半也不是梗。
 - source 只能写给你的东西里出现过的说法（learned、alike、videos、pages、explanations、lines 里的），不要编。只是换了人名或外号、加了“不”、省了几个字的写法（variants、same 是 true 的 learned）是同一个梗，不是来源。
@@ -531,7 +544,7 @@ def usage_lines(wanted, limit=LINES, found=None):
     for key, lines in found.items():
         seen, groups = set(), ({}, {}, {})  # {bvid: lines} that explain, say more, the others
         for says_more, _, bvid, text in sorted(lines, key=lambda line: (not line[0], -line[1])):
-            text = " ".join(text.split())[:LINE_LENGTH]
+            text = _shown(text)
             # The same line written slightly differently (阿一古！！！, 阿一古) is not a new one
             same = surf.NOT_TEXT.sub("", surf.clean(text))
             if same not in seen:
@@ -547,6 +560,20 @@ def usage_lines(wanted, limit=LINES, found=None):
                         picked[key].append(queue.pop(0))
                         taken += 1
     return picked
+
+
+def _shown(text):
+    """A line as the model is shown it: on one line, LINE_LENGTH characters at most."""
+    return " ".join(text.split())[:LINE_LENGTH]
+
+
+def line_videos(found):
+    """{line, as the model is shown it (usage_lines()): the video it is from} for the lines
+    uses() found for a phrase."""
+    videos = {}
+    for _, _, bvid, text in found:
+        videos.setdefault(_shown(text), bvid)
+    return videos
 
 
 def _split(lines):
@@ -588,25 +615,54 @@ def _titles(lines, videos):
 
 # -- judging ------------------------------------------------------------------------------
 
-def blind_test(phrase, meaning, literal, lines, model):
-    """Step 3: which of two meanings each test line picks. Returns {"lines", "fits",
-    "misses"}: the lines asked about, those that picked the meaning, and those that picked
-    the other one or neither."""
+def _picks(phrase, meaning, literal, lines, model):
+    """Which of two meanings the phrase has in each of lines, by the model (TEST): the meme's
+    (meaning) or its words' (literal, or a name when it has none), in an order set by the
+    phrase. ["meme", "plain", "both", "neither" or "unsure", ...], one for each line
+    ("unsure" where the model didn't answer)."""
     meaning_first = int(hashlib.sha1(phrase.encode("utf-8")).hexdigest(), 16) % 2 == 0
     other = literal or NO_LITERAL
     first, second = (meaning, other) if meaning_first else (other, meaning)
     answer = _answer(TEST, {"phrase": phrase, "A": first, "B": second, "lines": lines}, model)
     answers = answer.get("answers")
     picks = [_pick(pick) for pick in answers][:len(lines)] if isinstance(answers, list) else []
-    mine, theirs = ("a", "b") if meaning_first else ("b", "a")
-    return {"lines": len(lines), "fits": picks.count(mine),
-            "misses": picks.count(theirs) + picks.count("neither")}
+    mine = "a" if meaning_first else "b"
+    picks = [("meme" if pick == mine else "plain") if pick in ("a", "b") else pick
+             for pick in picks]
+    return picks + ["unsure"] * (len(lines) - len(picks))
 
 
-def passed(test):
-    """Whether a meaning passed the blind test."""
-    fits, misses = test["fits"], test["misses"]
+def blind_test(phrase, meaning, literal, lines, model):
+    """Step 3: which of two meanings each test line picks (_picks()). Returns ({"lines",
+    "fits", "misses", "plain"}, picks): the lines asked about, those that picked the meaning,
+    those that picked the other one or neither, and of those, the ones that picked its
+    words' literal meaning (none when it has none: the other one is then a name)."""
+    picks = _picks(phrase, meaning, literal, lines, model)
+    return {"lines": len(lines), "fits": picks.count("meme"),
+            "misses": picks.count("plain") + picks.count("neither"),
+            "plain": picks.count("plain") if literal else 0}, picks
+
+
+def passed(test, wordlike=False):
+    """Whether a meaning passed the blind test. For an everyday word (wordlike), the lines
+    that use its words literally don't count against it: it must fit the others."""
+    fits = test["fits"]
+    misses = test["misses"] - (test.get("plain", 0) if wordlike else 0)
     return fits >= MIN_FITS and fits >= FIT_SHARE * (fits + misses)
+
+
+def _labels(picks, literal, where):
+    """Step 4: the lines' labels, from the meanings the model picked in them (picks: {line:
+    pick}, in the order shown; where: {line: its video}), and plain_share: ([{"line", "use":
+    "meme", "plain" or "unsure", "video"}], the share of the lines labeled "meme" or
+    "plain" that are "plain"). The share is None with fewer than MIN_LABELS of them, or with
+    no literal meaning (then "plain" is a name, not its words)."""
+    labels = [{"line": line, "use": pick if pick in ("meme", "plain") else "unsure",
+               "video": where.get(line) or ""} for line, pick in picks.items()]
+    used = [label["use"] for label in labels if label["use"] != "unsure"]
+    share = round(used.count("plain") / len(used), 2) \
+        if literal and len(used) >= MIN_LABELS else None
+    return labels, share
 
 
 def learned_like(phrase, data=None, same=()):
@@ -657,12 +713,13 @@ def same_memes(candidates, data=None):
          for c in candidates}, data["memes"])
 
 
-def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()):
-    """Steps 2 to 4 for one candidate, given the lines that use it, the titles of its videos,
+def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None):
+    """Steps 2 to 5 for one candidate, given the lines that use it, the titles of its videos,
     what videos and web pages explaining it (or where it may come from) say
     (explainers.explained(): a page's has "kind": "page"), the learned memes and turned-down
-    phrases that look like it (learned_like()) and the phrases of the run on its template
-    (alike_of()): its verdict, a dict (see judge())."""
+    phrases that look like it (learned_like()), the phrases of the run on its template
+    (alike_of()) and the videos the lines are from (where: {line: bvid}, line_videos()): its
+    verdict, a dict (see judge())."""
     phrase, game = candidate["phrase"], candidate["game"]
     pages = [summary for summary in videos if summary.get("kind") == "page"]
     videos = [summary for summary in videos if summary.get("kind") != "page"]
@@ -712,6 +769,7 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
         "names": names_in(candidate), "alike": list(alike),
         "source": _source(answer, candidate, question) if kind == "meme" else None,
         "when": _text(answer.get("when")) if kind == "meme" else "",
+        "labels": [], "plain_share": None, "wordlike": False,
         "lines": len(lines), "people": candidate.get("people", 0), "model": model,
         "judged": time.strftime("%Y-%m-%d %H:%M"),
     }
@@ -726,8 +784,16 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
     literal = _text(answer.get("literal"))
     if re.fullmatch(r"(没有|无)(字面意思|字面的意思)?[。.]?", literal):
         literal = ""  # "none": the test's other choice is then "a name"
+    picks = {}  # {line: the meaning the model picked in it}, for the labels
     if meaning:
         verdict.update(meaning=meaning, english=_text(answer.get("english")), literal=literal)
+        if explaining:  # asked apart from the blind test, which stays blind
+            picks.update(zip(explaining, _picks(phrase, meaning, literal, explaining, model)))
+        if len(testing) >= MIN_TEST_LINES:
+            verdict["test"], tested = blind_test(phrase, meaning, literal, testing, model)
+            picks.update(zip(testing, tested))
+        verdict["labels"], verdict["plain_share"] = _labels(picks, literal, where or {})
+        verdict["wordlike"] = (verdict["plain_share"] or 0) >= store.WORDLIKE_SHARE
     if len(testing) < MIN_TEST_LINES:
         # Mostly sent on its own: too few lines to test the meaning on. A meaning no line,
         # video or page explains is only the model's guess, and a meme the model can't explain
@@ -735,8 +801,7 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
         own = [summary for summary in videos + pages if not summary.get("for")]  # not its source's
         verdict.update(verdict="untested", guess=bool(meaning) and not told and not own)
         return verdict
-    verdict["test"] = blind_test(phrase, meaning, verdict["literal"], testing, model)
-    if passed(verdict["test"]):
+    if passed(verdict["test"], verdict["wordlike"]):
         verdict["verdict"] = "meme"
     else:
         verdict["why"] = (f"its meaning fit only {verdict['test']['fits']} of "
@@ -858,8 +923,15 @@ def judge(games=None, model=None, again=False, phrases=None):
                    isn't a meme),
          "when": when it is the meme, and when only its words or everyday Chinese, in a
                  sentence ("" when it always is, or the model can't tell),
+         "labels": [{"line", "use", "video"}]: what each longer line uses, by the model:
+                   "meme", "plain" (its words, or a name when it has no literal meaning)
+                   or "unsure"; [] when it has no meaning,
+         "plain_share": the share of those labeled "meme" or "plain" that are "plain"
+                        (None with fewer than MIN_LABELS, or no literal meaning),
+         "wordlike": True when that is store.WORDLIKE_SHARE or more: an everyday word too,
          "why": the model's reason, or why it's on the watching list,
-         "test": {"lines", "fits", "misses"},                 the blind test, when it ran
+         "test": {"lines", "fits", "misses", "plain"}: the blind test, when it ran ("plain":
+                 the misses that picked its literal meaning),
          "lines", "people", "model", "judged"}                what it went by, which model
                                                               judged, and when
 
@@ -920,18 +992,20 @@ def judge(games=None, model=None, again=False, phrases=None):
             used = lines.get(where) or \
                 [example["text"] for example in candidate.get("examples") or []]
             titles = _titles(found.get(where) or [], videos)
+            from_videos = line_videos(found.get(where) or []) or \
+                {_shown(e["text"]): e.get("video") for e in candidate.get("examples") or []}
             try:
                 explained = told.get(key(candidate), ())
                 try:
                     data["judged"][key(candidate)] = judge_one(
                         candidate, used, titles, model, explained, like[key(candidate)],
-                        alike[key(candidate)])
+                        alike[key(candidate)], from_videos)
                 except _Unreachable as error:  # the online model stopped answering
                     todo, model, instead = stand_in(error, rest=True), LOCAL_MODEL, True
                     if key(candidate) in todo:
                         data["judged"][key(candidate)] = judge_one(
                             candidate, used, titles, model, explained, like[key(candidate)],
-                            alike[key(candidate)])
+                            alike[key(candidate)], from_videos)
             finally:
                 _save(last, data)  # keep the verdicts so far if the model stops answering
         candidate["judge"] = data["judged"][key(candidate)]
@@ -1004,7 +1078,9 @@ def detail(verdict):
                                           else "")
     if verdict.get("verdict") == "meme":
         test = verdict.get("test") or {}
-        return f"{gloss}  (blind test: {test.get('fits')} of {test.get('lines')} lines)"
+        words = f"; an everyday word too: {round(verdict['plain_share'] * 100)}% of the lines " \
+                f"use its words" if verdict.get("wordlike") else ""
+        return f"{gloss}  (blind test: {test.get('fits')} of {test.get('lines')} lines{words})"
     if verdict.get("verdict") == "untested":
         return untested(verdict)
     if verdict.get("verdict") == "not a meme":
@@ -1050,18 +1126,35 @@ def watching(game=None):
     return sorted(found, key=lambda verdict: verdict.get("judged", ""), reverse=True)
 
 
-def meaning_of(phrase):
-    """(meaning, english) of the latest verdict that found a phrase a meme and gave it a
-    meaning that isn't only a guess (a tested one before an untested one), or ("", "")."""
+def verdict_of(phrase):
+    """The latest verdict that found a phrase a meme and gave it a meaning that isn't only a
+    guess (a tested one before an untested one), or None: the one accept() takes the
+    meaning, the example lines and how often it is the words (plain_share) from."""
     memes = [verdict for key, verdict in history()["judged"].items()
              if key.split(":", 1)[1] == phrase and verdict.get("meaning") and (
                  verdict.get("verdict") == "meme" or
                  verdict.get("verdict") == "untested" and verdict.get("guess") is False)]
-    if not memes:
-        return "", ""
-    best = max(memes, key=lambda verdict: (verdict.get("verdict") == "meme",
-                                           verdict.get("judged", "")))
-    return best.get("meaning", ""), best.get("english", "")
+    return max(memes, key=lambda verdict: (verdict.get("verdict") == "meme",
+                                           verdict.get("judged", ""))) if memes else None
+
+
+def meaning_of(phrase):
+    """(meaning, english) of verdict_of(phrase), or ("", "")."""
+    verdict = verdict_of(phrase) or {}
+    return verdict.get("meaning", ""), verdict.get("english", "")
+
+
+def meme_uses(verdict, lines, candidate):
+    """Of lines [(line, video)], the ones that use a meme as the meme (所以还是要多读书 doesn't,
+    for 读书), by its verdict, in the order given: the lines the model labeled "meme", and
+    those that are only the candidate (_bare(): 阿一古！, 我们是冠军 for 我们是XX). All of
+    them when the verdict labeled no lines (it has no meaning, or is older)."""
+    labels = {label["line"]: label["use"] for label in (verdict or {}).get("labels") or []}
+    if not labels:
+        return list(lines)
+    only = _bare([line for line, _ in lines], candidate)
+    return [(line, video) for line, video in lines
+            if labels.get(_shown(line)) == "meme" or only[line]]
 
 
 def _execution_state(flags):

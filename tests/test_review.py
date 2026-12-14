@@ -29,6 +29,8 @@ CHOICES = [  # (key, Mark, Decision, My meaning)
 class ReviewTest(unittest.TestCase):
     write_run = test_judge.JudgeTest.write_run
     judge = test_judge.JudgeTest.judge
+    judge_books = test_judge.JudgeTest.judge_books
+    BOOKS, BOOK_LINES = test_judge.JudgeTest.BOOKS, test_judge.JudgeTest.BOOK_LINES
 
     def setUp(self):
         test_judge.JudgeTest.setUp(self)  # a fake model judges, in a folder of its own
@@ -129,6 +131,32 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(review.chosen(review.rows())["lol:神中神"],
                          {"mark": "I don't know", "decision": "Not sure yet", "note": "",
                           "apart": []})
+
+    def test_done_learns_lines_that_use_the_meme_and_when_unless_you_marked_it_wrong(self):
+        books, *_ = self.judge_books(["meme", "plain", "meme", "plain"],
+                                     ["meme", "meme", "plain", "meme"])
+        words = {label["line"] for label in books["labels"] if label["use"] != "meme"}
+        row = next(row for row in review.rows() if row["phrase"] == "读书")
+        self.assertTrue(row["examples"])
+        self.assertFalse(set(row["examples"]) & words)  # 所以还是要多读书 isn't one
+        self.assertEqual((row["when"], row["plain_share"], row["wordlike"]),
+                         (self.BOOKS["when"], 0.38, True))
+        self.assertIn('"plain_share": 0.38', review.page([row], {}, "token"))
+        rows = review.rows()
+        self.choose(rows, [("lol:读书", "Correct", "Add", "")])
+        review.finish(rows)
+        entry = store.load()["memes"]["读书"]
+        self.assertEqual((entry["examples"], entry["meme_when"], entry["plain_share"]),
+                         (row["examples"], self.BOOKS["when"], 0.38))
+        # Marked Wrong: the judge's answer isn't learned, nor when it is the meme
+        store.forget("读书")
+        rows = review.rows()
+        self.choose(rows, [("lol:读书", "Wrong", "Add", "我自己的意思")])
+        review.finish(rows)
+        entry = store.load()["memes"]["读书"]
+        self.assertEqual(entry["meaning"], "我自己的意思")
+        self.assertNotIn("meme_when", entry)
+        self.assertNotIn("plain_share", entry)
 
     def test_a_guess_you_didnt_mark_right_is_not_learned_and_no_note_gives_the_date(self):
         rows = review.rows()

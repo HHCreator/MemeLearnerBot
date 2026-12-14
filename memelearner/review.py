@@ -28,7 +28,9 @@ empty again.
 
 - Add learns the meme (store.accept()), as one entry with its variants, with the judge's
   meaning and where it comes from (a source the model only guessed only when you marked
-  its answer Correct or Half correct; none when you marked it Wrong). With My meaning, the
+  its answer Correct or Half correct; none when you marked it Wrong), when it is the meme
+  and how often its words are only words (plain_share), and as examples only lines that
+  use it as the meme, by the judge's labels (judging.meme_uses()). With My meaning, the
   model merges the two into one whole meaning in which yours wins (meanings.py). A meaning
   you marked Wrong isn't used, nor one that is only a guess unless you marked it Correct or
   Half correct. When My meaning says where the meme comes from (”阿一古“的变体), that is
@@ -236,9 +238,10 @@ def rows(last=None):
     "people"}], its other ways of writing it (variants.py), "names": [{"name", "player"}],
     the names in them and who they are by the nickname table (judging.names_in()),
     "learned": {"phrase", "meaning", "english"} of the learned meme it is a new variant of,
-    or None, "examples": up to store.EXAMPLES lines that use it, "sources": the links of
-    their videos, "verdict", "kind", "meaning", "english", "why", "guess", "source" (where
-    it comes from: {"phrase", "how"} or None): the judge's (judging.judge()), "test": the
+    or None, "examples": up to store.EXAMPLES lines that use it (as the meme, by the judge's
+    labels: judging.meme_uses()), "sources": the links of their videos, "verdict", "kind",
+    "meaning", "english", "why", "guess", "source" (where it comes from: {"phrase", "how"} or
+    None), "when", "plain_share", "wordlike": the judge's (judging.judge()), "test": the
     blind test it failed, or None, "model": which model judged it ("" when none did yet),
     "answer": which answer a Mark is on, "group", "told": where its meaning comes from
     (_told()), "unexplained": True when explain looked it up and found nothing that explains
@@ -255,17 +258,15 @@ def rows(last=None):
     made = []
     for c in found:
         where = (c["game"], c["phrase"])
-        videos = {}  # line, as usage_lines() writes it: the video it is from
-        for _, _, video, text in used.get(where) or []:
-            videos.setdefault(" ".join(text.split())[:judging.LINE_LENGTH], video)
+        videos = judging.line_videos(used.get(where) or [])  # line: the video it is from
         lines = [(line, videos.get(line)) for line in shown.get(where) or []] or [
             (e.get("text", ""), e.get("video")) for e in c.get("examples") or []]
-        examples = _examples(lines, c["phrase"])
+        verdict = c.get("judge") or {}
+        examples = _examples(judging.meme_uses(verdict, lines, c), c["phrase"])
         sources = []
         for _, video in examples:
             if urls.get(video) and urls[video] not in sources:
                 sources.append(urls[video])
-        verdict = c.get("judge") or {}
         key = f"{c['game']}:{c['phrase']}"
         learned = (same.get(key) or [None])[0]
         made.append({
@@ -281,7 +282,8 @@ def rows(last=None):
             "sources": sources, "verdict": verdict.get("verdict", ""),
             "kind": verdict.get("kind", ""), "meaning": verdict.get("meaning", ""),
             "english": verdict.get("english", ""), "why": verdict.get("why", ""),
-            "guess": bool(verdict.get("guess")),
+            "guess": bool(verdict.get("guess")), "when": verdict.get("when") or "",
+            "plain_share": verdict.get("plain_share"), "wordlike": bool(verdict.get("wordlike")),
             "test": verdict.get("test") if verdict.get("verdict") == "watching" else None,
             "model": verdict.get("model", ""), "answer": _answer(verdict) if verdict else "",
             "group": _group(verdict), "told": _told(verdict, learned),
@@ -379,9 +381,18 @@ def _base(row, mark):
     as far as your Mark lets the bot use them."""
     if row.get("learned"):
         return row["learned"]["meaning"], row["learned"]["english"]
-    if mark == "Wrong" or row["guess"] and mark not in TAKE_GUESS:
+    if not _judged(row, mark):
         return "", ""
     return row["meaning"], row["english"]
+
+
+def _judged(row, mark):
+    """Whether the bot learns a row with the judge's answer (its meaning, when it is the meme
+    and how often only its words): not for a new variant of a learned meme, nor when you
+    marked it Wrong, nor when its meaning is only a guess and you didn't mark it Correct or
+    Half correct."""
+    return not row.get("learned") and mark != "Wrong" and \
+        not (row["guess"] and mark not in TAKE_GUESS)
 
 
 def _source(row, mark):
@@ -472,11 +483,14 @@ def finish(rows, model=None):
         if result:
             meaning, english = result["meaning"], result["english"]
         joining = ([row["phrase"]] if row.get("learned") else []) + kept(row)
+        judged = _judged(row, picked[row["key"]]["mark"]) and row["kind"] == "meme"
         meme = store.accept(_meme_of(row), meaning, english,
                             games=row.get("games") or [row["game"]],
                             examples=row["examples"], sources=row["sources"], note=note(row),
                             variants=joining, apart=picked[row["key"]]["apart"],
-                            source=sources[row["key"]])
+                            source=sources[row["key"]],
+                            when=row.get("when", "") if judged else "",
+                            plain_share=row.get("plain_share") if judged else None)
         added.append({"phrase": meme["phrase"], "meaning": meaning,
                       "from": ("merged" if result["model"] else "note") if result else
                       (("learned" if row.get("learned") else "judge") if meaning else ""),
@@ -561,7 +575,8 @@ def page(rows, picked, token, line=""):
             "rows": [{k: row.get(k) for k in ("key", "phrase", "pattern", "people", "variants",
                                               "names", "learned", "games", "examples", "kind",
                                               "meaning", "why", "guess", "source", "test",
-                                              "model", "told", "unexplained")}
+                                              "model", "told", "unexplained", "when",
+                                              "plain_share", "wordlike")}
                      for row in rows]}
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")  # never ends the tag
     return PAGE.replace("__DATA__", text)
@@ -890,6 +905,9 @@ function said(row) {
     if (row.guess) text.append(" · ", el("span", {class: "flag"}, "guess"));
     if (row.test) text.append(" · ", el("span", {class: "flag"},
       `failed its test (${row.test.fits} of ${row.test.lines} lines)`));
+    if (row.wordlike) text.append(" · ", el("span", {class: "flag"},
+      `也是普通的词：句子里 ${Math.round(row.plain_share * 100)}% 是字面意思`));
+    if (row.when) text.append(el("div", {class: "source"}, "什么时候是梗：" + row.when));
   } else if (row.why) {
     text.append(": " + row.why);
   }

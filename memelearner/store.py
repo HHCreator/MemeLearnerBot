@@ -27,6 +27,10 @@ wrote a use for has "use": when and how it is said, and where a name goes in it
 see uses.py). A meme may also say how it is found in a line: its "skeletons" with what
 their slots take ("slot", "fills", and "slot2", "fills2" for a second one), and "wordlike":
 true when its phrase is an everyday word, false when you said it isn't (see skeletons.py).
+When you didn't say, "plain_share" decides (is_wordlike()): of the lines that say more than
+the meme, the share the judge found to use its words literally (所以还是要多读书 for 读书,
+judging.judge()). "meme_when" is when it is the meme and when only its words, in a
+sentence, by the judge too (恭喜XX: 比赛还没赢就刷是反讽，赢了以后是真心祝贺).
 A meme made from another one, with another meaning, says which family it is in: "family":
 "我们是冠军" for 我们是路边 (regroup.py). Every phrase is written the way the bot finds it
 (normal()): lowercase, half-width, only letters, digits and Chinese characters. "rejected"
@@ -46,6 +50,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MEMES_FILE = os.path.join(HERE, "data", "memes.json")
 VERSION = 2  # 2: a meme written in more than one way is one entry, the others in "variants"
 EXAMPLES = 3  # example lines (and the videos they're from) kept for each meme
+WORDLIKE_SHARE = 0.25  # a meme whose words the lines that say more use literally this often
+#                       (所以还是要多读书 for 读书) is an everyday word too, unless you said not
 NOTE = ("Memes learned by MemeLearnerBot (https://github.com/HHCreator/MemeLearnerBot). "
         "Change them with py -m memelearner accept, reject or forget; the format is in "
         "memelearner/store.py and the README.")
@@ -108,7 +114,17 @@ def _meme(phrase, entry):
             "variants": list(entry.get("variants") or []),
             "source": dict(entry["source"]) if entry.get("source") else None,
             "use": dict(entry["use"]) if entry.get("use") else None,
-            "family": entry.get("family") or "", "wordlike": bool(entry.get("wordlike"))}
+            "family": entry.get("family") or "", "wordlike": is_wordlike(entry),
+            "meme_when": entry.get("meme_when") or "", "plain_share": entry.get("plain_share")}
+
+
+def is_wordlike(entry):
+    """Whether a learned meme is an everyday word too (读书, 团队): you said so ("wordlike"),
+    or, when you didn't say, the judge found its words used literally in WORDLIKE_SHARE of
+    the lines that say more than it ("plain_share")."""
+    if "wordlike" in entry:
+        return bool(entry["wordlike"])
+    return (entry.get("plain_share") or 0) >= WORDLIKE_SHARE
 
 
 def owners(memes):
@@ -190,11 +206,12 @@ def _merge(old, new):
 
 
 def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), note="",
-           variants=(), apart=(), source=None):
+           variants=(), apart=(), source=None, when="", plain_share=None):
     """Learn a phrase as a meme; returns it. Accepting it again updates it: a meaning or an
     English gloss given replaces the old one, and games, examples and sources are added.
     note: your own note on it, kept word for word in its "notes" (meanings.py merges it
-    with the meaning; the meaning given here is the merged one).
+    with the meaning; the meaning given here is the merged one). when, plain_share: the
+    judge's, kept as "meme_when" and "plain_share" (judging.judge()), replacing the old ones.
 
     variants: other phrases of the same meme (variants.py). A learned meme among them joins
     this one, with its variants, notes, games, examples and sources (its meaning only when
@@ -224,6 +241,9 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
             folded = memes.pop(other)
             meaning = meaning or entry.get("meaning") or folded.get("meaning", "")
             english = english or entry.get("english") or folded.get("english", "")
+            when = when or entry.get("meme_when") or folded.get("meme_when", "")
+            if plain_share is None and "plain_share" not in entry:
+                plain_share = folded.get("plain_share")
             games = list(games) + list(folded.get("games") or [])
             examples = list(examples) + list(folded.get("examples") or [])
             sources = list(sources) + list(folded.get("sources") or [])
@@ -247,6 +267,10 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
     notes += [" ".join(note.split())] if note.strip() else []
     if notes:
         entry["notes"] = _merge(entry.get("notes"), notes)
+    if when and when.strip():
+        entry["meme_when"] = " ".join(when.split())
+    if plain_share is not None:
+        entry["plain_share"] = plain_share
     if source and normal(source.get("phrase")):
         entry["source"] = {"phrase": source["phrase"], "how": source.get("how") or "guess"}
     for field in ("variants", "apart", "source"):
@@ -259,9 +283,9 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
     return _meme(key, memes[key])
 
 
-FIELDS = ("meaning", "english", "games", "added", "examples", "sources", "notes", "source",
-          "variants", "apart", "use", "family", "skeletons", "slot", "fills", "slot2",
-          "fills2", "wordlike")  # the order of a meme's fields in the file
+FIELDS = ("meaning", "english", "meme_when", "games", "added", "examples", "sources", "notes",
+          "source", "variants", "apart", "use", "family", "skeletons", "slot", "fills", "slot2",
+          "fills2", "wordlike", "plain_share")  # the order of a meme's fields in the file
 
 
 def ordered(entry):

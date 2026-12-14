@@ -101,7 +101,10 @@ A meme is a dict:
 ```
 
 `phrase` is lowercase and half-width, the way the bot finds it; `meaning` (Chinese) and
-`english` are "" until someone fills them in. `variants` are the other ways the same meme
+`english` are "" until someone fills them in, and so is `meme_when`, when it is the meme
+and when only its words, by the judge; `plain_share` is how often its words are only
+words (see Everyday words that are memes too, below), and `wordlike` whether it is an
+everyday word, which `find()` doesn't take in a longer line. `variants` are the other ways the same meme
 is written (超威同意了 has chovy同意了, 大超同意了 and 三叔不同意: see Variants of one meme
 below); `lookup()` and `find()` find a meme by any of them, and `find()` by its template
 too (see Finding a learned meme in a line below), giving each meme it finds with `match`:
@@ -123,7 +126,9 @@ templates and copypasta below). Once judged it also has `judge`: the
 `verdict` (`meme`, `untested`, `not a meme` or `watching`), what `kind` of phrase the model
 said it is, its `meaning`, `english` and `literal` meaning, whether that meaning is only a
 `guess`, the `explanations` it was shown, what the `videos` explaining it said, `why`, the
-blind `test`, and the `model` that judged it; see `judge()` in `memelearner/judging.py`.
+blind `test`, `when` it is the meme, the `labels` of its lines (the meme or only its
+words) with `plain_share` and `wordlike`, and the `model` that judged it; see `judge()` in
+`memelearner/judging.py`.
 When the online model can't be reached, qwen3:14b on this computer judges instead (see
 Which model below), and sums up the videos for `explain()`; both raise
 `memelearner.ModelUnavailable` only when no model can be asked (Ollama isn't running or
@@ -320,7 +325,7 @@ slot takes: `"slot": "谁"`, a player, team or champion; `位置`, a position; `
 | `pattern` | 句式 | on its template, with what the slot takes: chovy这把同意了, 让我们把光借给IG吧 |
 | `inside` | 句中 | in a longer line: 下雨了阿一古 |
 | `copypasta` | 长文案 | most of a long meme (13 characters or more) in order, a few characters changed |
-| `context` | 要看上下文 | an everyday word in a longer line (`"wordlike": true` in memes.json: 读书), or a template filled with what it doesn't take (好吃 on 「好XX」): `find()` leaves these out unless `unsure=True` |
+| `context` | 要看上下文 | an everyday word in a longer line (`"wordlike": true` in memes.json: 读书; or, when you didn't say, a `plain_share` of 0.25 or more from the judge), or a template filled with what it doesn't take (好吃 on 「好XX」): `find()` leaves these out unless `unsure=True` |
 
 Where memes overlap, the longest wins: 千言万语，感谢退役 is 千言万语感谢退役, not 千言万语 and
 退役 too. Case, width, traditional characters, stickers ([doge]) and a letter typed more
@@ -439,6 +444,20 @@ from the news isn't a meme. For every meme the model also says `when` it is the 
 when it is only its words (「恭喜XX」 sent before a team has won is mocking; after, it is
 just congratulations), or "" when it always is.
 
+**Everyday words that are memes too.** 读书 is a meme in 建议主播多读书 and only a word in
+所以还是要多读书. So once the model has written a meme's meaning, every longer line it was
+judged on gets a label, from the blind test's question (asked apart for the lines the
+meaning was written from, so the test stays blind): the line uses the meme (`meme`), its
+words (`plain`; a name, when it has no literal meaning) or the model can't tell (`unsure`).
+`plain_share` is the share of the lines labeled either way that use its words, with at
+least 4 of them and a literal meaning. From 0.25 on, it is an everyday word too
+(`wordlike`): the lines that use its words then don't count against its meaning in the
+blind test, which must fit the others. The model writes the meaning only from the lines
+that use the meme. `accept` and the report keep only those lines as its examples (and the
+lines that are just the meme), and put `meme_when` and `plain_share` into memes.json, where
+a `plain_share` of 0.25 or more makes `find()` take it as an everyday word, unless you said
+it isn't (`"wordlike": false`).
+
 **Which model.** By default it asks deepseek-flash (DeepSeek-V4.1-Flash), one of DeepSeek's
 online models, which are far bigger than a model that fits on a graphics card. Of five
 models compared on the 60 phrases of a real run, it scored best (see Picking a model
@@ -537,8 +556,10 @@ faster than that, so the judge never goes by what the model remembers:
 - Then a blind test: a second question, which never saw those lines, gets the other longer
   lines and two meanings, the model's and the literal one, and says which one each line
   means. The meaning passes when at least 2 lines, and three quarters of the lines that
-  picked a meaning, pick it. The test only runs with at least 4 lines to test on: on the
-  real run, tests on 2 or 3 lines threw out more right meanings than wrong ones.
+  picked a meaning, pick it (for an everyday word, of the lines that don't use its words:
+  see Everyday words that are memes too above). The test only runs with at least 4 lines
+  to test on: on the real run, tests on 2 or 3 lines threw out more right meanings than
+  wrong ones.
 - Many memes are only ever sent on their own, so few lines show what they mean. When fewer
   than 8 lines say more than the phrase (so fewer than 4 would be left to test on), its
   meaning isn't tested: the verdict is "untested". If some lines explain it, or a video
