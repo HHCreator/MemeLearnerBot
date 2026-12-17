@@ -124,6 +124,29 @@ class LiveSayTest(unittest.TestCase):
         self.assertEqual(livesay.judge(crowd(), "", "", ask, uses.occasions()),
                          ("", {"when": [], "game": "", "names": []}))
 
+    def test_the_model_is_shown_the_learned_memes_people_are_sending(self):
+        data = store.load()
+        data["memes"]["合影"] = {"meaning": "一方被团灭，像在合影", "wordlike": True,
+                               "meme_when": "团战打完才刷是梗；赛后真的合影不是"}
+        store.save(data)
+        heard = [danmu("阿一古", "a"), danmu("阿一古！", "b"), danmu("主播又在阿一古了", "c"),
+                 danmu("kanavi出", "d"), danmu("合影", "e"), danmu("合影", "f"),
+                 danmu("去合影吧", "g"), danmu("去合影吧", "h"), danmu("阿一古", "x", auto=1)]
+        # 合影 is an everyday word too: in a longer line only in a wave of it
+        self.assertEqual(livesay.spammed(heard), [{"phrase": "阿一古", "people": 3},
+                                                  {"phrase": "合影", "people": 2},
+                                                  {"phrase": "wei出", "people": 1}])
+        heard.append(danmu("合影", "i"))
+        self.assertEqual(livesay.spammed(heard)[0], {"phrase": "合影", "people": 5})
+        ask = saying.meanings._Asker(None, "")
+        livesay.judge(heard, "TES vs IG", "", ask, uses.occasions())
+        question = self.model.of("look")[-1]
+        self.assertEqual(question["memes"], [  # sent by SPAM_PEOPLE or more
+            {"meme": "合影", "people": 5, "meaning": "一方被团灭，像在合影",
+             "when": "团战打完才刷是梗；赛后真的合影不是"},
+            {"meme": "阿一古", "people": 3, "meaning": MEMES["阿一古"]["meaning"], "when": ""}])
+        self.assertIn("- memes：弹幕里正在刷的学过的梗", self.model.asked[-1][2])
+
     # -- looking, and saying ----------------------------------------------------------------
 
     def test_a_look_says_lines_and_other_programs_get_them(self):

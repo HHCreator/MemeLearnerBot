@@ -22,7 +22,8 @@ The last four are for the videos that explain memes (explainers.py).
 
 danmu() and comments() return messages as dicts: {"id", "kind", "who", "text", "sent"}, where
 "who" is a short hash of the sender (enough to count different people; the real id is never
-kept) and "sent" is the unix time the message was sent.
+kept) and "sent" is the unix time the message was sent. A danmu also has "at": the second of
+the video it shows at, which tells what was happening when it was sent.
 
 Bilibili's web API expects what a browser sends, so every request carries:
 
@@ -384,8 +385,13 @@ def parse_danmu(xml):
             sent = int(p[4])
         except ValueError:
             continue
-        messages.append({"id": f"d{p[7]}", "kind": "danmu", "who": user_hash(p[6]),
-                         "text": html.unescape(text), "sent": sent})
+        message = {"id": f"d{p[7]}", "kind": "danmu", "who": user_hash(p[6]),
+                   "text": html.unescape(text), "sent": sent}
+        try:
+            message["at"] = round(float(p[0]), 1)  # the second of the video it shows at
+        except ValueError:
+            pass
+        messages.append(message)
     return messages
 
 

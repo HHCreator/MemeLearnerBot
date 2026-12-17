@@ -87,6 +87,7 @@ class BilibiliTest(unittest.TestCase):
         self.assertEqual([m["text"] for m in found], ["绷不住了", "a & b\x01"])
         self.assertEqual(found[0]["id"], "d111")
         self.assertEqual(found[0]["sent"], 1761800000)
+        self.assertEqual([m["at"] for m in found], [12.5, 30.0])  # the second of the video
         self.assertEqual(found[0]["who"], bilibili.user_hash("1a2b3c4d"))
         self.assertNotIn("1a2b3c4d", json.dumps(found))  # the sender hash itself isn't kept
 
@@ -338,9 +339,9 @@ class PhraseTest(unittest.TestCase):
         lines = []
         for i in range(51):
             text = ("超威同意了" if i < 15 else "chovy同意了" if i < 24 else "三叔不同意" if i < 30
-                    else "我们是冠军" if i < 39 else "我们是路边" if i < 45 else "我们是区")
-            # 三叔不同意 and 我们是区 are sent in one video only: one video's catchphrase
-            video = "BV1three" if text in ("三叔不同意", "我们是区") else f"BV1v{i % 3}"
+                    else "我们是冠军" if i < 39 else "我们是路边" if i < 45 else "主播好帅")
+            # 三叔不同意 and 主播好帅 are sent in one video only: one video's catchphrase
+            video = "BV1three" if text in ("三叔不同意", "主播好帅") else f"BV1v{i % 3}"
             lines.append(("lol", video, message(f"p{i}", text, NOW - DAY)))
         found, _ = surf.find_candidates(lines, days=7, now=NOW, known=set(), english_words=set())
         self.assertEqual([(c["phrase"], c["pattern"], c["variants"]) for c in found], [
@@ -350,6 +351,200 @@ class PhraseTest(unittest.TestCase):
         self.assertEqual(found[0]["names"], [{"name": "超威", "player": "Chovy"},
                                              {"name": "chovy", "player": "Chovy"},
                                              {"name": "三叔", "player": "Canyon"}])
+
+    def test_lines_on_one_template_are_listed_as_one(self):
+        lines, n = [], [0]
+
+        def send(text, people, videos=("BV1a", "BV1b", "BV1c"), when=NOW - DAY):
+            for i in range(people):
+                n[0] += 1
+                lines.append(("lol", videos[i % len(videos)], message(f"p{n[0]}", text, when)))
+
+        # Three twists on 「我们是XX」 (我们是区 in one video only), each sent by too few to
+        # be much on its own
+        send("我们是冠军！", 9)
+        send("我们是路边", 6)
+        send("我们是区", 6, videos=("BV1three",))
+        # 这么稳, 这么帅, 这么快: everyday Chinese, 这么 is in lots of other lines
+        for text in ("这么稳", "这么帅", "这么快"):
+            send(text, 3)
+        for i in range(40):
+            send(f"第{i}波怎么打得这么{'好坏多少'[i % 4]}啊兄弟们", 1)
+        # 神bin天降 written in other ways: one phrase, not a template
+        send("神bin天降", 30)
+        send("神兵天降", 2)
+        send("神斌天降", 2)
+        # On a learned meme's template, and on a pattern turned down
+        store.accept("恭喜发财")
+        data = store.load()
+        data["memes"]["恭喜发财"]["use"] = {"template": "恭喜XX", "who": "别的"}
+        store.save(data)
+        store.reject_pattern("XX加油", ["中国加油"])
+        for text in ("恭喜晋级", "恭喜夺冠", "恭喜拿下", "中国加油", "主播加油", "大家加油"):
+            send(text, 3)
+        # A learned line with a name in it is on its meme's template: 三叔不同意 on 「XX不同意」
+        store.accept("超威同意了")
+        data = store.load()
+        data["memes"]["超威同意了"]["variants"] = ["三叔不同意"]
+        store.save(data)
+        for text, people in (("大超不同意", 4), ("我不同意", 3), ("队友不同意", 3)):
+            send(text, people)
+        # Mostly a learned meme: 那边是好人 and 右边是好人 are few next to 哪边是好人
+        store.accept("哪边是好人")
+        for text, people in (("哪边是好人", 12), ("那边是好人", 3), ("右边是好人", 2)):
+            send(text, people)
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        by_phrase = {c["phrase"]: c for c in found}
+        template = by_phrase.pop("我们是XX")
+        self.assertEqual((template["kind"], template["people"], template["videos"],
+                          template["alone"], template["pattern"]), ("template", 21, 4, 1.0, "我们是XX"))
+        self.assertEqual(template["fills"], [
+            {"fill": "冠军", "phrase": "我们是冠军", "people": 9, "known": False},
+            {"fill": "区", "phrase": "我们是区", "people": 6, "known": False},
+            {"fill": "路边", "phrase": "我们是路边", "people": 6, "known": False}])
+        self.assertEqual([v["phrase"] for v in template["variants"]],
+                         ["我们是冠军", "我们是区", "我们是路边"])
+        self.assertEqual({e["text"] for e in template["examples"]},
+                         {"我们是冠军！", "我们是区", "我们是路边"})  # one of each
+        self.assertNotIn("我们是冠军", {c["phrase"] for c in found})  # listed on the template
+        # The rest are phrases on their own (no 「XX不同意」, no 「XX边是好人」)
+        self.assertEqual(sorted(by_phrase), [
+            "大超不同意", "恭喜夺冠", "恭喜拿下", "恭喜晋级", "我不同意", "神bin天降", "这么帅",
+            "这么快", "这么稳", "那边是好人", "队友不同意"])
+        self.assertTrue(all("kind" not in c for c in by_phrase.values()))
+
+    def test_lines_that_only_look_like_a_template_are_phrases(self):
+        lines, n = [], [0]
+
+        def send(text, people, videos=("BV1a", "BV1b", "BV1c")):
+            for i in range(people):
+                n[0] += 1
+                lines.append(("lol", videos[i % len(videos)],
+                              message(f"p{n[0]}", text, NOW - DAY)))
+
+        send("塞拉斯", 4)  # a word with words added, not 「XX拉斯」 or 「XX塞拉斯」
+        send("ban塞拉斯", 4)
+        send("小心塞拉斯", 4)
+        send("加里奥塞拉斯", 3)
+        send("泽拉斯", 2)
+        for i in range(20):
+            send(f"第{i}把塞拉斯怎么又出来了啊兄弟们", 1)
+        send("老霸道了", 10)  # a character changed, not 「老霸XX了」
+        send("老霸到了", 4)
+        send("老霸倒了", 3)
+        send("超威生气了", 6)  # names: one meme, as 超威同意了 is
+        send("三叔生气了", 4)
+        send("多兰生气了", 3)
+        send("队友生气了", 3)
+        send("保持质疑", 14)  # one phrase next to everyday ones with its words
+        send("保持警惕", 3)
+        send("保持冷静", 3)
+        send("保持专注", 2)
+        store.reject("上路加油")  # mostly lines turned down
+        store.reject("下路加油")
+        send("上路加油", 6)
+        send("下路加油", 5)
+        send("中路加油", 3)
+        send("打野加油", 3)
+
+        def templates():
+            found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                            english_words=set())
+            return {c["phrase"] for c in found if c.get("kind") == "template"}
+
+        self.assertEqual(templates(), set())
+        for rule, value, template in (
+                ("TEMPLATE_EDGE", 1.01, "XX拉斯"), ("TEMPLATE_ONE_CHAR", 1.01, "老霸XX"),
+                ("TEMPLATE_NAMES", 1.01, "XX生气了"), ("TEMPLATE_ONE", 1.01, "保持XX"),
+                ("TEMPLATE_DULL", 0, "XX加油")):
+            with mock.patch.object(surf, rule, value):  # each is what leaves its one out
+                self.assertEqual(templates(), {template}, rule)
+
+    def test_lines_on_a_template_with_more_words_in_common(self):
+        lines, n = [], [0]
+
+        def send(text, people, videos=("BV1a", "BV1b", "BV1c")):
+            for i in range(people):
+                n[0] += 1
+                lines.append(("lol", videos[i % len(videos)],
+                              message(f"p{n[0]}", text, NOW - DAY)))
+
+        # 也要 is the template's (most of its lines have it); 天 is 今天's, 明天's, 后天's
+        send("今天也要赢", 5)
+        send("明天也要赢", 4)
+        send("后天也要赢", 3)
+        send("一起赢", 3)
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        templates = [c for c in found if c.get("kind") == "template"]
+        self.assertEqual([(c["phrase"], [fill["fill"] for fill in c["fills"]]) for c in templates],
+                         [("XX也要赢", ["今天", "明天", "后天"])])
+        self.assertIn("一起赢", {c["phrase"] for c in found})  # not on it: a phrase of its own
+
+    def test_long_lines_many_copy_are_copypasta(self):
+        lines, n = [], [0]
+
+        def send(text, people, videos=("BV1a", "BV1b")):
+            for i in range(people):
+                n[0] += 1
+                lines.append(("lol", videos[i % len(videos)],
+                              message(f"p{n[0]}", text, NOW - DAY)))
+
+        send("每一把都当最后一把，然后就也不要怕输", 3)
+        send("每一把都当最后一把 然后就也不要怕输！", 1)  # the same, written another way
+        send("每一把都当最后一把然后也不要怕输", 2)  # nearly the same
+        send("每一把都当最后一把打，然后就也不要怕输", 1)
+        send("阿一古阿一古阿一古阿一古阿一古", 5)  # a phrase said again and again: 阿一古
+        for i in range(6):
+            send(f"2026年10月{20 + i}日19:2{i}:37，到此一游", 1)  # alike, but nobody copies
+        send("翻过这座山，他们就会听到你的故事", 6, videos=("BV1a",))  # one video's
+        send("春风若有怜花意，可否许我再少年", 6)
+        store.reject("春风若有怜花意，可否许我再少年")  # turned down already
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        self.assertEqual([(c["phrase"], c.get("kind")) for c in found], [
+            ("每一把都当最后一把，然后就也不要怕输", "copypasta"), ("阿一古", None)])
+        copypasta = found[0]
+        self.assertEqual((copypasta["people"], copypasta["videos"], copypasta["alone"]),
+                         (7, 2, None))
+        self.assertEqual(copypasta["variants"], [
+            {"phrase": "每一把都当最后一把然后也不要怕输", "people": 2},
+            {"phrase": "每一把都当最后一把打，然后就也不要怕输", "people": 1}])
+        self.assertEqual(len(copypasta["examples"]), 3)  # one of each version
+
+    def test_a_line_said_again_and_again_counts_once(self):
+        key = surf.key_of
+        self.assertEqual(key("BLG加油加油加油加油加油！"), "blg加油")
+        self.assertEqual(key("blg加油加油"), "blg加油加油")  # twice is how some write it
+        self.assertEqual(key("igigigigig"), "ig")
+        self.assertEqual(key("s8shys8shys8shy！！！"), "s8shy")
+        self.assertEqual(key("ggg"), "ggg")  # one letter again and again stays
+        self.assertEqual(key("冲冲冲"), "冲冲冲")
+        self.assertEqual(surf.said_once(surf.units("上转转二手放心买上转转二手放心买上转转")),
+                         surf.units("上转转二手放心买"))
+
+    def test_a_pattern_turned_down_as_a_whole_lists_no_phrase_on_it(self):
+        lines = []
+        for i in range(60):
+            text = ("t1加油" if i < 20 else "ig加油吧" if i < 30 else "阿一古" if i < 45
+                    else "加油t1")  # 加油t1 is on 「加油XX」, which isn't turned down
+            lines.append(("lol", f"BV1v{i % 3}", message(f"p{i}", text, NOW - DAY)))
+        store.reject("blg加油")
+        self.assertEqual(store.reject_pattern("xx 加油！", ["ig加油", "BLG加油"], "not a meme"),
+                         "XX加油")
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        self.assertEqual(sorted(c["phrase"] for c in found), ["加油t1", "阿一古"])
+        self.assertEqual(store.load()["rejected"]["XX加油"]["phrases"], ["blg加油", "ig加油"])
+        with self.assertRaises(ValueError):
+            store.reject_pattern("加油")  # no XX: a phrase, for reject()
+        self.assertTrue(store.forget("xx加油"))
+        self.assertNotIn("XX加油", store.load()["rejected"])
+        self.assertIn("blg加油", store.load()["rejected"])  # turned down on its own still
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        self.assertEqual(sorted(c["phrase"] for c in found), ["t1加油", "加油t1", "阿一古"])
 
     def test_a_handful_of_new_users_is_not_enough_to_call_it_new(self):
         lines = [("cs2", "BV1old", message(f"b{i}", "好家伙", NOW - 20 * DAY)) for i in range(300)]
@@ -483,6 +678,42 @@ class ReadVideoTest(unittest.TestCase):
             self.assertEqual(len(list(surf.load_messages(videos))), 2)
             self.assertEqual(videos["BV1x"]["game"], "cs2")
             self.assertEqual(len(videos["BV1x"]["read"]), 2)
+
+    def test_danmu_keep_their_part_and_old_ones_get_their_second(self):
+        def danmu(at, more=0):
+            return lambda cid: [
+                {"id": f"d{cid}-{n}", "kind": "danmu", "who": "w", "text": "x", "sent": NOW,
+                 **({"at": at} if at else {})} for n in range(1 + more)]
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(surf, "SURF_DIR", folder), \
+                mock.patch.object(bilibili, "video_info", return_value={
+                    "bvid": "BV1x", "aid": 1, "title": "t", "author": "a", "pubdate": NOW,
+                    "danmu": 2, "comments": 1, "parts": [10, 11]}), \
+                mock.patch.object(bilibili, "comments", side_effect=bilibili.Error("closed")):
+            videos = {}
+            path = surf.messages_path("BV1x")
+            with mock.patch.object(bilibili, "danmu", side_effect=danmu(None)):
+                surf.read_video({"bvid": "BV1x"}, "cs2", videos)  # read before "at" was kept
+            with mock.patch.object(bilibili, "danmu", side_effect=danmu(12.5)):
+                self.assertEqual(surf.read_video({"bvid": "BV1x"}, "cs2", videos), (0, 0))
+            found = [message for _, _, message in surf.load_messages(videos, live=False)]
+            self.assertEqual([(m["id"], m["part"], m["at"]) for m in found],
+                             [("d10-0", 1, 12.5), ("d11-0", 2, 12.5)])
+            self.assertFalse(os.path.exists(path + ".tmp"))
+            # A file with a line cut off (the PC went down while writing) is only added to
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            first = json.loads(lines[0])
+            del first["at"]
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(json.dumps(first) + "\n" + lines[1][:20] + "\n")
+            with mock.patch.object(bilibili, "danmu", side_effect=danmu(3.0, more=1)):
+                self.assertEqual(surf.read_video({"bvid": "BV1x"}, "cs2", videos), (3, 0))
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            self.assertEqual(len(lines), 5)
+            self.assertNotIn('"at"', lines[0])  # not rewritten: the cut line stays as it was
+            self.assertEqual(lines[1], lines[1][:20])
 
 
 if __name__ == "__main__":

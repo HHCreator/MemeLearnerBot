@@ -6,7 +6,8 @@ apps learn them from it. Other apps only need what is in this file.
     memelearner.memes()                     # the memes learned so far, newest first
     memelearner.memes(game="lol")           # only one game's
     memelearner.lookup("绷不住了")            # one learned meme, or None
-    memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order
+    memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order, and how
+    memelearner.find("多读书", unsure=True)  # ... also the ones that may be (an everyday word)
     memelearner.candidates()                # what the last run found, not looked at yet
     memelearner.learn(games=["lol"])        # read Bilibili now (takes minutes)
     memelearner.judge()                     # a model tells memes from names (minutes)
@@ -32,15 +33,41 @@ A meme is a dict:
      "source": None,                   the meme it comes from, and how the judge knows:
                                        {"phrase": "我们是冠军", "how": "learned"} for
                                        我们是路边 (see store.py), or None
-     "use": None}                      when and how it is said, once write_uses() did:
+     "use": None,                      when and how it is said, once write_uses() did:
                                        {"when": ["打得烂"], "tone": "骂", "how": "...",
                                        "template": "XX出", "who": "选手", "by": "...",
                                        "of": "...", "checked": False} (see uses.py), or None
+     "family": "",                     the meme it is a branch of, with another meaning:
+                                       "我们是冠军" for 我们是路边 (see regroup.py), or ""
+     "wordlike": False,                whether it is an everyday word (读书): find() leaves
+                                       it out of a longer line unless unsure=True
+     "meme_when": "",                  when it is the meme and when only its words, by the
+                                       judge (恭喜XX: 比赛还没赢就刷是反讽), or ""
+     "plain_share": None}              of the lines that say more than it, the share that
+                                       use its words literally, by the judge, or None: from
+                                       store.WORDLIKE_SHARE on, it is wordlike unless you
+                                       said it isn't
+
+find() gives each meme it finds with "match", how it was found (see skeletons.py):
+
+    {"how": "pattern",                 whole (the line is the meme), pattern (on a template
+                                       with a slot filled: chovy这把同意了), inside (in a
+                                       longer line), copypasta (a copy of a long meme), or
+                                       context (an everyday word in a longer line, or a
+                                       template filled with what it doesn't take: only
+                                       with unsure=True)
+     "fills": ["chovy"],               what went where XX is, each once
+     "pieces": ["chovy这把同意了"],     the parts of the text that are the meme, as the bot
+                                       reads them (lowercase, no spaces or punctuation)
+     "skeleton": "XX同意了"}            the phrase, variant or template it was found by
 
 A candidate is a short danmu that many people send on their own, with how new it is, its
 numbers, its variants (the same meme written differently: variants.py), its pattern
 (XX同意了), the names in it and example lines (see surf.find_candidates()), and once
-judged, the model's verdict and meaning ("judge", see judging.judge()). Apps that aren't written
+judged, the model's verdict and meaning ("judge", see judging.judge()). One with "kind" is
+another kind of meme: "template", a line with a space people put different words in (its
+phrase is 我们是XX, its "fills" what goes in it: 冠军, 路边), or "copypasta", a long text
+many people copy (its variants are the other versions). Apps that aren't written
 in Python get the same through the command line with --json (cli.py), or read
 data/memes.json, which holds the learned memes (its format is in store.py). API_VERSION
 changes when a field changes meaning or goes away; a new field doesn't change it.
@@ -54,8 +81,11 @@ from .judging import ModelUnavailable, watching
 from .store import find, forget, lookup, memes, reject
 
 __version__ = "0.3.0"
-API_VERSION = 3  # 2: a candidate is a phrase people send on their own, new or not;
-#                 3: a meme written in more than one way is one meme, with its "variants"
+API_VERSION = 4  # 2: a candidate is a phrase people send on their own, new or not;
+#                 3: a meme written in more than one way is one meme, with its "variants";
+#                 4: find() finds memes by their skeletons, each with "match", and leaves out
+#                    an everyday word in a longer line unless unsure=True; a candidate can
+#                    be a template (我们是XX) or copypasta ("kind")
 
 __all__ = ["memes", "lookup", "find", "candidates", "learn", "judge", "explain", "watching",
            "accept", "reject", "forget", "write_uses", "say", "rate", "ModelUnavailable",
@@ -144,7 +174,9 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
     When the phrase was a candidate in the last run, its games, example lines and videos
     come from there, and when the judge found it a meme and its meaning isn't only a guess
     (it was tested, or lines explained it), so do its meaning and English gloss, unless you
-    give them. Accepting it again updates it: a meaning or
+    give them, and when it is the meme and how often only its words ("meme_when",
+    "plain_share"); its example lines are then only ones that use it as the meme, by the
+    judge (so 所以还是要多读书 isn't one for 读书). Accepting it again updates it: a meaning or
     English gloss given replaces the old one.
 
     note: your own note on it, like something to add to the meaning (一般只用在theshy选手的
@@ -159,7 +191,15 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
     last = surf._load_json(surf.CANDIDATES_FILE, {})
     urls = {bvid: video.get("url") for bvid, video in (last.get("videos") or {}).items()}
     found = [c for c in last.get("candidates") or [] if c["phrase"] == key]
-    examples = [example for c in found for example in c["examples"]][:store.EXAMPLES]
+    verdict = judging.verdict_of(key) or {}
+    lines = [(label["line"], label.get("video")) for label in verdict.get("labels") or []
+             if label["use"] == "meme"] + [(e["text"], e.get("video"))
+                                           for c in found for e in c["examples"]]
+    examples, seen = [], set()  # the lines that use it as the meme, each once
+    for line, video in judging.meme_uses(verdict, lines, found[0] if found else {"phrase": key}):
+        if store.normal(line) not in seen and len(examples) < store.EXAMPLES:
+            seen.add(store.normal(line))
+            examples.append((line, video))
     learned = store.lookup(key)
     if not (meaning and english) and not learned:
         judged = judging.meaning_of(key)
@@ -171,9 +211,10 @@ def accept(phrase, meaning="", english="", game=None, note="", model=None):
         meaning, english = merged["meaning"], merged["english"]
     return store.accept(key, meaning, english,
                         games=[c["game"] for c in found] + ([game] if game else []),
-                        examples=[example["text"] for example in examples],
-                        sources=[urls[e["video"]] for e in examples if urls.get(e["video"])],
-                        note=note)
+                        examples=[line for line, _ in examples],
+                        sources=[urls[video] for _, video in examples if urls.get(video)],
+                        note=note, when=verdict.get("when", ""),
+                        plain_share=verdict.get("plain_share"))
 
 
 def write_uses(phrases=None, again=False, model=None, quiet=False):

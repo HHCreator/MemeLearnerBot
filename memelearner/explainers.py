@@ -554,9 +554,10 @@ def summarize(phrase, game, video, model):
 
 def _needs(candidate):
     """How much a candidate needs a video, 0 most; None for a name, a game word or an
-    everyday word, which no video explains."""
+    everyday word, which no video explains, and for a sentence template (人类XX), which no
+    title names as it is written: the judge reads its lines and fills instead."""
     verdict = candidate.get("judge") or {}
-    if verdict.get("verdict") == "not a meme":
+    if verdict.get("verdict") == "not a meme" or candidate.get("kind") == "template":
         return None
     if verdict.get("verdict") == "untested" and (verdict.get("guess") or
                                                  not verdict.get("meaning")):

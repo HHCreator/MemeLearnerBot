@@ -10,7 +10,10 @@ WINDOW seconds. Every EVERY seconds, when at least MIN_DANMU danmu came from peo
 gifts or stickers) since it last looked:
 
     1. Judge   The model gets the room's title, the danmu (a line several people sent once,
-               with how many sent it, the most sent first; DANMU_SHOWN of them) and what it
+               with how many sent it, the most sent first; DANMU_SHOWN of them), the learned
+               memes people are sending (spammed(): found by their skeletons, SPAM_PEOPLE
+               people or more, MEMES_SHOWN of them, with what they mean and when they are
+               the meme; an everyday word in a longer line only in a wave of it) and what it
                saw last time, and says in a sentence what is going on in the match, which
                occasions of data/occasions.txt that is, the game, and the names. A name must
                be in the danmu or the title. When the danmu don't tell (people say hello,
@@ -43,7 +46,7 @@ import threading
 import time
 import urllib.parse
 
-from . import judging, live, meanings, saying, store
+from . import judging, live, meanings, saying, skeletons, store
 
 EVERY = 30  # seconds between two looks at the danmu
 WINDOW = 45  # seconds of danmu it looks at
@@ -55,6 +58,10 @@ RECENT = 300  # seconds a meme it said is drawn less (saying.AGAIN)
 LAST = 2  # looks whose memes are left out while COUNT others fit (on 2 recorded matches
 #           without it, 把光借给ig came in 5 of 12 looks, 3 of them in a row)
 BEFORE = 120  # seconds what it saw last stays "before" for the next look
+MEMES_SHOWN = 8  # learned memes people are sending, shown to the model ...
+SPAM_PEOPLE = 2  # ... each sent by this many people at least
+WAVE = 3  # people sending an everyday-word meme as the whole line: a wave of it, in which
+#           it counts in a longer line too (合影 合影 BLG牛逼 while everyone sends 合影)
 KEPT = 20  # rounds kept for other programs
 PORT = 8766  # where other programs ask for the lines (127.0.0.1 only)
 
@@ -62,6 +69,7 @@ JUDGE = """你在帮一个只读的机器人看比赛直播说梗。你会拿到
 - title：直播间的标题（可能没有）
 - danmu：直播间里最近大家发的弹幕，发得多的在前；「×3」是有 3 个人发了这一句
 - before：上一次看出来的事（可能没有）；比赛可能已经往下走了
+- memes：弹幕里正在刷的学过的梗：meme 是梗，people 是几个人发了，meaning 是它的意思，when 是什么时候是梗（可能没有）；拿它们帮你看懂弹幕在说什么
 
 写出：
 - situation：比赛里现在发生了什么，用一句中文说（谁做了什么、局势怎样），只照弹幕说；弹幕里看不出比赛在发生什么（大家在问好、聊别的、刷礼物）就写 ""
@@ -101,12 +109,42 @@ def window(danmu, shown=DANMU_SHOWN):
             for key in order[:shown]]
 
 
-def judge(danmu, title, before, ask, table):
+def spammed(danmu, matcher=None):
+    """The learned memes people send in danmu (as for window()), the most sent first:
+    [{"phrase", "people"}], found by their skeletons (skeletons.py; matcher: a
+    skeletons.Matcher, default memes.json's), each person counted once. An everyday word in
+    a longer line, or a template filled with what it doesn't take ("context"), only counts
+    while WAVE people or more send the meme as the whole line: a wave of it."""
+    matcher = matcher or skeletons.matcher()
+    sure, unsure, whole = (collections.defaultdict(set) for _ in range(3))
+    for at, item in enumerate(danmu):
+        if not _people(item):
+            continue
+        who = item.get("who") or at
+        for found in matcher.match(str(item.get("text") or ""), unsure=True):
+            (unsure if found["how"] == skeletons.CONTEXT else sure)[found["phrase"]].add(who)
+            if found["how"] == skeletons.WHOLE:
+                whole[found["phrase"]].add(who)
+    people = {phrase: sure[phrase] | (unsure[phrase] if len(whole[phrase]) >= WAVE else set())
+              for phrase in set(sure) | set(unsure)}
+    order = sorted((phrase for phrase in people if people[phrase]),
+                   key=lambda phrase: (-len(people[phrase]), phrase))
+    return [{"phrase": phrase, "people": len(people[phrase])} for phrase in order]
+
+
+def judge(danmu, title, before, ask, table, matcher=None):
     """Step 1 for a live room: (what is going on, in a sentence, or "", {"when", "game",
     "names"} as saying.judge() gives them). danmu as for window(); before: what it saw last
-    time, or ""; ask: a meanings._Asker."""
+    time, or ""; ask: a meanings._Asker; matcher: for spammed()."""
     shown = window(danmu)
     question = {"title": title or "", "danmu": shown, "before": before or ""}
+    matcher = matcher or skeletons.matcher()
+    memes = [{"meme": found["phrase"], "people": found["people"],
+              "meaning": matcher.memes[found["phrase"]].get("meaning") or "",
+              "when": matcher.memes[found["phrase"]].get("meme_when") or ""}
+             for found in spammed(danmu, matcher) if found["people"] >= SPAM_PEOPLE]
+    if memes:
+        question["memes"] = memes[:MEMES_SHOWN]
     answer = {}
     for _ in range(saying.TRIES):
         answer = ask(question, saying.instructions(table, JUDGE))

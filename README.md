@@ -20,7 +20,9 @@ py surf.py --no-fetch             # don't visit Bilibili; list again from what w
 
 `py surf.py` is short for `py -m memelearner learn`. What it lists are candidates: short
 danmu that many people send on their own. Most memes are like that, but so are cheers
-(ig加油) and everyday words (笑死), and the bot can't tell them apart by itself. An AI
+(ig加油) and everyday words (笑死), and the bot can't tell them apart by itself. It also
+lists sentence templates, lines with a space people put different words in (我们是冠军,
+我们是区 and 我们是路边 are 「我们是XX」), and copypasta, long texts many people copy. An AI
 model can judge them first (see [The judge](#the-judge)), and you decide:
 
 ```
@@ -35,6 +37,7 @@ py -m memelearner forget 笑死                        # undo accept or reject
 py -m memelearner memes                             # the memes learned so far
 py -m memelearner report                            # or mark, decide and learn in your browser
 py -m memelearner uses                              # when and how each learned meme is said
+py -m memelearner regroup                           # put the old memes together, on a page
 py -m memelearner say "TheShy 一级被抓送了两个"        # the bot says memes that fit, by itself
 py -m memelearner live-say https://live.bilibili.com/6   # ... and as a live room goes on
 ```
@@ -71,7 +74,8 @@ import memelearner
 memelearner.memes()                     # the memes learned so far, newest first
 memelearner.memes(game="lol")           # only one game's
 memelearner.lookup("绷不住了")            # one learned meme, or None (any case or width)
-memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order
+memelearner.find("这下真的绷不住了")       # the learned memes in a text, in order, and how
+memelearner.find("多读书", unsure=True)  # ... also the ones that may be (an everyday word)
 memelearner.candidates()                # what the last run found, not looked at yet
 memelearner.learn(games=["lol"], known=my_words)  # read Bilibili now: takes minutes
 memelearner.judge()                     # a model judges the candidates: minutes too
@@ -97,9 +101,14 @@ A meme is a dict:
 ```
 
 `phrase` is lowercase and half-width, the way the bot finds it; `meaning` (Chinese) and
-`english` are "" until someone fills them in. `variants` are the other ways the same meme
+`english` are "" until someone fills them in, and so is `meme_when`, when it is the meme
+and when only its words, by the judge; `plain_share` is how often its words are only
+words (see Everyday words that are memes too, below), and `wordlike` whether it is an
+everyday word, which `find()` doesn't take in a longer line. `variants` are the other ways the same meme
 is written (超威同意了 has chovy同意了, 大超同意了 and 三叔不同意: see Variants of one meme
-below); `lookup()` and `find()` find a meme by any of them. A meme made from another one
+below); `lookup()` and `find()` find a meme by any of them, and `find()` by its template
+too (see Finding a learned meme in a line below), giving each meme it finds with `match`:
+`{"how", "fills", "pieces", "skeleton"}`. A meme made from another one
 also has a `source`: `{"phrase": "我们是冠军", "how": "learned"}`, where it comes from and
 how it is known (`video`, `explanation`, `learned`, or `guess`, see The judge; `note`
 when your note in the report says so). A candidate has the phrase, its game, how new
@@ -107,11 +116,19 @@ it is (`new`, `rising`, `steady`, `older`, or a `first look` when there's too li
 compare with yet), how many `people` send it on its own and in how many `videos`, the share of the
 people using it who send it on its own (`alone`), its `variants` with how many send each,
 its `pattern` (`XX同意了`), the `names` in it and who they are, and example lines (see
-`find_candidates()` in `memelearner/surf.py`). Once judged it also has `judge`: the
+`find_candidates()` in `memelearner/surf.py`; a danmu from a video has `at`, the second of
+the video it shows at). A candidate with a `kind` is another kind of meme: a `template`,
+whose `phrase` is the line with XX where its space is (`我们是XX`) and whose `fills` say
+what people put there (`{"fill": "冠军", "phrase": "我们是冠军", "people": 9, "known": false}`;
+`known` when it is a meme learned or turned down already), or `copypasta`, whose
+`variants` are the other versions of the text and whose `alone` is `null` (see Sentence
+templates and copypasta below). Once judged it also has `judge`: the
 `verdict` (`meme`, `untested`, `not a meme` or `watching`), what `kind` of phrase the model
 said it is, its `meaning`, `english` and `literal` meaning, whether that meaning is only a
 `guess`, the `explanations` it was shown, what the `videos` explaining it said, `why`, the
-blind `test`, and the `model` that judged it; see `judge()` in `memelearner/judging.py`.
+blind `test`, `when` it is the meme, the `labels` of its lines (the meme or only its
+words) with `plain_share` and `wordlike`, and the `model` that judged it; see `judge()` in
+`memelearner/judging.py`.
 When the online model can't be reached, qwen3:14b on this computer judges instead (see
 Which model below), and sums up the videos for `explain()`; both raise
 `memelearner.ModelUnavailable` only when no model can be asked (Ollama isn't running or
@@ -134,7 +151,11 @@ https://raw.githubusercontent.com/HHCreator/MemeLearnerBot/main/memelearner/data
 `version` in the file, and `memelearner.API_VERSION`, only change when a field changes
 meaning or goes away. New fields can appear any time, so ignore the ones you don't know.
 `API_VERSION` 2 (November 2026): candidates are the phrases people send on their own, new or
-not, and their `people` counts the people who send them on their own.
+not, and their `people` counts the people who send them on their own. 3 (November 2026): a
+meme written in more than one way is one meme, with its `variants`. 4 (December 2026):
+`find()` finds memes by their skeletons, each with `match`, and leaves an everyday word in a
+longer line out unless `unsure=True`; a candidate can be a sentence template (`我们是XX`, with
+its `fills`) or copypasta: its `kind`.
 
 **Telling the bot what your app knows.** Phrases your app knows already aren't news to it.
 Pass them to `learn(known=...)`, or name your app's word files:
@@ -151,8 +172,9 @@ last 7 days, reads their danmu and hot comments, and lists the phrases that many
 send on their own. It only reads, like a visitor who isn't logged in: it never posts, likes or
 replies, it waits 5 to 7 seconds between requests (ask faster and Bilibili stops answering
 for an hour), and it keeps what it read in `memelearner/.cache/surf/` with every sender
-replaced by a short hash. That folder is never committed; set `MEMELEARNER_HOME` to keep it
-somewhere else.
+replaced by a short hash, and each danmu with the second of the video it shows at (what was
+going on; a danmu read before the bot kept that gets it when the video is read again). That
+folder is never committed; set `MEMELEARNER_HOME` to keep it somewhere else.
 
 **What counts.** Memes are sent on their own. On the first real run (about 100,000 danmu
 from LoL and Valorant videos), ig牛逼, 正义必胜, 阿一古 and 屏蔽w were the whole danmu for 95
@@ -162,10 +184,40 @@ is a whole danmu of up to 12 characters that at least 3 different people send, i
 2 videos, and that at least half of the people who use it at all send on its own (a danmu
 that many send on their own, like 这怎么翻的, doesn't count as using 怎么翻的). A danmu
 that repeats itself counts once (正义必胜正义必胜 is 正义必胜, 阿一古！！！ is 阿一古), and so
-does one with a mood word at its end (怎么翻的 and 怎么翻). Digits only (666), English words
+does a piece said three times or more in a row inside it (blg加油加油加油 is blg加油,
+4848484848 is 48), and one with a mood word at its end (怎么翻的 and 怎么翻). Digits only (666), English words
 (nice) and single characters don't count. Variants of one pattern, like 千言万语感谢现役 and
 千言万语赶紧退役, or 我们是冠军 and 我们是路边, are listed together under the one most
 people send. A slang word people only ever write inside longer lines isn't found this way.
+
+**Sentence templates and copypasta.** Many memes aren't one phrase. A sentence template is
+a line with a space people put different words in: 我们是冠军, 我们是区 and 我们是路边 are
+「我们是XX」, and 高手不赢第一把, 高手不赢前三把 and 高手不赢第一局 are 「高手不赢XX」. The bot
+grows templates from the phrases it lists and the memes it knows: XX is a name or a word of
+letters anywhere in a line, or 1 to 4 characters at its start or its end. A template needs
+at least 3 fills that 2 people or more send each, at least 2 of them new (not learned,
+turned down or everyday), sent by at least 3 people and 30% of its people, and by more
+people than its lines you turned down (bin哥加油 and 李哥加油 make 「XX哥加油」 a template
+you'd turn down too). Its most sent line must have under 60% of its people (保持质疑 next to
+保持警惕 and 保持冷静 is one meme next to everyday Chinese), fills of one character under
+half (老霸道了 and 老霸到了 is one meme written with another character), and names under
+half (超威同意了 and chovy同意了 are one meme, listed with its variants). A character that
+75% of its people have next to XX goes into the template, unless that leaves most of them a
+single character (今天也要赢, 明天也要赢, 后天也要赢 and 一起赢 make 「XX也要赢」, not 「XX赢」
+or 「XX天也要赢」); when one of its lines is then the template alone, it is a phrase with
+words added (塞拉斯, ban塞拉斯, 小心塞拉斯). Last, at least 35% of the people who write its own words at
+all must send them as a whole line on it: 这么XX and 还是XX are just Chinese, written in all
+sorts of lines. A template learned already (the template of a meme's use, or a learned
+line with a name in it as XX: 三叔不同意 is 「XX不同意」) or turned down as a whole isn't
+listed, and the lines on a template are listed with it (its `fills`), not on their own.
+Copypasta is a long text, 13 characters or more, that at least 5 people send word for word
+or a little changed (翻过这座山，他们就会听到你的故事; 斩断昔日旧枷锁 and 抛开昔日旧枷锁), in
+at least 2 videos, with its most sent version sent by 2 people or more (lines that only
+look alike, like a date and a time, aren't copied). On the Worlds weeks of danmu (879,067
+lines from LoL and Valorant videos and live rooms) the bot listed 4 LoL templates (「刚来XX」:
+刚来几比几了, 刚来哪边是好的, 刚来谁是好人 ...), 3 Valorant ones (「惊天XX」) and 10 LoL
+copypasta (每一把都当最后一把，然后就也不要怕输: 77 people, 8 videos), next to the phrases, in
+117 seconds instead of 101.
 
 **How new.** Each phrase's share of the people writing in the last 7 days is compared with
 its share before that: `new` (nobody sent it before), `rising` (at least 3 times as common),
@@ -250,11 +302,68 @@ The bot finds, judges and learns a meme as one group: the candidate is its most 
 phrase, with the others as its `variants`; the judge sees them all, with who the names in
 them are; the report shows it as one row, so you decide once; and `memes.json` keeps it as
 one entry with its `variants`. A new variant of a learned meme (ruler同意了, once
-超威同意了 is learned) says so in the report, and Add puts it into that meme. A meme found
+超威同意了 is learned; chovy这把同意了 on its skeleton; 水杯翻了 on a template learned with
+other words in XX, 「XX翻了」) says so in the report, and Add puts it into that meme. A meme found
 as more than one candidate is still one row: the same phrase in two games' danmu (笑嘻了
 in LoL's and in Valorant's, which says so under it), two new variants of one learned meme
 (多兰好兄弟 and 兰子好兄弟 of 好兄弟), or two candidates the rules above put together; the
 likeliest one shows it, and the others are its variants.
+
+**Finding a learned meme in a line.** A meme is more than its phrase: people fill it in
+(千言万语，感谢兰子), say it with a name of their own (chovy这把同意了), write it five ways
+in one line (41中，41上，41教，41翻，41评), or put an everyday word that is a meme into an
+everyday sentence (所以还是要多读书). `memelearner/skeletons.py` finds a learned meme in a
+whole line by its **skeletons**: the words that stay the same, in order, with XX where
+something goes. A meme's skeletons are its phrase and variants as they are, and the
+template of its use (「千言万语感谢XX」, see When and how memes are said) when they fit it;
+`memes.json` may give them itself (`"skeletons": ["XX同意了", "XX不同意"]`, with what the
+slot takes: `"slot": "谁"`, a player, team or champion; `位置`, a position; `按键`, a key;
+`词`, only the words it was seen with). Each meme found says how sure that is:
+
+| `how` | 中文 | when |
+|---|---|---|
+| `whole` | 整句 | the line is the meme, or the meme again and again: 千言万语，感谢兰子, 警钟长鸣警钟长鸣 |
+| `pattern` | 句式 | on its template, with what the slot takes: chovy这把同意了, 让我们把光借给IG吧 |
+| `inside` | 句中 | in a longer line: 下雨了阿一古 |
+| `copypasta` | 长文案 | most of a long meme (13 characters or more) in order, a few characters changed |
+| `context` | 要看上下文 | an everyday word in a longer line (`"wordlike": true` in memes.json: 读书; or, when you didn't say, a `plain_share` of 0.25 or more from the judge), or a template filled with what it doesn't take (好吃 on 「好XX」): `find()` leaves these out unless `unsure=True` |
+
+Where memes overlap, the longest wins: 千言万语，感谢退役 is 千言万语感谢退役, not 千言万语 and
+退役 too. Case, width, traditional characters, stickers ([doge]) and a letter typed more
+times (chooooovy, gggggg) don't matter. Spaces and punctuation may come between a meme's
+parts (千言万语，感谢现役), and inside its words only where both sides keep 2 characters:
+早上好，兄弟们 isn't 好兄弟. A meme in letters is a whole word (yyds isn't in yydsx). A
+template with a single character of its own (「XX出」, 「好XX」) must have it where a part of
+the line starts or ends: 这把TheShy出了 is 「XX出」, bin出装了 isn't. Nothing in a slot ends
+with 不 or 没 (三叔不同意 is 「XX同意了」 turned around), and a word or two may come after a
+name only before two characters or more of the meme, in one part of the line
+(chovy这把同意了, not 多兰0输出). A mood word at a meme's end may be left out where another
+comes or the part ends (超威同意吗), and a phrase you turned down is never a meme's part of
+a line though a template fits it (恭喜blg on 「恭喜XX」). `py -m memelearner find "..."`
+shows how each meme was found; `--unsure` adds the ones that may be.
+
+**Putting the old memes together.** The memes learned before skeletons were learned one
+phrase at a time, so `memes.json` may hold one meme as several (wei出, 兰出 and 尺出 are all
+「XX出」), a meme made from another doesn't say which (我们是路边, from 我们是冠军), a
+template may take what you turned down (「恭喜XX」, though 恭喜blg isn't a meme), phrases
+turned down one by one share a pattern (ig加油, blg加油 ...), and nothing says which memes
+are everyday words. `py -m memelearner regroup` (or `合并旧梗.bat`) finds these, asks the
+model what it proposes for each, then opens a page with every proposal, its reasons and an
+empty choice:
+
+| Proposal | Found by | Your choices, and what 完成 writes |
+|---|---|---|
+| memes that may go together, under the one the others come from (the head) | the same template, one on another's template, learned as made from another (`source`), the same with words added or a few characters changed, a meaning that names another | **并进 X**: one meme (its variants, notes and examples join X's); **分支**: another meme in the head's family (`"family"`); **不相干**: `"apart"` on both, so they aren't proposed together again |
+| a template too wide | phrases you turned down fit it with a name in XX | **只认学过的写法**: the use has no template any more; **XX 放谁都算**: those phrases are its variants now |
+| a pattern turned down | 3 phrases or more you turned down, one pattern with a name in XX | **整个句式都不要**: `"XX加油"` in `"rejected"`, and the bot lists no phrase on it again; **只拒这几个**: nothing, and it isn't proposed again |
+| an everyday word | the model says so | **是日常词** / **不是**: `"wordlike"`: in a longer line it only counts with `unsure=True` |
+
+Nothing is chosen for you; every choice is saved as you make it, and what you leave is
+proposed again next time. The model groups each set by meaning (one meme, a branch with
+another meaning, or unrelated), with judge's model (`--model`); without one (`--no-model`,
+or none can be reached) the bot proposes from the reasons alone, and asks nothing about
+everyday words. Its answers are kept in the cache folder, so the page opens again without
+asking. `--json` prints the proposals instead. The code is in `memelearner/regroup.py`.
 
 **Finding videos.** Bilibili asks a visitor's search for a captcha more often than not,
 and the bot never solves captchas, so it finds videos the way a viewer does: in the related
@@ -328,6 +437,35 @@ py surf.py --judge                  # read Bilibili, then judge what it found
 py -m memelearner watching          # what the model wasn't sure of yet
 py -m memelearner judge --again     # judge everything again, say with another model
 ```
+
+A sentence template (「我们是XX」) is judged whole: the model is shown the lines on it, what
+people put where XX is and how many send each (`fills`), and says what the template means
+and what goes in it. Copypasta is judged from its copies, and an ad, a time or a text copied
+from the news isn't a meme. For every meme the model also says `when` it is the meme and
+when it is only its words (「恭喜XX」 sent before a team has won is mocking; after, it is
+just congratulations), or "" when it always is.
+
+**Everyday words that are memes too.** 读书 is a meme in 建议主播多读书 and only a word in
+所以还是要多读书. So once the model has written a meme's meaning, every longer line it was
+judged on gets a label, from the blind test's question (asked apart for the lines the
+meaning was written from, so the test stays blind): the line uses the meme (`meme`), its
+words (`plain`; a name, when it has no literal meaning) or the model can't tell (`unsure`).
+`plain_share` is the share of the lines labeled either way that use its words, with at
+least 4 of them and a literal meaning. From 0.25 on, it is an everyday word too
+(`wordlike`): the lines that use its words then don't count against its meaning in the
+blind test, which must fit the others. The model writes the meaning only from the lines
+that use the meme. `accept` and the report keep only those lines as its examples (and the
+lines that are just the meme), and put `meme_when` and `plain_share` into memes.json, where
+a `plain_share` of 0.25 or more makes `find()` take it as an everyday word, unless you said
+it isn't (`"wordlike": false`).
+
+Each line the model is shown, in both questions, comes with its moment (当时) when the bot
+knows where in a video or a live recording it was sent: how many people sent the meme as a
+whole line within 30 seconds of it, and how many a minute usually do there
+(前后30秒有146个人整句发它；这段直播里平时每分钟25.4个人). People send a meme in waves when
+something happens; a line in a wave far bigger than usual uses the meme even when it says
+more (下雨了 among many 下雨了 and 阿一古), and everyday Chinese doesn't come in waves. A
+comment has no moment, nor does a video's danmu read before the bot kept its second.
 
 **Which model.** By default it asks deepseek-flash (DeepSeek-V4.1-Flash), one of DeepSeek's
 online models, which are far bigger than a model that fits on a graphics card. Of five
@@ -427,8 +565,10 @@ faster than that, so the judge never goes by what the model remembers:
 - Then a blind test: a second question, which never saw those lines, gets the other longer
   lines and two meanings, the model's and the literal one, and says which one each line
   means. The meaning passes when at least 2 lines, and three quarters of the lines that
-  picked a meaning, pick it. The test only runs with at least 4 lines to test on: on the
-  real run, tests on 2 or 3 lines threw out more right meanings than wrong ones.
+  picked a meaning, pick it (for an everyday word, of the lines that don't use its words:
+  see Everyday words that are memes too above). The test only runs with at least 4 lines
+  to test on: on the real run, tests on 2 or 3 lines threw out more right meanings than
+  wrong ones.
 - Many memes are only ever sent on their own, so few lines show what they mean. When fewer
   than 8 lines say more than the phrase (so fewer than 4 would be left to test on), its
   meaning isn't tested: the verdict is "untested". If some lines explain it, or a video
@@ -463,6 +603,9 @@ py -m memelearner explain 阿一古 怎么翻的      # only these
 py -m memelearner explain 阿一古 --video https://b23.tv/xxxx   # this video explains it
 py surf.py --explain                         # read Bilibili, judge, read explainers, judge again
 ```
+
+A sentence template (人类XX) isn't looked up: no title names it the way it is written, so
+the judge goes by its lines and by what people put in XX instead.
 
 For each phrase it:
 
@@ -587,8 +730,15 @@ found (a video, a web page, a line or a learned meme says so) or only guessed. U
 meme's meaning, 解释来源 says where it comes from: the video or web page that explains it
 (with its link), a line explaining it (观众弹幕里的解释), the learned meme it is, or else the
 model (模型猜的, or 模型猜的，盲测通过 when it passed its blind test); 没查到解释 marks a
-meme the bot looked up and found nothing that explains. You fill in, once for the whole
-meme:
+meme the bot looked up and found nothing that explains.
+
+A sentence template the bot found (「我们是XX」) is one row too: under it, as buttons, what
+people put in XX, with how many sent each (冠军 9, 路边 6, 马桶 4), and what you learned or
+turned down on it before (以前定过的：谁（拒过）); click off what isn't this meme. A template
+with a learned meme on it (「高手不赢XX」 with 高手不赢第一把) says so: Add learns it as a meme
+of its own, and if it is the same meme, `regroup` proposes putting the two together.
+Copypasta (a long line many people send) is one row with its other versions under it. You
+fill in, once for the whole meme:
 
 - **Mark**: how right the answer is: Correct, Half correct, Correct, no meaning, No point,
   Wrong, or I don't know.
@@ -613,9 +763,18 @@ empty again. Click **完成** when you're done. The bot then:
   Two memes never come from each other: of two guesses that would, neither is kept. A new
   variant of a learned meme goes into that meme, which keeps its meaning (merged with My
   meaning, if you wrote one).
+- learns a template marked Add as one meme: under the line most people send of the ones
+  you left on (我们是冠军), with the others as its variants, the template as its
+  `skeletons` and what was put in XX as its `fills`; its `slot` is 谁 (anyone the bot knows
+  by name goes in) when names are half of its people, else 词 (only the words it was seen
+  with). The lines you clicked off go in its `apart`. A line on it later with a word it
+  wasn't seen with (我们是饭桶) is a new variant of it in the report, for you to say.
 - turns down the ones marked Not a meme, with their variants, and My meaning as the reason.
   The judge is shown it for phrases that look alike, so a cheer like ig加油 isn't taken for
-  a meme again.
+  a meme again. A template marked Not a meme is turned down whole, as a pattern
+  (`"rejected": {"我们是XX": {...}}`), so no line on it is listed again (ig加油 once is
+  enough for blg加油 and 加油啊ig); if you clicked some of its lines off, only the others
+  are turned down, one by one.
 - leaves Not sure yet and the rest for the next report.
 - scores the model from your Marks, as on the first scorecard: Correct 1, Half correct and
   Correct, no meaning ½, No point 0, Wrong −1, I don't know not counted; an answer counts
@@ -665,21 +824,26 @@ py -m memelearner uses --no-page      # only the model
 - `how`: when, about whom and how it's said, in one Chinese sentence.
 - `template` and `who`: where a name goes (XX出, XX同意了, 把光借给XX), and what goes there:
   a player, a team, a champion, a position (41XX) or something else. Empty when no other
-  name goes in it.
+  name goes in it. A template learned whole in the report (`skeletons`: XX翻了) is its
+  template, whatever the model writes, and `who` follows what its slot takes (a word: 别的).
 
 The model gets the meme's meaning, English gloss, your notes, its variants, where it comes
 from, a few of its lines, and the names in it with who they are (by the nickname table),
-and writes the use from those only, as the judge writes meanings. The bot keeps only what
+when it is the meme and when only its words (`meme_when`, the judge's: it picks the
+occasions and writes how by it), whether it is an everyday word too, and its own skeleton
+with what went in XX, and writes the use from those only, as the judge writes meanings. The bot keeps only what
 fits: occasions of the table (at most 3), a tone and a who of the lists, a template that
 is the meme, or one of its variants, with a name for XX (XX出 is wei出; XX进 isn't). A
 use without an occasion or a sentence in Chinese is asked for once more, then left for the
 next run. Only the memes that need a use are asked: the ones without one, and the ones
-whose meaning, English gloss, notes, variants or source changed since theirs was written
-(after `accept --note`, say), or none of whose occasions is in the table any more. That is
+whose meaning, English gloss, notes, variants, source, `meme_when` or skeletons changed
+since theirs was written (after `accept --note`, say), or none of whose occasions is in the
+table any more. That is
 about 200 answers for the 205 memes learned by 2026-11-24, a few cents with deepseek-flash;
 the model and the fallback to qwen3:14b are the judge's (`--model` picks another).
 
-The page lists every meme with its meaning and use, the ones you haven't looked at first.
+The page lists every meme with its meaning (and when it is the meme) and use, the ones you
+haven't looked at first.
 Click an occasion to take it out, add one with + 场面, change the tone, how or the template
 (XX 是… says what goes there), or tick 对 when it's right. Each change is saved in
 `memes.json` at once, and makes the use **checked**: the model never writes a checked use
@@ -726,12 +890,16 @@ TheShy 一级被抓，送了两个  ->  打得烂、要输了 · 英雄联盟（
    its template wants a name and nobody is in the moment, and when you said its lines were
    wrong in such moments.
 3. **Write.** The model gets the moment, the names and their nicknames, and the memes
-   drawn, each with its meaning, use, example lines and the lines you rated (the funny ones
+   drawn, each with its meaning, use, example lines, when it is the meme (`meme_when`), what
+   went in XX of a template learned whole (`fills`), and the lines you rated (the funny ones
    to go by, the wrong ones not to). It writes short lines, each with another meme: as it
-   is, or on its template with a name from the moment (theshy出 from wei出). It may leave
+   is, or on its template with a name from the moment (theshy出 from wei出), or a word for a
+   template that takes words: one it was seen with, or one of the moment. It may leave
    memes out that don't fit, so there may be fewer lines than you asked for.
 4. **Check.** A line must say its meme: its phrase or a variant, or its template with a
-   name for XX. When someone is in the moment, the name for a player, team or champion must
+   name for XX, found the way `find()` finds memes (spaces between its parts and a word or
+   two after the name don't matter; an everyday word only counts as the whole line or on
+   its template). When someone is in the moment, the name for a player, team or champion must
    be one of them or one of their nicknames (wei出 isn't about TheShy); else one the meme
    has itself. The same goes for a name where XX goes next to a meme said as it is: when
    Chovy is in the moment, 多兰好兄弟 doesn't pass for 好兄弟 (XX好兄弟). The bot knows a
@@ -773,9 +941,13 @@ for finding phrases later. Every 30 seconds, when at least 8 danmu came from peo
 last looked (gifts and stickers don't count):
 
 1. **Judge.** The model gets the room's title and the danmu of the last 45 seconds: each line
-   once, with how many people sent it (下雨了 ×12), the most sent first. It says in a
-   sentence what is going on in the match, which occasions that is, the game and the names
-   (a name must be in the danmu or the title). When the danmu don't tell (people say hello,
+   once, with how many people sent it (下雨了 ×12), the most sent first; and the learned
+   memes people are sending, found by their skeletons the way `find()` finds them, each with
+   how many sent it (2 or more), what it means and when it is the meme (警钟长鸣 ×85 in one
+   window of the 2026-11-08 recording). An everyday word in a longer line only counts there
+   while 3 people or more send it as the whole line: a wave of it (合影 合影 BLG牛逼 while
+   everyone sends 合影). It says in a sentence what is going on in the match, which
+   occasions that is, the game and the names (a name must be in the danmu or the title). When the danmu don't tell (people say hello,
    talk about something else, send gifts), it says nothing that time.
 2. **Steps 2 to 4 above,** for that sentence: 3 lines at most, checked the same way. Memes it
    said in the last 5 minutes are drawn less, and the ones of its last 2 looks are left out
@@ -856,7 +1028,7 @@ found, how many memes were explained, and the problems.
 |---|---|
 | `memelearner/__init__.py` | the entry point other apps use |
 | `memelearner/cli.py` | the command line (`py -m memelearner`) |
-| `memelearner/surf.py` | the bot: find videos, read them, find the phrases people send on their own |
+| `memelearner/surf.py` | the bot: find videos, read them, find the phrases people send on their own, the sentence templates and the copypasta |
 | `memelearner/judging.py` | the judge: a model tells memes from names and explains them; compare |
 | `memelearner/explainers.py` | finds, reads and sums up the videos and web pages that explain memes |
 | `memelearner/web.py` | search engines (Bilibili's pages only) and wikis, for what explains a meme (read only) |
@@ -875,11 +1047,14 @@ found, how many memes were explained, and the problems.
 | `memelearner/data/surf_common.txt` | everyday phrases the bot never lists |
 | `memelearner/data/nicknames.txt` | players' nicknames, which you edit (`nicknames.py` reads it) |
 | `memelearner/variants.py` | tells the variants of one meme (XX同意了) |
+| `memelearner/skeletons.py` | finds learned memes in a line by their skeletons (`find()`) |
+| `memelearner/regroup.py` | puts the old memes together: what the bot proposes, the page, and what 完成 writes (`regroup`) |
 | `memelearner/data/same_memes.txt` | ways of writing one meme no rule tells, which you edit |
 | `memelearner/data/t2s.txt`, `pinyin.txt` | traditional to simplified characters, and how characters sound, for `variants.py` |
 | `surf.py` | `py surf.py`, short for `py -m memelearner learn` |
 | `开始自动跑.bat` and the three beside it | `auto start`, `stop`, `status` and `report`, to double-click |
 | `梗的用法.bat` | `uses`, to double-click |
+| `合并旧梗.bat` | `regroup`, to double-click |
 | `说梗.bat` | `say`, to double-click: opens the page |
 | `看直播出梗.bat` | `live-say`, to double-click: asks for the room |
 
