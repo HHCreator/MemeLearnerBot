@@ -374,6 +374,132 @@ def _uses(args):
               f"{result['checked']}.")
 
 
+def _surf_of(folder):
+    """A cache folder's surf folder: the folder itself when it is one (it has judge.json)."""
+    inner = os.path.join(folder, "surf")
+    return inner if os.path.isdir(inner) and not os.path.isfile(
+        os.path.join(folder, "judge.json")) else folder
+
+
+def _exam(args):
+    from . import exam
+    folders = [surf.SURF_DIR] + [_surf_of(folder) for folder in args.folders]
+    if args.action == "past":
+        found = exam.review_past(folders)
+        print(f"{found['pairs']} phrases you decided had a verdict: you added {found['add']} "
+              f"and turned down {found['not']}. Adding what the model calls a meme and turning "
+              f"down the rest decides {found['follows']} of them as you did "
+              f"({exam._share(found['follows'], found['pairs'])}).")
+        for group, counts in found["groups"].items():
+            print(f"  {exam.GROUPS.get(group, 'not judged')}: Add {counts[exam.ADD]}, "
+                  f"Not a meme {counts[exam.NOT]}")
+        print(f"In full: {store.shown(os.path.join(exam.exam_dir(), 'past.md'))}")
+    elif args.action == "compare":
+        found = exam.review_compare()
+        if not found["runs"]:
+            print("No run yet: py -m memelearner exam run --model ... first.")
+            return
+        print(f"The exam's test part, on the {found['common']} phrases every run answered:")
+        for run in found["runs"]:
+            rules = f"{run['count']} rules ({run['rules']})" if run["count"] else "no rules"
+            common = run["common"]
+            print(f"  {run['model']}, {rules}: {common['same']} of {common['answers']} say what "
+                  f"you decided ({exam._share(common['same'], common['answers'])}); on its own "
+                  f"{run['test']['same']} of {run['test']['answers']}"
+                  + (f", {run['seconds']} s a question" if run["seconds"] is not None else ""))
+        print(f"In full: {store.shown(found['file'])}")
+    elif args.action == "build":
+        made = exam.build(folders)
+        test = sum(item["part"] == "test" for item in made["items"])
+        print(f"The exam has {len(made['items'])} questions, {test} of them in its test part"
+              + (f"; {len(made['missing'])} phrases you decided had no line left to ask about"
+                 if made["missing"] else "") + f": {store.shown(exam.exam_file())}")
+    else:
+        from . import skill
+        try:  # as the judge asks now, then with every rule of the skill, drafts too
+            modes = [args.skill] if args.skill else \
+                ["none"] + (["all"] if skill.rules("all") else [])
+            if args.skill in ("checked", "all") and not skill.rules(args.skill):
+                print("No rules to ask with: " + ("check them on the rules page first "
+                      "(py -m memelearner skill)." if args.skill == "checked" else
+                      "draft some first (py -m memelearner skill draft)."))
+                return
+        except (OSError, ValueError) as error:
+            sys.exit(f"Couldn't read the skill's rules: {error}")
+        for mode in modes:
+            try:
+                result = exam.run(args.model, args.limit, args.part, mode)
+            except ValueError as error:
+                sys.exit(str(error))
+            except ModelUnavailable as error:
+                sys.exit(f"Couldn't ask {args.model}: {error}.")
+            rules = result["skill"]["rules"]
+            print(f"\n{exam.SKILLS[mode] if rules else exam.SKILLS['none']}"
+                  + (f"（{rules} 条）" if rules else "") + ":")
+            if result["stopped"]:
+                print(f"Stopped after {len(result['answers'])} of {result['asked']} questions "
+                      f"({result['stopped']}): the scores are of those.")
+            for part in ("all", "test", "train"):
+                counted = result["score"][part]
+                if counted["answers"]:
+                    print(f"{part}: {counted['same']} of {counted['answers']} answers say what "
+                          f"you decided ({exam._share(counted['same'], counted['answers'])})")
+            print("In full: " + ", ".join(store.shown(path) for path in result["files"]))
+            if result["stopped"]:
+                break
+
+
+def _sure(args):
+    """The bot learns from your decisions which rows it may decide by itself, and says how
+    far that goes (sure.py)."""
+    from . import sure
+    folders = [surf.SURF_DIR] + [_surf_of(folder) for folder in args.folders]
+    try:
+        model = sure.build(folders)
+        checks = sure.spot_checks()
+    except (OSError, ValueError) as error:  # memes.json, a verdict file or the log unreadable
+        sys.exit(f"Couldn't learn from your decisions: {error}")
+    print("\n".join(sure.described(model, checks)))
+    print(f"Kept in {store.shown(sure.sure_file())}: the report goes by it, and learns again "
+          "at each 完成.")
+
+
+def _skill(args):
+    """The rules page, a model drafting rules, or the rules as the judge is given them."""
+    from . import skill
+    try:
+        if args.action == "show":
+            checked, everything = skill.rules("checked"), skill.rules("all")
+            print(skill.block(checked) or "The judge goes by no rules yet.")
+            drafts = len(everything) - len(checked)
+            if drafts:
+                print(f"\n{drafts} draft(s) not checked yet: py -m memelearner skill")
+            return
+        if args.action == "draft":
+            try:
+                with judging.awake():
+                    added = skill.draft(args.model)
+            except ModelUnavailable as error:
+                sys.exit(f"Couldn't ask {args.model}: {error}.")
+            print(f"{args.model} drafted {len(added)} new rule(s):" if added else
+                  f"{args.model} drafted no new rule.")
+            for rule in added:
+                print(f"- {rule['rule']}")
+            if added:
+                print("Check them on the page: py -m memelearner skill")
+            return
+        rows = skill.rows()
+    except (OSError, ValueError) as error:  # skill.json or memes.json can't be read or written
+        sys.exit(f"Couldn't read or write the rules: {error}")
+    try:
+        page = skill.SkillPage(rows, args.port)
+    except OSError as error:
+        sys.exit(f"Couldn't open the page on port {args.port}: {error}")
+    result = page.run(not args.no_browser)
+    if result:
+        print(skill.summary(result))
+
+
 def _regroup(args):
     """What the bot proposes for the old memes (a model asked first), then the page."""
     from . import regroup
@@ -929,6 +1055,41 @@ def parser():
                     f"notes (report) (default %(default)s; {judging.LOCAL_MODEL} when it can't "
                     "be reached)")
     by_itself.set_defaults(run=_auto)
+
+    tested = sub.add_parser("exam", help="how often the model's answer would have been your "
+                            "decision: past (what the judge said when you decided; no model "
+                            "is asked), build (the exam's questions), run (ask a model them) "
+                            "or compare (the runs side by side, on the exam's test part)")
+    tested.add_argument("action", nargs="?", choices=("past", "build", "run", "compare"),
+                        default="past", help="past (the default), build, run or compare")
+    tested.add_argument("--from", dest="folders", action="append", default=[], metavar="DIR",
+                        help="another cache folder (or its surf folder) to take verdicts from "
+                        "too, such as a test copy; give it again for more")
+    tested.add_argument("--model", default=judging.MODEL,
+                        help="the model run asks (default %(default)s)")
+    tested.add_argument("--limit", type=int, metavar="N", help="run: only the first N questions")
+    tested.add_argument("--part", choices=("test", "train"),
+                        help="run: only the exam's test part, or the other phrases")
+    tested.add_argument("--skill", choices=("none", "checked", "all"),
+                        help="run: ask with no rules of the skill, the ones you checked, or "
+                        "all of them, drafts too (default: with none, then with all)")
+    tested.set_defaults(run=_exam)
+
+    deciding = sub.add_parser("sure", help="learn from your decisions which rows the bot "
+                              "may decide by itself in the report, and say how many and how "
+                              "well (it learns again at each 完成)")
+    deciding.add_argument("--from", dest="folders", action="append", default=[], metavar="DIR",
+                          help="another cache folder (or its surf folder) to take verdicts "
+                          "from too, such as a test copy; give it again for more")
+    deciding.set_defaults(run=_sure)
+
+    rules = sub.add_parser("skill", help="the rules the judge goes by, drafted from your "
+                           "decisions: the page to check them (the default), draft (a model "
+                           "drafts more) or show (the rules as the judge is given them)")
+    rules.add_argument("action", nargs="?", choices=("page", "draft", "show"), default="page",
+                       help="page (the default), draft or show")
+    _report_options(rules, "draft: the model that drafts the rules (default %(default)s)")
+    rules.set_defaults(run=_skill)
 
     scan = sub.add_parser("find", help="the learned memes in a text")
     scan.add_argument("text")

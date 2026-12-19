@@ -96,6 +96,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -114,6 +115,10 @@ LOCAL_MODEL = "qwen3:14b"  # the best of them that runs on this computer: it jud
 MODEL = os.environ.get("MEMELEARNER_MODEL", "").strip() or DEFAULT_MODEL
 TIMEOUT = 300  # seconds for one answer; the first one also loads the model
 ANSWER_TOKENS = 1000  # most an online model may write in one answer (they take about 200)
+CONTEXT = 8192  # tokens an Ollama model reads: the instructions, with your rules (skill.py),
+#                 and a question with its lines and the memes like it (4096 could cut them)
+LONG_CONTEXT = 16384  # ... when asked for a long answer (tokens: the rules skill.py drafts
+#                       from all your decisions)
 TEMPERATURE = 0.2  # how freely a model answers: low, so the judge says the same each time
 RETRIES = 3  # times an online model is asked again when it is busy or answers blank
 RETRY_WAIT = 5  # seconds before asking it again, doubling each time
@@ -252,6 +257,7 @@ class _Refused(ModelUnavailable):
 # the answers and the tokens it read (cached: of those, the ones an online API had read
 # before, which cost less) and wrote
 usage = collections.defaultdict(collections.Counter)
+_counting = threading.Lock()  # usage is counted from more than one thread (exam.py asks so)
 
 
 def online(model):
@@ -308,17 +314,18 @@ def check_model(model):
         raise ModelUnavailable(f"the model {model} isn't downloaded: ollama pull {model}{hint}")
 
 
-def _ask(messages, model, temperature=TEMPERATURE):
-    """Send a chat to the model and return the reply text. Tests replace this."""
+def _ask(messages, model, temperature=TEMPERATURE, tokens=None):
+    """Send a chat to the model and return the reply text. tokens: the most it may write,
+    for a long answer (default ANSWER_TOKENS online; Ollama's own). Tests replace this."""
     if online(model):
-        return _ask_online(messages, model, temperature)
-    return _ask_ollama(messages, model, temperature)
+        return _ask_online(messages, model, temperature, tokens)
+    return _ask_ollama(messages, model, temperature, tokens)
 
 
 _always_thinks = set()  # models that refused "think": false in this run; it isn't sent again
 
 
-def _ask_ollama(messages, model, temperature=TEMPERATURE):
+def _ask_ollama(messages, model, temperature=TEMPERATURE, tokens=None):
     """Send a chat to Ollama and return the reply text."""
     body = {
         "model": model,
@@ -326,8 +333,10 @@ def _ask_ollama(messages, model, temperature=TEMPERATURE):
         "stream": False,
         "format": "json",  # Ollama makes the model answer with valid JSON
         "think": False,  # DeepSeek-R1 would otherwise "think" out loud first, which is slow
-        "options": {"temperature": temperature, "num_ctx": 4096},
+        "options": {"temperature": temperature, "num_ctx": LONG_CONTEXT if tokens else CONTEXT},
     }
+    if tokens:
+        body["options"]["num_predict"] = tokens
     if model in _always_thinks:
         del body["think"]
     for _ in range(2):
@@ -356,7 +365,7 @@ def _ask_ollama(messages, model, temperature=TEMPERATURE):
 _no_json_mode = set()  # online models whose API turned JSON mode down in this run
 
 
-def _ask_online(messages, model, temperature=TEMPERATURE):
+def _ask_online(messages, model, temperature=TEMPERATURE, tokens=None):
     """Send a chat to an online model's API and return the reply text."""
     url, _, name = online(model)
     body = {
@@ -367,7 +376,7 @@ def _ask_online(messages, model, temperature=TEMPERATURE):
         "thinking": {"type": "disabled"},  # DeepSeek thinks out loud first unless told not
                                            # to, which is slower and costs more
         "temperature": temperature,
-        "max_tokens": ANSWER_TOKENS,
+        "max_tokens": tokens or ANSWER_TOKENS,
     }
     if model in _no_json_mode:
         del body["response_format"]
@@ -449,15 +458,22 @@ def _said(error):
 def _count(model, read, cached, wrote):
     """Add an answer, the tokens the model read (cached: those an API had read before) and
     the ones it wrote to usage."""
-    usage[model].update(calls=1, input=read or 0, cached=cached or 0, output=wrote or 0)
+    with _counting:
+        usage[model].update(calls=1, input=read or 0, cached=cached or 0, output=wrote or 0)
 
 
-def _answer(instructions, question, model, temperature=None):
+def _answer(instructions, question, model, temperature=None, tokens=None):
     """The model's JSON answer to a question (a dict), or {} when it isn't one. temperature:
-    how freely it answers (default TEMPERATURE; saying.py has it write lines more freely)."""
+    how freely it answers (default TEMPERATURE; saying.py has it write lines more freely);
+    tokens: the most it may write, for a long answer (see _ask())."""
     messages = [{"role": "system", "content": instructions},
                 {"role": "user", "content": json.dumps(question, ensure_ascii=False)}]
-    reply = _ask(messages, model) if temperature is None else _ask(messages, model, temperature)
+    extra = {}
+    if temperature is not None:
+        extra["temperature"] = temperature
+    if tokens is not None:
+        extra["tokens"] = tokens
+    reply = _ask(messages, model, **extra)
     found = re.search(r"\{.*\}", reply or "", re.S)
     try:
         answer = json.loads(found.group(0) if found else reply)
@@ -813,20 +829,40 @@ def same_memes(candidates, data=None):
     return found
 
 
-def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None,
-              moment=None):
-    """Steps 2 to 5 for one candidate, given the lines that use it, the titles of its videos,
-    what videos and web pages explaining it (or where it may come from) say
-    (explainers.explained(): a page's has "kind": "page"), the learned memes and turned-down
-    phrases that look like it (learned_like()), the phrases of the run on its template
-    (alike_of()), the videos the lines are from (where: {line: bvid}, line_videos()) and
-    their moments (moment: {line: what people were sending then}, moments()): its verdict, a
-    dict (see judge())."""
+ANSWER_FORMAT = "\n\n只输出 JSON："  # where EXPLAIN says what to answer with: your rules go before
+
+
+def with_rules(rules):
+    """EXPLAIN with the rules you judge by (skill.py's text of them) before what to answer
+    with; EXPLAIN itself when there are none."""
+    if not rules:
+        return EXPLAIN
+    head, _, tail = EXPLAIN.rpartition(ANSWER_FORMAT)
+    return head + "\n\n" + rules + ANSWER_FORMAT + tail
+
+
+def instructions():
+    """What the judge tells the model before asking about a phrase, and the mark of the rules
+    in it: (EXPLAIN with the rules you checked, skill.py; their mark, "" for none). A skill
+    file it can't read is left out."""
+    from . import skill  # here: skill.py drafts its rules through this module
+    try:
+        checked = skill.rules("checked")
+    except (OSError, ValueError):
+        checked = []
+    return with_rules(skill.block(checked)), skill.mark(checked)
+
+
+def question_of(candidate, lines, titles, videos=(), learned=None, alike=(), moment=None):
+    """Step 2's question about a candidate, as judge_one() sends it to the model (the same
+    arguments, without the model), and how it split the lines and summaries: (question,
+    {"told": the lines explaining it, "explaining": the longer lines shown with the
+    question, "testing": the ones held back for the blind test, "videos", "pages": the
+    summaries of the videos and of the web pages}). The exam (exam.py) asks it too."""
     phrase, game = candidate["phrase"], candidate["game"]
     pages = [summary for summary in videos if summary.get("kind") == "page"]
     videos = [summary for summary in videos if summary.get("kind") != "page"]
     about = lambda summary: {"about": summary["for"]} if summary.get("for") else {}
-    went_by = lambda summary: {"for": summary["for"]} if summary.get("for") else {}
     learned = learned or {"learned": [], "turned_down": []}
     only = _bare(lines, candidate)
     longer = [line for line in lines if not only[line]]
@@ -856,7 +892,27 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
     if shape == "template":
         question["fills"] = [{"fill": fill["fill"], "people": fill.get("people", 0)}
                              for fill in candidate.get("fills") or []]
-    answer = _answer(EXPLAIN, question, model)
+    return question, {"told": told, "explaining": explaining, "testing": testing,
+                      "videos": videos, "pages": pages}
+
+
+def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None,
+              moment=None):
+    """Steps 2 to 5 for one candidate, given the lines that use it, the titles of its videos,
+    what videos and web pages explaining it (or where it may come from) say
+    (explainers.explained(): a page's has "kind": "page"), the learned memes and turned-down
+    phrases that look like it (learned_like()), the phrases of the run on its template
+    (alike_of()), the videos the lines are from (where: {line: bvid}, line_videos()) and
+    their moments (moment: {line: what people were sending then}, moments()): its verdict, a
+    dict (see judge())."""
+    phrase = candidate["phrase"]
+    question, parts = question_of(candidate, lines, titles, videos, learned, alike, moment)
+    told, explaining, testing = parts["told"], parts["explaining"], parts["testing"]
+    videos, pages = parts["videos"], parts["pages"]
+    learned = learned or {"learned": [], "turned_down": []}
+    went_by = lambda summary: {"for": summary["for"]} if summary.get("for") else {}
+    told_model, rules = instructions()
+    answer = _answer(told_model, question, model)
     kind = answer.get("kind") if answer.get("kind") in KINDS else "unclear"
     verdict = {
         "verdict": "watching", "kind": kind, "why": _text(answer.get("why")),
@@ -875,6 +931,8 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
         "labels": [], "plain_share": None, "wordlike": False,
         "lines": len(lines), "people": candidate.get("people", 0), "model": model,
         "judged": time.strftime("%Y-%m-%d %H:%M"),
+        "asked": question,  # what the model went by, for the decision log (decisions.py)
+        "skill": rules,  # the rules it went by (skill.mark()), "" for none
     }
     if kind in NOT_MEMES:
         verdict["verdict"] = "not a meme"
@@ -1037,8 +1095,11 @@ def judge(games=None, model=None, again=False, phrases=None):
          "why": the model's reason, or why it's on the watching list,
          "test": {"lines", "fits", "misses", "plain"}: the blind test, when it ran ("plain":
                  the misses that picked its literal meaning),
-         "lines", "people", "model", "judged"}                what it went by, which model
+         "lines", "people", "model", "judged",                what it went by, which model
                                                               judged, and when
+         "asked": the question the model was asked about it, as it was sent (kept for the
+                  decision log, decisions.py),
+         "skill": the mark of the rules you checked that it went by (skill.py), "" for none}
 
     Earlier verdicts are kept unless again is True (see _still_good()). When an online model
     can't be reached (no internet, no key, a key it refuses or no balance left), LOCAL_MODEL

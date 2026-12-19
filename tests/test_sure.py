@@ -1,0 +1,284 @@
+"""Offline tests for the bot deciding the rows it is sure of (sure.py): what it learns from
+your decisions, how far it may go, the spot checks, and the report's folded part of the
+rows it decided. A fake model judges, as in test_review.py."""
+
+import contextlib
+import io
+import json
+import time
+import unittest
+
+from memelearner import cli, decisions, exam, review, store, sure, surf
+from tests import test_judge, test_review
+
+
+def fact(**changes):
+    """facts() of a phrase, as sure.facts() gives them, with changes."""
+    found = sure.facts({"verdict": "meme", "kind": "meme", "meaning": "主播的口头禅"},
+                       people=5, told=["video"])
+    found.update(changes)
+    return found
+
+
+def model(high=0.99, low=0.01, made="2026-12-19 00:00:00", weights=None):
+    """A model that adds a meme whose meaning passed its test and turns a name down."""
+    if weights is None:
+        weights = [0.0] * len(sure.NAMES)
+        weights[sure.NAMES.index("group 0")] = 8.0
+        weights[sure.NAMES.index("group 4")] = -8.0
+    return {"version": sure.VERSION, "made": made, "folders": [surf.SURF_DIR],
+            "names": sure.NAMES, "train": 100, "test": 40, "weights": weights,
+            "high": high, "low": low, "add": {"n": 20, "right": 20},
+            "not": {"n": 20, "right": 20}, "asked": 0}
+
+
+def made_where(keys, spots=()):
+    """A "made" for model() under which spot() picks exactly the keys in spots."""
+    for n in range(10000):
+        made = f"2026-12-19 00:00:{n}"
+        if all(sure.spot(key, {"made": made}) == (key in spots) for key in keys):
+            return made
+    raise AssertionError("no such time")
+
+
+def record(key, decision, said, by="you", bot=None):
+    """A decision log record of a decision and what the judge said."""
+    return {"version": decisions.VERSION, "done": "2026-12-19 00:00", "by": by, "key": key,
+            "game": "lol", "phrase": key.partition(":")[2], "said": said, "told": [],
+            "people": 5, "decision": decision, "mark": "", "note": "", "bot": bot}
+
+
+MEME = {"verdict": "meme", "kind": "meme", "meaning": "a meme", "guess": False}
+NAME = {"verdict": "not a meme", "kind": "name", "meaning": "", "guess": False}
+
+
+class LearningTest(unittest.TestCase):
+    def test_what_a_verdict_says_becomes_numbers_in_the_order_of_the_names(self):
+        x = sure.features(fact())
+        self.assertEqual(len(x), len(sure.NAMES))
+        named = dict(zip(sure.NAMES, x))
+        self.assertEqual((named["bias"], named["group 0"], named["group 4"], named["kind meme"],
+                          named["explained"], named["shape"]), (1, 1, 0, 1, 1, 0))
+        self.assertEqual(sure.features(fact(shape="template"))[-1], 1)
+        self.assertEqual(fact(kind="name", verdict="not a meme")["group"], 0)  # as given
+        self.assertEqual(sure.facts(NAME)["group"], 4)
+        self.assertEqual(sure.facts(dict(MEME, verdict="untested", guess=True))["group"], 2)
+
+    def test_it_learns_to_tell_your_adds_from_what_you_turned_down(self):
+        examples = [(sure.features(sure.facts(MEME)), 1)] * 40 + \
+            [(sure.features(sure.facts(NAME)), 0)] * 40 + \
+            [(sure.features(sure.facts(MEME)), 0)] * 2  # you turned two memes down too
+        weights = sure.train(examples)
+        self.assertEqual(len(weights), len(sure.NAMES))
+        meme = sure._chance(weights, sure.features(sure.facts(MEME)))
+        name = sure._chance(weights, sure.features(sure.facts(NAME)))
+        self.assertGreater(meme, 0.85)
+        self.assertLess(name, 0.1)
+
+    def test_it_decides_only_as_far_as_it_was_right_on_enough_test_phrases(self):
+        adds = [(0.99 - n / 1000, 0, exam.ADD) for n in range(40)]
+        adds[5] = (adds[5][0], 0, exam.NOT)  # one of 40 wrong: (39 + 1) / 42 >= 0.95
+        lows = [(0.01 + n / 1000, 4, exam.NOT) for n in range(19)]  # too few to go by
+        middle = [(0.5, 3, exam.ADD), (0.5, 3, exam.NOT)]
+        guesses = [(0.995, 2, exam.ADD)] * 5  # sure, but a guess: never added by itself
+        found = sure.thresholds(adds + lows + middle + guesses)
+        self.assertEqual(found["add"], {"n": 40, "right": 39})
+        self.assertAlmostEqual(found["high"], adds[-1][0])
+        self.assertEqual((found["low"], found["not"]), (None, {"n": 0, "right": 0}))
+        self.assertEqual(found["asked"], len(lows) + 2 + 5)
+        two_wrong = [(p, g, exam.NOT if n in (3, 9) else d) for n, (p, g, d) in enumerate(adds)]
+        self.assertIsNone(sure.thresholds(two_wrong)["high"])  # (38 + 1) / 42 < 0.95
+        found = sure.thresholds(adds + [(0.01, 4, exam.NOT)] * 20)
+        self.assertEqual((found["low"], found["not"]), (0.01, {"n": 20, "right": 20}))
+
+    def test_it_asks_about_templates_copypasta_and_what_it_isnt_sure_of(self):
+        sure_of = model()
+        self.assertEqual(sure.decide(fact(), sure_of)[0], exam.ADD)
+        self.assertEqual(sure.decide(fact(shape="template"), sure_of)[0], "")
+        self.assertEqual(sure.decide(fact(shape="copypasta"), sure_of)[0], "")
+        unjudged = dict(sure.facts({}), group=5)
+        self.assertEqual(sure.decide(unjudged, dict(sure_of, low=0.99))[0], "")
+        self.assertEqual(sure.decide(sure.facts(NAME), sure_of)[0], exam.NOT)
+        self.assertEqual(sure.decide(sure.facts(dict(MEME, verdict="watching")), sure_of)[0], "")
+        self.assertEqual(sure.decide(fact(), dict(sure_of, high=None))[0], "")
+        self.assertEqual(sure.decide(fact(), None), ("", None))
+        self.assertEqual(sure.decide(fact(), dict(sure_of, weights=None)), ("", None))
+
+    def test_a_tenth_of_what_it_decides_goes_to_you_and_stays_so_until_it_learns_again(self):
+        keys = [f"lol:梗{n}" for n in range(3000)]
+        first = {key for key in keys if sure.spot(key, {"made": "a"})}
+        self.assertAlmostEqual(len(first) / len(keys), sure.SPOT_SHARE, delta=0.02)
+        self.assertEqual(first, {key for key in keys if sure.spot(key, {"made": "a"})})
+        self.assertNotEqual(first, {key for key in keys if sure.spot(key, {"made": "b"})})
+
+    def test_while_its_spot_checks_are_too_often_wrong_you_decide_all_as_checks(self):
+        spot = lambda decision: {"decision": decision, "p": 0.99, "spot": True}
+        right = [record(f"lol:a{n}", exam.ADD, MEME, bot=spot(exam.ADD)) for n in range(12)]
+        wrong = [record(f"lol:b{n}", exam.NOT, MEME, bot=spot(exam.ADD)) for n in range(3)]
+        self.assertFalse(sure.spot_checks(right)["paused"])
+        checks = sure.spot_checks(right[:9] + wrong)
+        self.assertEqual((checks["checked"], checks["right"], checks["paused"]), (12, 9, True))
+        self.assertFalse(sure.spot_checks(right[:6] + wrong)["paused"])  # 9: too few yet
+        theirs = [dict(r, by="bot") for r in wrong * 4]  # its own decisions aren't checks
+        overruled = [dict(r, bot=dict(r["bot"], spot=False)) for r in wrong * 4]  # nor these
+        self.assertEqual(sure.spot_checks(right + theirs + overruled)["checked"], 12)
+        rows = [{"key": "lol:阿一古", **MEME, "people": 5, "told": [], "learned": None,
+                 "asked": None, "shape": ""}]
+        counted = sure.mark(rows, model(), right[:9] + wrong)  # all it would decide: checks
+        self.assertEqual((counted["paused"], counted["decided"], counted["spot"]), (True, 0, 1))
+        self.assertEqual((rows[0]["bot"]["decision"], rows[0]["bot"]["spot"]), (exam.ADD, True))
+
+
+class BuildTest(unittest.TestCase):
+    def setUp(self):
+        test_judge.JudgeTest.setUp(self)  # a folder of its own
+
+    def test_it_learns_from_your_decisions_and_is_checked_on_the_exams_test_part(self):
+        log = []
+        for n in range(150):  # most memes added, most names turned down, a few the other way
+            meme = n % 2 == 0
+            decision = exam.ADD if meme == (n % 25 != 1) else exam.NOT
+            log.append(record(f"lol:说法{n}", decision, MEME if meme else NAME))
+        log.append(record("lol:说法0", exam.NOT, MEME, by="bot"))  # its own: not learned from
+        empty = {"memes": {}, "rejected": {}}
+        found = sure.examples(data=empty, log=log)
+        self.assertEqual(len(found), 150)
+        self.assertEqual(dict((key, label) for key, _, label in found)["lol:说法0"], 1)
+        built = sure.build(data=empty, log=log)
+        self.assertEqual(built["train"] + built["test"], 150)
+        self.assertEqual(built["test"], sum(exam.part_of(f"lol:说法{n}") == "test"
+                                            for n in range(150)))
+        self.assertIsNotNone(built["weights"])
+        self.assertEqual(sure.load()["made"], built["made"])
+        lines = "\n".join(sure.described(built))
+        self.assertIn(f"Learned from {built['train']} of your decisions", lines)
+        if built["add"]["n"]:
+            self.assertGreaterEqual((built["add"]["right"] + 1) / (built["add"]["n"] + 2),
+                                    sure.TARGET)
+
+    def test_with_too_few_decisions_it_decides_nothing_and_says_so(self):
+        built = sure.build(data={"memes": {}, "rejected": {}},
+                           log=[record("lol:阿一古", exam.ADD, MEME)])
+        self.assertIsNone(built["weights"])
+        self.assertIn("decides nothing by itself yet", sure.described(built)[0])
+        self.assertEqual(sure.decide(fact(), built), ("", None))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            cli.main(["sure"])
+        self.assertIn("Too few decisions to learn from", printed.getvalue())
+        self.assertIn("sure.json", printed.getvalue())
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        test_judge.JudgeTest.setUp(self)
+
+    def test_what_the_bot_learns_by_itself_is_marked_and_never_taken_for_yours(self):
+        store.accept("超威同意了", "Chovy 同意了", variants=["chovy同意了"])
+        store.accept("超威同意了", variants=["ruler同意了"], by="bot")  # a variant it added
+        store.accept("阿一古", "主播的口头禅", variants=["阿一古古"], by="bot")  # a meme it added
+        store.reject("fpx", "not a meme (decided by the bot)", by="bot")
+        store.reject("神中神", "an everyday phrase")
+        data = store.load()
+        chovy, ayigu = data["memes"]["超威同意了"], data["memes"]["阿一古"]
+        self.assertEqual((chovy.get("by"), chovy["bot_variants"]), (None, ["ruler同意了"]))
+        self.assertEqual((ayigu["by"], ayigu.get("bot_variants")), ("bot", None))
+        self.assertEqual(data["rejected"]["fpx"]["by"], "bot")
+        self.assertNotIn("by", data["rejected"]["神中神"])
+        decided = {phrase: exam.decision_of(phrase, data)[0] for phrase in
+                   ["超威同意了", "chovy同意了", "ruler同意了", "阿一古", "阿一古古", "fpx", "神中神"]}
+        self.assertEqual(decided, {"超威同意了": exam.ADD, "chovy同意了": exam.ADD,
+                                   "ruler同意了": None, "阿一古": None, "阿一古古": None,
+                                   "fpx": None, "神中神": exam.NOT})
+        self.assertEqual(list(chovy).index("bot_variants"), list(chovy).index("variants") + 1)
+        # you deciding a phrase takes its mark off, and only its own
+        store.accept("超威同意了", note="also 大超同意了")
+        self.assertEqual(store.load()["memes"]["超威同意了"]["bot_variants"], ["ruler同意了"])
+        store.accept("ruler同意了")
+        self.assertNotIn("bot_variants", store.load()["memes"]["超威同意了"])
+        store.accept("阿一古", variants=["阿一古啊"], by="bot")
+        store.accept("阿一古古", note="你说了算")  # it and its meme are yours now, 阿一古啊 not
+        ayigu = store.load()["memes"]["阿一古"]
+        self.assertEqual((ayigu.get("by"), ayigu.get("bot_variants")), (None, ["阿一古啊"]))
+
+    def test_a_variant_moving_or_a_meme_joining_keeps_whose_decision_it_was(self):
+        store.accept("超威同意了", "Chovy 同意了")
+        store.accept("大超同意了", "Chovy 同意了", by="bot")
+        store.accept("超威同意了", variants=["大超同意了"])  # learned before: it stays the bot's
+        self.assertEqual(store.load()["memes"]["超威同意了"]["bot_variants"], ["大超同意了"])
+        store.reject("大超同意了", "not this meme")
+        self.assertNotIn("bot_variants", store.load()["memes"]["超威同意了"])
+
+
+class ReportTest(unittest.TestCase):
+    write_run = test_judge.JudgeTest.write_run
+    judge = test_judge.JudgeTest.judge
+    setUp = test_review.ReviewTest.setUp  # 阿一古 passed its test, fpx a name
+
+    def keep(self, made):
+        surf._save_json(sure.sure_file(), model(made=made))
+
+    def test_the_bots_rows_are_folded_apart_and_done_learns_them_as_its_own(self):
+        self.keep(made_where(["lol:阿一古", "lol:fpx"]))
+        rows = review.rows()
+        bots = {row["key"]: row.get("bot") for row in rows}
+        self.assertEqual(bots["lol:阿一古"]["decision"], exam.ADD)
+        self.assertEqual(bots["lol:fpx"]["decision"], exam.NOT)
+        self.assertEqual({key for key, bot in bots.items() if bot}, {"lol:阿一古", "lol:fpx"})
+        html = review.page(rows, review.chosen(rows), "token123")
+        start = html.index('<script type="application/json" id="data">') + 42
+        data = json.loads(html[start:html.index("</script>", start)])
+        self.assertEqual((data["sure"]["decided"], data["sure"]["spot"]), (2, 0))
+        shown = {row["key"]: row["bot"] for row in data["rows"]}
+        self.assertEqual(shown["lol:阿一古"]["decision"], exam.ADD)
+        self.assertIsNone(shown["lol:正义必胜"])
+        review.choose(rows, "lol:正义必胜", "decision", "Not a meme")
+        result = review.finish(rows)
+        self.assertEqual([(a["phrase"], a.get("by")) for a in result["added"]], [("阿一古", "bot")])
+        self.assertEqual({r["phrase"]: r.get("by") for r in result["rejected"]},
+                         {"fpx": "bot", "正义必胜": None})
+        data = store.load()
+        self.assertEqual(data["memes"]["阿一古"]["by"], "bot")
+        self.assertEqual(data["memes"]["阿一古"]["meaning"], test_judge.AYIGU)
+        today = time.strftime("%Y-%m-%d")
+        self.assertEqual(data["rejected"]["fpx"],
+                         {"reason": sure.BOT_REASON.format(today), "date": today, "by": "bot"})
+        logged = {r["key"]: r for r in decisions.load()}
+        self.assertEqual((logged["lol:阿一古"]["by"], logged["lol:阿一古"]["decision"]),
+                         ("bot", exam.ADD))
+        self.assertEqual(logged["lol:fpx"]["bot"]["spot"], False)
+        self.assertEqual((logged["lol:正义必胜"]["by"], logged["lol:正义必胜"]["bot"]),
+                         ("you", None))
+        self.assertEqual([pair["phrase"] for pair in exam.past()], ["正义必胜"])  # yours only
+        self.assertNotIn("lol:阿一古", [key for key, _, _ in sure.examples()])
+        self.assertIn("model", result["sure"])  # it learned again: from too few, nothing
+        self.assertIsNone(result["sure"]["model"]["weights"])
+        printed = "\n".join(review.summary(result))
+        self.assertIn("decided by the bot", printed)
+        self.assertIn("decides nothing by itself yet", printed)
+
+    def test_your_decision_wins_and_a_spot_check_is_yours_without_seeing_the_bots(self):
+        self.keep(made_where(["lol:阿一古", "lol:fpx"], spots=["lol:阿一古"]))
+        rows = review.rows()
+        html = review.page(rows, review.chosen(rows), "token123")
+        start = html.index('<script type="application/json" id="data">') + 42
+        data = json.loads(html[start:html.index("</script>", start)])
+        self.assertEqual((data["sure"]["decided"], data["sure"]["spot"]), (1, 1))
+        self.assertIsNone({row["key"]: row["bot"] for row in data["rows"]}["lol:阿一古"])
+        review.choose(rows, "lol:阿一古", "decision", "Add")  # the spot check: as it would
+        review.choose(rows, "lol:fpx", "decision", "Not sure yet")  # you overrule it
+        result = review.finish(rows)
+        self.assertEqual([(a["phrase"], a.get("by")) for a in result["added"]], [("阿一古", None)])
+        self.assertNotIn("by", store.load()["memes"]["阿一古"])
+        self.assertIn({"phrase": "fpx", "decision": "Not sure yet"}, result["left"])
+        logged = {r["key"]: r for r in decisions.load()}
+        self.assertEqual((logged["lol:阿一古"]["by"], logged["lol:阿一古"]["bot"]["spot"]),
+                         ("you", True))
+        self.assertEqual((logged["lol:fpx"]["by"], logged["lol:fpx"]["bot"]["decision"]),
+                         ("you", exam.NOT))
+        checks = sure.spot_checks()
+        self.assertEqual((checks["checked"], checks["right"]), (1, 1))
+        self.assertEqual(exam.decision_of("阿一古", store.load())[0], exam.ADD)
+
+
+if __name__ == "__main__":
+    unittest.main()

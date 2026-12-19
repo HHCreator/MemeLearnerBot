@@ -36,6 +36,8 @@ py -m memelearner reject 笑死 --reason "everyday"    # not a meme: never list 
 py -m memelearner forget 笑死                        # undo accept or reject
 py -m memelearner memes                             # the memes learned so far
 py -m memelearner report                            # or mark, decide and learn in your browser
+py -m memelearner skill                             # the rules the judge goes by, checked on a page
+py -m memelearner sure                              # which rows the bot may decide by itself
 py -m memelearner uses                              # when and how each learned meme is said
 py -m memelearner regroup                           # put the old memes together, on a page
 py -m memelearner say "TheShy 一级被抓送了两个"        # the bot says memes that fit, by itself
@@ -779,6 +781,15 @@ empty again. Click **完成** when you're done. The bot then:
 - scores the model from your Marks, as on the first scorecard: Correct 1, Half correct and
   Correct, no meaning ½, No point 0, Wrong −1, I don't know not counted; an answer counts
   once. It shows what it learned and the score on the page and in the window, and stops.
+- keeps every row you decided or marked in the decision log, with what the model was asked
+  and answered, and learns again which rows it may decide by itself (see
+  [Learning how you decide](#learning-how-you-decide)).
+
+Once it has learned from enough of your decisions, the bot decides the rows it is sure of
+by itself: they are apart, folded under the table (机器人自己定了的 N 个), each with what it
+decided and how likely it thinks you would decide the same. Leave one and 完成 learns it as
+the bot decided, marked as the bot's; choose a Decision and yours goes. A tenth of the rows
+it is sure of stay in the table as spot checks, without what it would decide.
 
 When no model can merge your notes (no internet and no Ollama), it learns nothing and says
 so; your choices stay saved, so click 完成 again later. The page is served by the bot on this
@@ -789,6 +800,48 @@ change your choices; `--port` picks the port, and `--no-browser` only prints the
 that need it most (`--explain-top`, `--no-explain`, `--no-audio`) and then `report`; `--model`
 is the model for all of it (deepseek-flash, with qwen3:14b standing in when it can't be
 reached).
+
+## Learning how you decide
+
+Deciding every row yourself grows with every game the bot learns, so the bot learns from
+your decisions (2026-12-19): the rules you judge by, and which rows it may decide by itself.
+
+```
+py -m memelearner exam              # what the judge said when you decided, beside your decisions
+py -m memelearner exam build        # the exam: each phrase you decided, asked again
+py -m memelearner exam run --model deepseek/deepseek-flash   # ask a model the exam
+py -m memelearner exam compare      # the runs side by side, on the exam's test part
+py -m memelearner skill             # the rules the judge goes by: check them on a page
+py -m memelearner skill draft       # a model drafts more rules from your decisions
+py -m memelearner sure              # which rows the bot may decide by itself, and how well
+```
+
+- **The decision log** (`memelearner/data/decisions.jsonl`, next to memes.json): every row
+  you decided or marked in a report, with what the model was asked and answered, your
+  Mark, Decision and note, and the meme as it was learned. Only the lines, never who sent
+  them.
+- **The exam**: each phrase you decided, asked again the way the judge asks now, without
+  your decision in the question (not shown the meme it is). A fixed 30% of the phrases are
+  its test part: the rules and the bot's own deciding are learned from the others only, and
+  scored on these. `exam run` asks a model twice, without the rules and with all of them
+  (`--skill none`, `checked` or `all` for one; `--part test` for the test part only: the
+  local models are slow). `--from DIR` takes verdicts from other cache folders too.
+- **The skill**: rules in Chinese, each with phrases you added and turned down, drafted from
+  your decisions and notes (`memelearner/data/skill.json`, and `skill.md` to read). On the
+  page you say ok, change or drop to each, and add your own; the judge goes only by the ones
+  you said ok to or changed.
+- **The bot deciding**: a small model learned from your decisions (pure Python, nothing to
+  install) says how likely you are to add a phrase. On the exam's test part it finds how far
+  it may go: it adds (only a meme whose meaning passed its test or is explained) or turns
+  down by itself only where it decided as you did on 95% of 20 or more test phrases.
+  Templates, copypasta and phrases not judged yet always go to you. What it decides is
+  marked in memes.json (`"by": "bot"`, or `"bot_variants"` for new ways of writing a meme
+  you learned) and in the decision log, and is never learned from. When its recent spot
+  checks are too often wrong, it gives you all the rows again as spot checks until they are
+  right often enough.
+- **Tieba**: `tools/tieba_test.py` (not part of the bot, not installed with it) reads a
+  little of four LoL and Valorant forums without logging in, with aiotieba, to see what can
+  be read and how many learned memes are in it.
 
 ## When and how memes are said
 
@@ -1036,6 +1089,10 @@ found, how many memes were explained, and the problems.
 | `memelearner/auto.py` | runs by itself for days with Windows Task Scheduler (`auto`) |
 | `memelearner/meanings.py` | merges your notes with the model's meanings |
 | `memelearner/review.py` | the report in your browser: your marks and decisions, and what 完成 learns |
+| `memelearner/decisions.py` | the decision log: every row you decided in a report (`data/decisions.jsonl`) |
+| `memelearner/exam.py` | the exam: how often a model's answer would have been your decision (`exam`) |
+| `memelearner/skill.py` | the rules the judge goes by, drafted from your decisions, and their page (`skill`, `data/skill.json`) |
+| `memelearner/sure.py` | which rows the bot may decide by itself, and its spot checks (`sure`) |
 | `memelearner/uses.py` | when and how each learned meme is said: the model writes it, you check it on a page |
 | `memelearner/data/occasions.txt` | the moments of a match a meme can be said in, which you edit (`uses.py` reads it) |
 | `memelearner/saying.py` | says memes by itself from what is going on in a match, and the page to rate its lines (`say`) |
@@ -1052,6 +1109,7 @@ found, how many memes were explained, and the problems.
 | `memelearner/data/same_memes.txt` | ways of writing one meme no rule tells, which you edit |
 | `memelearner/data/t2s.txt`, `pinyin.txt` | traditional to simplified characters, and how characters sound, for `variants.py` |
 | `surf.py` | `py surf.py`, short for `py -m memelearner learn` |
+| `tools/tieba_test.py` | Tieba's small test: read a little without logging in (not part of the bot) |
 | `开始自动跑.bat` and the three beside it | `auto start`, `stop`, `status` and `report`, to double-click |
 | `梗的用法.bat` | `uses`, to double-click |
 | `合并旧梗.bat` | `regroup`, to double-click |
