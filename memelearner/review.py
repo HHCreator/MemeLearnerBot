@@ -53,6 +53,9 @@ empty again.
 - Not sure yet, or no decision, leaves it for the next report.
 - The Marks score the model as on the first scorecard: Correct 1, Half correct ½, Correct,
   no meaning ½, No point 0, Wrong −1; I don't know isn't counted. Each answer counts once.
+- Every row you decided or marked goes into the decision log (decisions.py), with what the
+  model was asked and answered: once for each choice, not again at the next 完成 while
+  your choice and the model's answer stay the same.
 
 The page is only served to this computer (127.0.0.1), and only through the link the bot
 opens, which holds a random token, so another web page can't change your choices.
@@ -69,7 +72,7 @@ import time
 import urllib.parse
 import webbrowser
 
-from . import explainers, judging, meanings, skeletons, store, surf, variants
+from . import decisions, explainers, judging, meanings, skeletons, store, surf, variants
 
 MARKS = ("Correct", "Half correct", "Correct, no meaning", "No point", "Wrong", "I don't know")
 POINTS = {"Correct": 1, "Half correct": 0.5, "Correct, no meaning": 0.5, "No point": 0,
@@ -269,7 +272,8 @@ def rows(last=None):
     "meaning", "english", "why", "guess", "source" (where it comes from: {"phrase", "how"} or
     None), "when", "plain_share", "wordlike": the judge's (judging.judge()), "test": the
     blind test it failed, or None, "model": which model judged it ("" when none did yet),
-    "answer": which answer a Mark is on, "group", "told": where its meaning comes from
+    "answer": which answer a Mark is on, "asked": what the model was asked (None for an
+    answer from before the judge kept it), "group", "told": where its meaning comes from
     (_told()), "unexplained": True when explain looked it up and found nothing that explains
     it}."""
     last = surf._load_json(surf.CANDIDATES_FILE, {}) if last is None else last
@@ -323,6 +327,7 @@ def rows(last=None):
             "plain_share": verdict.get("plain_share"), "wordlike": bool(verdict.get("wordlike")),
             "test": verdict.get("test") if verdict.get("verdict") == "watching" else None,
             "model": verdict.get("model", ""), "answer": _answer(verdict) if verdict else "",
+            "asked": verdict.get("asked"),
             "group": _group(verdict), "told": _told(verdict, learned),
             "unexplained": _unexplained(verdict, looked.get(key) or {})})
     verdicts = {row["key"]: c.get("judge") or {} for row, c in zip(made, found)}
@@ -354,7 +359,8 @@ def _load():
     if state.get("version") != VERSION:
         state = {}
     return {"version": VERSION, "rows": dict(state.get("rows") or {}),
-            "scored": dict(state.get("scored") or {}), "done": list(state.get("done") or [])}
+            "scored": dict(state.get("scored") or {}), "done": list(state.get("done") or []),
+            "logged": dict(state.get("logged") or {})}
 
 
 def _save(state):
@@ -515,8 +521,9 @@ def finish(rows, model=None):
     down whole (its phrase then as "rejected" holds it: XX翻了), False when only the lines
     you didn't click off were}], "left": [{"phrase", "decision"}], "score": {model:
     {"points", "answers": the answers
-    counted, "marks": {mark: how many}}}}. Raises judging.ModelUnavailable, learning
-    nothing, when your notes need a model to merge them and none can be asked."""
+    counted, "marks": {mark: how many}}}, "logged": how many rows went into the decision log
+    (_log()), or why none could}. Raises judging.ModelUnavailable, learning nothing, when
+    your notes need a model to merge them and none can be asked."""
     state = _load()
     picked = chosen(rows, state)
     decided = lambda row: picked[row["key"]]["decision"]
@@ -539,7 +546,7 @@ def finish(rows, model=None):
     sources = {row["key"]: _note_source(row, note(row), known) or
                _source(row, picked[row["key"]]["mark"]) for row in adds}
     _untangle(adds, sources, memes)
-    added = []
+    added, learned_as = [], {}  # learned_as: {key: the meme an Add was learned as}
     for row in adds:
         meaning, english = base(row)
         result = merged.get(store.normal(head(row)))
@@ -570,6 +577,8 @@ def finish(rows, model=None):
                       "missing": result["missing"] if result else [],
                       "variants": joining, "learned": bool(row.get("learned")),
                       "source": meme["source"]})
+        learned_as[row["key"]] = {"phrase": meme["phrase"], "meaning": meaning,
+                                  "english": english}
     rejected = []
     for row in turned:
         reason = note(row) or f"not a meme (report {time.strftime('%Y-%m-%d')})"
@@ -597,15 +606,42 @@ def finish(rows, model=None):
             counted["points"] += POINTS[mark]
             counted["answers"] += 1
         state["scored"][row["key"]] = row["answer"]
+    when = time.strftime("%Y-%m-%d %H:%M")
+    logged = _log(rows, picked, note, learned_as, state, when)
     for key in gone:
         state["rows"].pop(key, None)
-    result = {"done": time.strftime("%Y-%m-%d %H:%M"), "added": added, "rejected": rejected,
-              "left": left, "score": score}
+        state["logged"].pop(key, None)
+    result = {"done": when, "added": added, "rejected": rejected, "left": left,
+              "score": score, "logged": logged}
     state["done"].append({"done": result["done"], "added": [a["phrase"] for a in added],
                           "rejected": [r["phrase"] for r in rejected], "left": len(left),
                           "score": score})
     _save(state)
     return result
+
+
+def _log(rows, picked, note, learned_as, state, when):
+    """Put the rows you decided or marked into the decision log (decisions.py), each once
+    for what you chose: a row left for the next report goes in again only when your choice
+    or the model's answer changed (state["logged"]). Returns how many went in, or why none
+    could (the log couldn't be written: what you decided is learned all the same)."""
+    records, signatures = [], {}
+    for row in rows:
+        choice = dict(picked[row["key"]], note=note(row))
+        if not decisions.chose(choice):
+            continue
+        signature = json.dumps([row["answer"], choice["mark"], choice["decision"],
+                                choice["note"], choice["apart"]], ensure_ascii=False)
+        if state["logged"].get(row["key"]) == signature:
+            continue  # in the log since an earlier 完成, and nothing changed
+        records.append(decisions.record(row, choice, when, kept=learned_as.get(row["key"])))
+        signatures[row["key"]] = signature
+    try:
+        logged = decisions.append(records)
+    except OSError as error:
+        return f"couldn't write {decisions.path()}: {error}"
+    state["logged"].update(signatures)
+    return logged
 
 
 def summary(result):
@@ -638,6 +674,12 @@ def summary(result):
         marks = ", ".join(f"{mark} {n}" for mark, n in counted["marks"].items())
         lines.append(f"{model}: {counted['points']:g} points for {counted['answers']} "
                      f"answers ({marks})")
+    logged = result.get("logged")
+    if isinstance(logged, str):
+        lines.append(f"The decision log wasn't written: {logged}")
+    elif logged:
+        lines.append(f"Kept {logged} decision{'' if logged == 1 else 's'} in the decision log "
+                     f"({decisions.NAME}).")
     return lines
 
 

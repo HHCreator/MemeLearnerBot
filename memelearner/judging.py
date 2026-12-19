@@ -875,6 +875,7 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
         "labels": [], "plain_share": None, "wordlike": False,
         "lines": len(lines), "people": candidate.get("people", 0), "model": model,
         "judged": time.strftime("%Y-%m-%d %H:%M"),
+        "asked": question,  # what the model went by, for the decision log (decisions.py)
     }
     if kind in NOT_MEMES:
         verdict["verdict"] = "not a meme"
@@ -1037,8 +1038,10 @@ def judge(games=None, model=None, again=False, phrases=None):
          "why": the model's reason, or why it's on the watching list,
          "test": {"lines", "fits", "misses", "plain"}: the blind test, when it ran ("plain":
                  the misses that picked its literal meaning),
-         "lines", "people", "model", "judged"}                what it went by, which model
+         "lines", "people", "model", "judged",                what it went by, which model
                                                               judged, and when
+         "asked": the question the model was asked about it, as it was sent (kept for the
+                  decision log, decisions.py)}
 
     Earlier verdicts are kept unless again is True (see _still_good()). When an online model
     can't be reached (no internet, no key, a key it refuses or no balance left), LOCAL_MODEL
