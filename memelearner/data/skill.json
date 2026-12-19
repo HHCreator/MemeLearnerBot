@@ -15,8 +15,8 @@
    ],
    "why": "这类说法你拒了 70 多个（各队、各选手的加油和道喜）",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r1"
   },
   {
@@ -32,8 +32,8 @@
    ],
    "why": "这些你都拒了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r2"
   },
   {
@@ -49,8 +49,8 @@
    ],
    "why": "这些你都拒了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r3"
   },
   {
@@ -66,8 +66,8 @@
    ],
    "why": "这些你都拒了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r4"
   },
   {
@@ -83,8 +83,8 @@
    ],
    "why": "这些你都拒了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r5"
   },
   {
@@ -100,8 +100,8 @@
    "not_memes": [],
    "why": "这些你都加了，你的补充常写「有时是正面有时是反讽」",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r6"
   },
   {
@@ -121,8 +121,8 @@
    ],
    "why": "这些网络用语你都加了，照字面感叹的你拒了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r7"
   },
   {
@@ -138,8 +138,8 @@
    "not_memes": [],
    "why": "你的补充里写得最多的就是谐音和黑称",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r8"
   },
   {
@@ -155,8 +155,8 @@
    "not_memes": [],
    "why": "这些称呼你都加了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r9"
   },
   {
@@ -172,8 +172,8 @@
    "not_memes": [],
    "why": "你的补充常写出处：广告、电影、歌词",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r10"
   },
   {
@@ -189,8 +189,8 @@
    "not_memes": [],
    "why": "这些你都加了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r11"
   },
   {
@@ -203,8 +203,8 @@
    "not_memes": [],
    "why": "你在这几个梗的意思里加了「已经知道比赛结果、回来重看的人」",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r12"
   },
   {
@@ -221,8 +221,8 @@
    ],
    "why": "这些你都加了，你的补充写了它们刷来做什么",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r13"
   },
   {
@@ -243,8 +243,8 @@
    ],
    "why": "这些你加了，描述局面的你拒了",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r14"
   },
   {
@@ -259,8 +259,8 @@
    "not_memes": [],
    "why": "你的补充常写「要看语境」「也是一个梗」",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r15"
   },
   {
@@ -269,8 +269,8 @@
    "not_memes": [],
    "why": "从你 42 条补充里看出来的",
    "by": "claude",
-   "state": "draft",
-   "checked": "",
+   "state": "ok",
+   "checked": "2026-12-19",
    "id": "r16"
   }
  ]
