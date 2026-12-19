@@ -12,7 +12,8 @@ decide by itself.
 
 A record (record()):
 
-    {"version": VERSION, "done": when you clicked 完成, "by": "you",
+    {"version": VERSION, "done": when you clicked 完成, "by": "you", or "bot" for a row the
+     bot decided by itself (sure.py; then "decision" is its own),
      "key": "game:phrase", "game", "phrase", "pattern", "shape": "template", "copypasta" or
      "" (a phrase), "people": how many sent it on its own, "variants": its other ways of
      writing it, "apart": the ones you said aren't this meme, "learned": the learned meme it
@@ -27,7 +28,10 @@ A record (record()):
               for an answer from before the judge kept it,
      "examples": the lines the report showed with it,
      "mark", "decision", "note": what you chose ("" for what you didn't),
-     "kept": for an Add, the meme as learned: {"phrase", "meaning", "english"}}
+     "kept": for an Add, the meme as learned: {"phrase", "meaning", "english"},
+     "bot": what the bot decided or would have decided by itself ({"decision", "p": its
+            chance of an Add, "spot": True for a spot check, where you decided without
+            seeing it}), or None where it didn't decide}
 
 Only appended to, never rewritten: a line that isn't whole JSON (a write cut off) is skipped
 when the log is read. The lines are danmu and comments as people sent them, never who sent
@@ -102,7 +106,7 @@ def record(row, choice, when, by="you", kept=None):
         "examples": list(row.get("examples") or []),
         "mark": choice.get("mark") or "", "decision": choice.get("decision") or "",
         "note": choice.get("note") or "",
-        "kept": kept}
+        "kept": kept, "bot": row.get("bot")}
 
 
 def chose(choice):

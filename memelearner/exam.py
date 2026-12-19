@@ -94,13 +94,16 @@ def _on_pattern(phrase, rejected):
 
 def decision_of(phrase, data):
     """Your decision on a phrase by memes.json (data: its content): (ADD, the learned meme it
-    is), (NOT, the phrase or the pattern turned down that it is on), or (None, None)."""
+    is), (NOT, the phrase or the pattern turned down that it is on), or (None, None); also
+    for one the bot decided by itself (store.bot_phrases(), store.by_bot(): not yours)."""
     phrase = store.normal(phrase)
     owner = store.owners(data["memes"])
     if phrase in owner:
-        return ADD, owner[phrase]
+        meme = owner[phrase]
+        return (None, None) if phrase in store.bot_phrases(meme, data["memes"][meme]) else \
+            (ADD, meme)
     if phrase in data["rejected"]:
-        return NOT, phrase
+        return (None, None) if store.by_bot(data["rejected"][phrase]) else (NOT, phrase)
     pattern = _on_pattern(phrase, data["rejected"])
     return (NOT, pattern) if pattern else (None, None)
 

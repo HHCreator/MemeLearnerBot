@@ -435,6 +435,21 @@ def _exam(args):
                 break
 
 
+def _sure(args):
+    """The bot learns from your decisions which rows it may decide by itself, and says how
+    far that goes (sure.py)."""
+    from . import sure
+    folders = [surf.SURF_DIR] + [_surf_of(folder) for folder in args.folders]
+    try:
+        model = sure.build(folders)
+        checks = sure.spot_checks()
+    except (OSError, ValueError) as error:  # memes.json, a verdict file or the log unreadable
+        sys.exit(f"Couldn't learn from your decisions: {error}")
+    print("\n".join(sure.described(model, checks)))
+    print(f"Kept in {store.shown(sure.sure_file())}: the report goes by it, and learns again "
+          "at each 完成.")
+
+
 def _skill(args):
     """The rules page, a model drafting rules, or the rules as the judge is given them."""
     from . import skill
@@ -1044,6 +1059,14 @@ def parser():
                         help="run: ask with no rules of the skill, the ones you checked, or "
                         "all of them, drafts too (default: with none, then with all)")
     tested.set_defaults(run=_exam)
+
+    deciding = sub.add_parser("sure", help="learn from your decisions which rows the bot "
+                              "may decide by itself in the report, and say how many and how "
+                              "well (it learns again at each 完成)")
+    deciding.add_argument("--from", dest="folders", action="append", default=[], metavar="DIR",
+                          help="another cache folder (or its surf folder) to take verdicts "
+                          "from too, such as a test copy; give it again for more")
+    deciding.set_defaults(run=_sure)
 
     rules = sub.add_parser("skill", help="the rules the judge goes by, drafted from your "
                            "decisions: the page to check them (the default), draft (a model "

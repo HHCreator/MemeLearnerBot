@@ -203,19 +203,21 @@ TURNED_DOWN_GAMES = ("lol", "valorant")  # the games a turned-down phrase may be
 
 def trainable(data=None):
     """The decisions rules may be drafted from (the exam's train part): ({phrase: the learned
-    meme it is}, {phrase: how it was turned down}), each with all its ways of writing it, and
-    only when none of them, in none of its games, is in the exam's test part."""
+    meme it is}, {phrase: how it was turned down}), each with all its ways of writing it but
+    the ones the bot decided by itself (store.bot_phrases(), store.by_bot()), and only when
+    none of them, in none of its games, is in the exam's test part."""
     from . import exam  # here: exam.py asks with the rules, through this module
     data = store.load() if data is None else data
     added, turned_down = {}, {}
     for meme, entry in data["memes"].items():
-        phrases = [meme] + list(entry.get("variants") or [])
-        if all(exam.part_of(f"{game}:{phrase}") == "train"
-               for phrase in phrases for game in _games(entry)):
+        bots = store.bot_phrases(meme, entry)  # the bot's own decisions: not learned from
+        phrases = [p for p in [meme] + list(entry.get("variants") or []) if p not in bots]
+        if phrases and all(exam.part_of(f"{game}:{phrase}") == "train"
+                           for phrase in phrases for game in _games(entry)):
             added.update({store.normal(phrase): meme for phrase in phrases})
     for phrase, entry in data["rejected"].items():
         phrases = [phrase] + list(entry.get("phrases") or [])
-        if all(exam.part_of(f"{game}:{p}") == "train"
+        if not store.by_bot(entry) and all(exam.part_of(f"{game}:{p}") == "train"
                for p in phrases for game in TURNED_DOWN_GAMES):
             turned_down.update({store.normal(p): phrase for p in phrases})
     return added, turned_down
