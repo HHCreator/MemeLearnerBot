@@ -811,6 +811,7 @@ py -m memelearner exam              # what the judge said when you decided, besi
 py -m memelearner exam build        # the exam: each phrase you decided, asked again
 py -m memelearner exam run --model deepseek/deepseek-flash   # ask a model the exam
 py -m memelearner exam compare      # the runs side by side, on the exam's test part
+py -m memelearner exam data         # the exam's train part as lessons, to fine-tune a model
 py -m memelearner skill             # the rules the judge goes by: check them on a page
 py -m memelearner skill draft       # a model drafts more rules from your decisions
 py -m memelearner sure              # which rows the bot may decide by itself, and how well
@@ -842,6 +843,15 @@ py -m memelearner sure              # which rows the bot may decide by itself, a
 - **Tieba**: `tools/tieba_test.py` (not part of the bot, not installed with it) reads a
   little of four LoL and Valorant forums without logging in, with aiotieba, to see what can
   be read and how many learned memes are in it.
+- **A model of your own**: `exam data` writes the exam's train part as lessons
+  (`surf/exam/train.jsonl`): each question as the judge asks it (with the rules you
+  checked), and as its answer your decision in the judge's words, with your learned meaning
+  for a meme. `tools/finetune.py` (not part of the bot: it needs PyTorch for CUDA and
+  Unsloth, in a Python of its own) teaches them to Qwen3.5 4B or 9B with LoRA, makes a
+  GGUF file with llama.cpp's converter and puts it into Ollama as `memejudge-4b` or
+  `memejudge-9b`, so `exam run --model memejudge-9b --part test` scores it like any model.
+  A 9B model in 16 bits needs about 22 GB: on a 16 GB card Unsloth's Block Swap keeps the
+  layers that don't fit in system memory. `finetune-test.bat` does it all on Windows.
 
 ## When and how memes are said
 

@@ -269,6 +269,93 @@ class ExamTest(unittest.TestCase):
         self.assertIn("The exam has 5 questions", printed)
         self.assertIn("all: 4 of 5 answers say what you decided (80%)", printed)
 
+    def built(self, test=("神中神",)):
+        """The exam, with the phrases of test in its test part and the others in the train
+        part (part_of() would put them by a hash)."""
+        made = exam.build()
+        for item in made["items"]:
+            item["part"] = "test" if item["phrase"] in test else "train"
+        exam._write("exam.json", made)
+        return made
+
+    def test_the_lessons_teach_your_decisions_in_the_judges_words(self):
+        self.decide()
+        made = self.built()
+        with mock.patch.object(judging, "MODEL", "deepseek-r1:14b"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            exam.run("deepseek-r1:14b")  # what the judge's model says now
+            found, used = exam.lessons("none")
+        self.assertTrue(used.startswith("run-deepseek-r1-14b-"))
+        lessons = {lesson["key"]: lesson for lesson in found}
+        self.assertEqual(sorted(lessons), ["lol:fpx", "lol:怎么翻", "lol:正义必胜", "lol:阿一古"])
+        questions = {item["key"]: item["question"] for item in made["items"]}
+        for key, lesson in lessons.items():  # as the judge asks: its instructions, the question
+            self.assertEqual([m["role"] for m in lesson["messages"]],
+                             ["system", "user", "assistant"])
+            self.assertEqual(lesson["messages"][0]["content"], judging.EXPLAIN)
+            self.assertEqual(lesson["messages"][1]["content"],
+                             json.dumps(questions[key], ensure_ascii=False))
+        answer = lambda key: json.loads(lessons[key]["messages"][2]["content"])
+        self.assertEqual(list(answer("lol:阿一古")), ["kind", "meaning", "english", "literal",
+                                                    "source", "source_how", "when", "why"])
+        # A meme you added: your meaning; the judge's reason, as it said a meme too
+        self.assertEqual({k: answer("lol:阿一古")[k] for k in ("kind", "meaning", "english", "why")},
+                         {"kind": "meme", "meaning": test_judge.AYIGU,
+                          "english": "a streamer's catchphrase", "why": "句子里都这么用"})
+        # The judge said a meme, you turned it down: not a meme, with your reason
+        self.assertEqual({k: answer("lol:正义必胜")[k] for k in ("kind", "meaning", "why")},
+                         {"kind": "everyday", "meaning": "", "why": "只是给队伍打气的口号"})
+        # It said a name, as you decided: its kind, and your reason over its own
+        self.assertEqual({k: answer("lol:fpx")[k] for k in ("kind", "why")},
+                         {"kind": "name", "why": "FPX 战队的名字"})
+        # With the rules the judge goes by when it has some
+        with mock.patch.object(exam.skill, "rules", return_value=[
+                {"rule": "给战队加油的口号不是梗", "memes": [], "not_memes": ["正义必胜"]}]):
+            found, used = exam.lessons("checked")
+        self.assertIn("给战队加油的口号不是梗", found[0]["messages"][0]["content"])
+
+    def test_a_lesson_gives_a_plain_reason_and_only_a_source_it_was_shown(self):
+        data = {"memes": {"我们是路边": {"meaning": "输了以后的自嘲", "source": {"phrase": "我们是冠军",
+                                                                         "how": "learned"}},
+                          "千言万语": {"meaning": "感谢一个人", "variants": ["千言万语感谢现役"],
+                                     "source": {"phrase": "千言万语感谢现役", "how": "learned"}}},
+                "rejected": {}}
+        shown = {"learned": [{"phrase": "我们是冠军", "meaning": "夺冠时刷"}], "lines": []}
+        meme = {"decision": exam.ADD, "meme": "我们是路边", "question": shown}
+        self.assertEqual({k: exam.answer_of(meme, data)[k] for k in ("source", "source_how", "why")},
+                         {"source": "我们是冠军", "source_how": "learned", "why": exam.WHY[exam.ADD]})
+        meme["question"] = {"learned": [], "lines": ["我们是冠军！"]}
+        self.assertEqual(exam.answer_of(meme, data)["source_how"], "guess")
+        meme["question"] = {"learned": [], "lines": ["我们是路边"]}  # it isn't shown: none
+        self.assertEqual(exam.answer_of(meme, data)["source"], "")
+        same = {"decision": exam.ADD, "meme": "千言万语",  # its own other way of writing it
+                "question": {"learned": [], "lines": ["千言万语感谢现役"]}}
+        self.assertEqual(exam.answer_of(same, data)["source"], "")
+        # Turned down by the report, with no reason of yours, and the judge said a meme
+        plain = {"decision": exam.NOT, "meme": "好活", "question": {},
+                 "reason": "not a meme (report 2026-11-15)"}
+        self.assertEqual({k: exam.answer_of(plain, data, {"kind": "meme", "why": "刷屏"})[k]
+                          for k in ("kind", "why")}, {"kind": "everyday", "why": exam.WHY[exam.NOT]})
+        self.assertEqual(exam.answer_of(plain, data, {"kind": "unclear", "why": "看不出"})["kind"],
+                         "unclear")  # the judge couldn't tell, and that's not a meme either
+
+    def test_the_command_writes_the_lessons(self):
+        self.decide()
+        self.built()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["exam", "data", "--skill", "none"])
+        self.assertIn("4 lessons from the exam's train part (Add 2, Not a meme 2), asked with no "
+                      "rules; the reasons your own or a plain one", out.getvalue())
+        with open(os.path.join(exam.exam_dir(), exam.LESSONS), encoding="utf-8") as f:
+            lines = [json.loads(line) for line in f]
+        self.assertEqual(len(lines), 4)
+        self.assertEqual(lines[0]["messages"][0]["role"], "system")
+        with mock.patch.object(exam, "load", return_value={"items": []}), \
+                self.assertRaises(SystemExit) as stopped:
+            cli.main(["exam", "data"])
+        self.assertIn("no exam yet", str(stopped.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

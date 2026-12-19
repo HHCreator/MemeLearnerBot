@@ -12,6 +12,8 @@ which rows it may decide by itself, and whether a change (the skill, another mod
                                            judge asks, and with the rules of the skill too
                                            (drafts and all) when there are any (--skill)
     py -m memelearner exam compare         the runs side by side, on the exam's test part
+    py -m memelearner exam data            the exam's train part as lessons for a model of
+                                           your own (tools/finetune.py teaches it them)
 
 Your decisions are memes.json's (a learned meme or one of its variants: Add; a phrase
 turned down, or one on a pattern turned down: Not a meme) and the decision log's
@@ -34,10 +36,15 @@ decision log goes in as it was asked then, before you decided. A fixed TEST_SHAR
 phrases (by a hash of their key) are the "test" part: what the bot learns from your
 decisions (the skill) comes only from the others, and is scored on these.
 
+Lessons (lessons()): the train part's questions with the answer the judge should have
+given, your decision in the judge's words, for fine-tuning a local model on how you decide
+(tools/finetune.py); the test part stays out of them, so the exam can score that model too.
+
 Everything goes to surf/exam/ in the cache folder: past.json and past.md, exam.json,
-run-<model>-<when>.json and .md for each run, and compare.md (compare(): the newest run of
-each model and rules, on the test part, and on the phrases all of them answered). Nothing
-else is written: not memes.json, not judge.json, nor what the bot read.
+run-<model>-<when>.json and .md for each run, compare.md (compare(): the newest run of
+each model and rules, on the test part, and on the phrases all of them answered) and
+train.jsonl (the lessons). Nothing else is written: not memes.json, not judge.json, nor
+what the bot read.
 """
 
 import collections
@@ -567,3 +574,113 @@ def review_compare():
     found = compare()
     found["file"] = _write("compare.md", compare_markdown(found))
     return found
+
+
+# -- lessons for a model of your own ----------------------------------------------------------
+
+LESSONS = "train.jsonl"  # in exam_dir(): the lessons, one JSON line each
+# The reason a lesson's answer gives when neither you nor the judge gave one that fits
+WHY = {ADD: "例句里大家把它当梗用，不只是字面意思。", NOT: "这里只是字面意思或者普通的话，不算梗。"}
+# Where a question can show a learned meme's source, and the judge's source_how for it
+SHOWS_SOURCE = (("learned", ("learned",)), ("video", ("videos",)), ("page", ("pages",)),
+                ("explanation", ("explanations",)), ("guess", ("alike", "lines")))
+AUTO_REASONS = ("not a meme (", "the whole pattern")  # reasons the report wrote, not you
+
+
+def _source(entry, question):
+    """A learned meme's source (the phrase of memes.json's "source") as a lesson's answer
+    gives it, with how the question shows it (judging.EXPLAIN's source_how); ("", "") when
+    the question doesn't show it, since the judge may only name a source it was given."""
+    source = (entry.get("source") or {}).get("phrase") or ""
+    for how, fields in SHOWS_SOURCE if source else ():
+        if any(source in json.dumps(question.get(field) or [], ensure_ascii=False)
+               for field in fields):
+            return source, how
+    return "", ""
+
+
+def answer_of(item, data, said=None):
+    """The answer the judge should have given to an exam item, in judging.EXPLAIN's format:
+    for an Add, a meme with your learned meaning (memes.json's meaning, english and
+    meme_when, and its source where the question shows it); for Not a meme, the kind the
+    judge said when it said no meme, else "everyday". The reason: yours (a reason you wrote
+    when you turned it down), else the judge's (said: its answer in a run) when it decided
+    as you did, else WHY's."""
+    said = said or {}
+    agrees = said.get("kind") in judging.KINDS and \
+        (said["kind"] == "meme") == (item["decision"] == ADD)
+    answer = dict.fromkeys(("kind", "meaning", "english", "literal", "source", "source_how",
+                            "when", "why"), "")
+    if item["decision"] == ADD:
+        entry = data["memes"].get(item["meme"]) or {}
+        source, how = _source(entry, item["question"])
+        if store.owners(data["memes"]).get(store.normal(source)) == item["meme"]:
+            source, how = "", ""  # another way of writing this meme: not where it came from
+        answer.update(kind="meme", meaning=entry.get("meaning") or item.get("kept") or "",
+                      english=entry.get("english") or "", source=source, source_how=how,
+                      when=entry.get("meme_when") or "")
+        why = ""
+    else:
+        answer["kind"] = said["kind"] if agrees else "everyday"
+        why = item.get("reason") or ""
+        why = "" if why.startswith(AUTO_REASONS) else " ".join(why.split())
+    answer["why"] = why or (agrees and said.get("why")) or WHY[item["decision"]]
+    return answer
+
+
+def _judges_words(rules):
+    """The newest run of the judge's model (judging.MODEL) that answered the train part,
+    one with the rules of this mode if there is one: ({key: its answer}, its file name);
+    ({}, None) when there is none."""
+    best = None
+    for result in runs():
+        told = result.get("skill") or {}
+        if result["model"] != judging.MODEL or result.get("part") == "test":
+            continue
+        rank = ((told.get("mode") if told.get("rules") else "none") == rules,
+                result.get("made") or "")
+        if best is None or rank >= best[0]:
+            best = (rank, result)
+    if best is None:
+        return {}, None
+    return {answer["key"]: answer for answer in best[1]["answers"]}, best[1]["file"]
+
+
+def lessons(rules="checked", data=None):
+    """The exam's train part as lessons for a model of your own: [{"key", "decision",
+    "messages": [the judge's instructions with the skill's rules of a mode, as exam run asks
+    ("system"); the question, as the judge sends it ("user"); answer_of() as JSON
+    ("assistant")]}], and the file name of the run whose words they use (None for none).
+    Only the train part: the test part stays the exam's, to score the model taught. Raises
+    ValueError when there is no exam yet or skill.json can't be read, OSError when it
+    can't be read at all."""
+    data = store.load() if data is None else data
+    items = [item for item in load()["items"] if item["part"] == "train"]
+    if not items:
+        raise ValueError("no exam yet: run py -m memelearner exam build first")
+    told = judging.with_rules(skill.block(skill.rules(rules)))
+    said, used = _judges_words(rules)
+    found = []
+    for item in items:
+        answer = answer_of(item, data, said.get(item["key"]))
+        found.append({"key": item["key"], "decision": item["decision"], "messages": [
+            {"role": "system", "content": told},
+            {"role": "user", "content": json.dumps(item["question"], ensure_ascii=False)},
+            {"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)}]})
+    return found, used
+
+
+def write_lessons(rules="checked"):
+    """lessons() written to exam/train.jsonl, one JSON line each. Returns {"file",
+    "lessons", "add", "not": how many, "run": the run whose words they use (None for none),
+    "rules": how many rules they ask with}."""
+    found, used = lessons(rules)
+    path = os.path.join(exam_dir(), LESSONS)
+    with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
+        for lesson in found:
+            f.write(json.dumps(lesson, ensure_ascii=False) + "\n")
+    os.replace(path + ".tmp", path)
+    return {"file": path, "lessons": len(found),
+            "add": sum(lesson["decision"] == ADD for lesson in found),
+            "not": sum(lesson["decision"] == NOT for lesson in found), "run": used,
+            "rules": len(skill.rules(rules))}

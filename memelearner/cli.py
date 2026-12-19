@@ -408,6 +408,19 @@ def _exam(args):
                   f"{run['test']['same']} of {run['test']['answers']}"
                   + (f", {run['seconds']} s a question" if run["seconds"] is not None else ""))
         print(f"In full: {store.shown(found['file'])}")
+    elif args.action == "data":
+        from . import skill
+        try:  # as the judge asks now: with the rules you checked, if there are any
+            mode = args.skill or ("checked" if skill.rules("checked") else "none")
+            made = exam.write_lessons(mode)
+        except (OSError, ValueError) as error:
+            sys.exit(str(error))
+        print(f"{made['lessons']} lessons from the exam's train part (Add {made['add']}, "
+              f"Not a meme {made['not']}), asked "
+              + (f"with {made['rules']} rules of the skill" if made["rules"] else "with no rules")
+              + "; the reasons " + (f"of {made['run']} where it decided as you did"
+                                    if made["run"] else "your own or a plain one")
+              + f": {store.shown(made['file'])}")
     elif args.action == "build":
         made = exam.build(folders)
         test = sum(item["part"] == "test" for item in made["items"])
@@ -1058,10 +1071,11 @@ def parser():
 
     tested = sub.add_parser("exam", help="how often the model's answer would have been your "
                             "decision: past (what the judge said when you decided; no model "
-                            "is asked), build (the exam's questions), run (ask a model them) "
-                            "or compare (the runs side by side, on the exam's test part)")
-    tested.add_argument("action", nargs="?", choices=("past", "build", "run", "compare"),
-                        default="past", help="past (the default), build, run or compare")
+                            "is asked), build (the exam's questions), run (ask a model them), "
+                            "compare (the runs side by side, on the exam's test part) or data "
+                            "(the train part as lessons for a model of your own)")
+    tested.add_argument("action", nargs="?", choices=("past", "build", "run", "compare", "data"),
+                        default="past", help="past (the default), build, run, compare or data")
     tested.add_argument("--from", dest="folders", action="append", default=[], metavar="DIR",
                         help="another cache folder (or its surf folder) to take verdicts from "
                         "too, such as a test copy; give it again for more")
@@ -1072,7 +1086,8 @@ def parser():
                         help="run: only the exam's test part, or the other phrases")
     tested.add_argument("--skill", choices=("none", "checked", "all"),
                         help="run: ask with no rules of the skill, the ones you checked, or "
-                        "all of them, drafts too (default: with none, then with all)")
+                        "all of them, drafts too (default: with none, then with all); data: "
+                        "the rules the lessons ask with (default: the ones you checked)")
     tested.set_defaults(run=_exam)
 
     deciding = sub.add_parser("sure", help="learn from your decisions which rows the bot "

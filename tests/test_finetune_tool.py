@@ -1,0 +1,123 @@
+"""Offline tests of the fine-tuning tool (tools/finetune.py, PR #16 step 8): what it reads,
+how it lays a lesson out for the model, and the Modelfile it writes.
+No GPU, PyTorch, Unsloth or Ollama is needed: those parts run only on your PC."""
+
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SPEC = importlib.util.spec_from_file_location("finetune",
+                                              os.path.join(HERE, "tools", "finetune.py"))
+finetune = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(finetune)
+
+LESSON = {"key": "lol:阿一古", "decision": "Add", "messages": [
+    {"role": "system", "content": "判断它是不是梗"},
+    {"role": "user", "content": json.dumps({"phrase": "阿一古"}, ensure_ascii=False)},
+    {"role": "assistant", "content": json.dumps({"kind": "meme", "meaning": "口头禅"},
+                                                ensure_ascii=False)}]}
+
+
+class FakeTokenizer:
+    """One token a character, and a chat template like Qwen's with thinking off."""
+
+    def __init__(self):
+        self.asked = []
+
+    def apply_chat_template(self, messages, tokenize, add_generation_prompt, enable_thinking):
+        self.asked.append((tokenize, add_generation_prompt, enable_thinking))
+        return "".join(f"<{m['role']}>{m['content']}" for m in messages) + \
+            ("<assistant><think></think>" if add_generation_prompt and not enable_thinking
+             else "<assistant>")
+
+    def __call__(self, text, add_special_tokens):
+        return {"input_ids": [ord(c) for c in text]}
+
+
+class FinetuneToolTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+
+    def write(self, lines):
+        path = os.path.join(self.folder, "train.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(line + "\n" for line in lines))
+        return path
+
+    def test_it_reads_the_lessons_and_turns_down_a_line_that_isnt_one(self):
+        good = json.dumps(LESSON, ensure_ascii=False)
+        self.assertEqual(finetune.read_lessons(self.write([good, "", good])), [LESSON, LESSON])
+        two = dict(LESSON, messages=LESSON["messages"][:2])
+        with self.assertRaisesRegex(ValueError, "line 2 .* isn't a lesson"):
+            finetune.read_lessons(self.write([good, json.dumps(two)]))
+        with self.assertRaisesRegex(ValueError, "line 1"):
+            finetune.read_lessons(self.write(["not json"]))
+        with self.assertRaisesRegex(ValueError, "no lessons: run py -m memelearner exam data"):
+            finetune.read_lessons(self.write([]))
+
+    def test_the_model_learns_only_the_answer_to_the_question_as_the_judge_asks_it(self):
+        tokenizer = FakeTokenizer()
+        rows, left_out = finetune.tokenized([LESSON], tokenizer)
+        self.assertEqual(left_out, 0)
+        asked = ("<system>判断它是不是梗<user>" + LESSON["messages"][1]["content"] +
+                 "<assistant><think></think>")
+        answer = LESSON["messages"][2]["content"] + finetune.END
+        row = rows[0]
+        self.assertEqual(row["input_ids"], [ord(c) for c in asked + answer])
+        self.assertEqual(row["labels"], [-100] * len(asked) + [ord(c) for c in answer])
+        self.assertEqual(row["attention_mask"], [1] * len(asked + answer))
+        self.assertEqual(tokenizer.asked, [(False, True, False)])  # thinking off, as the judge
+        # Too long for the length: left out
+        rows, left_out = finetune.tokenized([LESSON], tokenizer, length=len(asked))
+        self.assertEqual((rows, left_out), ([], 1))
+        # The template from the processor, the tokens from its tokenizer
+        template = FakeTokenizer()
+        finetune.tokenized([LESSON], FakeTokenizer(), template=template)
+        self.assertEqual(len(template.asked), 1)
+
+    def test_the_question_ends_with_an_empty_think_as_ollama_writes_it_with_thinking_off(self):
+        class Plain(FakeTokenizer):  # a template that knows nothing of thinking
+            def apply_chat_template(self, messages, **options):
+                return "<|im_start|>user\n" + messages[1]["content"] + "<|im_end|>\n" + \
+                    finetune.ANSWER_STARTS
+        self.assertTrue(finetune.prompt_of(LESSON, Plain()).endswith(
+            finetune.ANSWER_STARTS + finetune.THINK_OFF))
+
+        class Processor(FakeTokenizer):  # one that wants each message's text as a part
+            def apply_chat_template(self, messages, **options):
+                if isinstance(messages[0]["content"], str):
+                    raise TypeError("content must be a list of parts")
+                return messages[1]["content"][0]["text"] + "<assistant><think></think>"
+        self.assertEqual(finetune.prompt_of(LESSON, Processor()),
+                         LESSON["messages"][1]["content"] + "<assistant><think></think>")
+
+    def test_the_modelfile_takes_the_base_models_template_but_not_its_weights(self):
+        shown = "\n".join([
+            '# Modelfile generated by "ollama show"',
+            "# To build a new Modelfile based on this, replace FROM with:",
+            "# FROM qwen3.5:9b", "",
+            r"FROM G:\Ollama\models\blobs\sha256-abc",
+            'TEMPLATE """{{ .System }}',
+            "FROM inside the template stays",
+            '{{ .Prompt }}"""',
+            "RENDERER qwen3.5", "PARSER qwen3.5",
+            "PARAMETER top_k 20", 'LICENSE """Apache', '# a heading in it', '"""'])
+        made = finetune.modelfile(shown, "memejudge-9b-q8_0.gguf")
+        self.assertTrue(made.startswith("FROM ./memejudge-9b-q8_0.gguf\n"))
+        self.assertNotIn("sha256-abc", made)
+        self.assertNotIn("ollama show", made)
+        for kept in ("FROM inside the template stays", "RENDERER qwen3.5", "PARSER qwen3.5",
+                     "PARAMETER top_k 20", "# a heading in it"):
+            self.assertIn(kept, made)
+        self.assertEqual(finetune.modelfile("", "x.gguf"), "FROM ./x.gguf\n")
+
+    def test_it_says_how_long_in_words_to_read(self):
+        self.assertEqual([finetune.clock(s) for s in (40, 720, 7500)],
+                         ["40 s", "12 min", "2 h 05 min"])
+
+
+if __name__ == "__main__":
+    unittest.main()
