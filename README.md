@@ -833,7 +833,7 @@ py -m memelearner sure              # which rows the bot may decide by itself, a
 - **The bot deciding**: a small model learned from your decisions (pure Python, nothing to
   install) says how likely you are to add a phrase. On the exam's test part it finds how far
   it may go: it adds (only a meme whose meaning passed its test or is explained) or turns
-  down by itself only where it decided as you did on 95% of 20 or more test phrases.
+  down by itself only where it decided as you did on 93% of 20 or more test phrases.
   Templates, copypasta and phrases not judged yet always go to you. What it decides is
   marked in memes.json (`"by": "bot"`, or `"bot_variants"` for new ways of writing a meme
   you learned) and in the decision log, and is never learned from. When its recent spot

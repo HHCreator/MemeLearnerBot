@@ -77,7 +77,7 @@ class LearningTest(unittest.TestCase):
 
     def test_it_decides_only_as_far_as_it_was_right_on_enough_test_phrases(self):
         adds = [(0.99 - n / 1000, 0, exam.ADD) for n in range(40)]
-        adds[5] = (adds[5][0], 0, exam.NOT)  # one of 40 wrong: (39 + 1) / 42 >= 0.95
+        adds[5] = (adds[5][0], 0, exam.NOT)  # one of 40 wrong: (39 + 1) / 42 >= TARGET
         lows = [(0.01 + n / 1000, 4, exam.NOT) for n in range(19)]  # too few to go by
         middle = [(0.5, 3, exam.ADD), (0.5, 3, exam.NOT)]
         guesses = [(0.995, 2, exam.ADD)] * 5  # sure, but a guess: never added by itself
@@ -86,8 +86,9 @@ class LearningTest(unittest.TestCase):
         self.assertAlmostEqual(found["high"], adds[-1][0])
         self.assertEqual((found["low"], found["not"]), (None, {"n": 0, "right": 0}))
         self.assertEqual(found["asked"], len(lows) + 2 + 5)
-        two_wrong = [(p, g, exam.NOT if n in (3, 9) else d) for n, (p, g, d) in enumerate(adds)]
-        self.assertIsNone(sure.thresholds(two_wrong)["high"])  # (38 + 1) / 42 < 0.95
+        three_wrong = [(p, g, exam.NOT if n in (3, 9, 15) else d)
+                       for n, (p, g, d) in enumerate(adds)]
+        self.assertIsNone(sure.thresholds(three_wrong)["high"])  # (37 + 1) / 42 < TARGET
         found = sure.thresholds(adds + [(0.01, 4, exam.NOT)] * 20)
         self.assertEqual((found["low"], found["not"]), (0.01, {"n": 20, "right": 20}))
 

@@ -42,7 +42,9 @@ import time
 from . import decisions, judging, store, surf
 
 VERSION = 1  # sure.json's format
-TARGET = 0.95  # the share of its decisions that must be yours
+TARGET = 0.93  # the share of its decisions that must be yours (Hao's choice after the exam
+#                 of 2026-12-19: at 0.95 it decided only the 20% it turned down; at 0.93 its
+#                 adds come in too, about two thirds in all, 65 of 67 test phrases as he did)
 MIN_CHECKED = 20  # test phrases in a part it decides, for it to decide that part at all
 SPOT_SHARE = 0.10  # of the phrases it would decide, the share that go to you to check it
 RECENT = 40  # spot checks counted for whether it may decide
