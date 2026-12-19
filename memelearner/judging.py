@@ -120,6 +120,13 @@ CONTEXT = 8192  # tokens an Ollama model reads: the instructions, with your rule
 LONG_CONTEXT = 16384  # ... when asked for a long answer (tokens: the rules skill.py drafts
 #                       from all your decisions)
 TEMPERATURE = 0.2  # how freely a model answers: low, so the judge says the same each time
+# When a local model writes the same thing over and over, Ollama stops it (the same token
+# more than 100 times in a row, often spaces inside the JSON: "token repeat limit reached",
+# as qwen3.5:9b did in the exam on 2026-12-19). That question is then asked once more the
+# way Qwen advises for answers without thinking (its model cards): more freely, holding back
+# what it already wrote; repeating itself again, it gets no answer to that question (an empty
+# one, counted in usage as "looped") instead of the whole run stopping.
+UNLOOP = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5}
 RETRIES = 3  # times an online model is asked again when it is busy or answers blank
 RETRY_WAIT = 5  # seconds before asking it again, doubling each time
 BUSY = (429, 500, 502, 503, 504)  # what an online API answers when it is busy: ask again
@@ -339,7 +346,7 @@ def _ask_ollama(messages, model, temperature=TEMPERATURE, tokens=None):
         body["options"]["num_predict"] = tokens
     if model in _always_thinks:
         del body["think"]
-    for _ in range(2):
+    for _ in range(3):
         request = urllib.request.Request(
             f"{OLLAMA_URL}/api/chat", data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"})
@@ -355,6 +362,13 @@ def _ask_ollama(messages, model, temperature=TEMPERATURE, tokens=None):
             if "think" in message and "think" in body:
                 del body["think"]  # this model can't switch thinking off; ask again without
                 _always_thinks.add(model)
+                continue
+            if "repeat limit" in message:  # it wrote the same token over and over: UNLOOP
+                if body["options"].get("presence_penalty") == UNLOOP["presence_penalty"]:
+                    with _counting:
+                        usage[model].update(looped=1)
+                    return ""  # again: no answer to this question
+                body["options"].update(UNLOOP)
                 continue
             raise ModelUnavailable(f"Ollama answered {error.code}: {message}")
         except (urllib.error.URLError, OSError) as error:

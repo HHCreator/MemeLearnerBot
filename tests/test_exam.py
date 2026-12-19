@@ -180,6 +180,27 @@ class ExamTest(unittest.TestCase):
             self.assertIn("只问了 2 个（一共 5 个）就停了", f.read())
         self.assertIn("Scoring the answers so far", out.getvalue())
 
+    def test_a_question_the_model_keeps_repeating_itself_on_counts_as_unclear(self):
+        self.decide()
+        exam.build()
+        model = self.model
+
+        def looping(messages, name):  # judging._ask_ollama when asking again loops too
+            if json.loads(messages[1]["content"])["phrase"] == "阿一古":
+                judging.usage[name].update(looped=1)
+                return ""
+            return model(messages, name)
+
+        out = io.StringIO()
+        with mock.patch.object(judging, "_ask", looping), contextlib.redirect_stdout(out):
+            result = exam.run("deepseek-r1:14b")
+        answers = {answer["phrase"]: answer for answer in result["answers"]}
+        self.assertEqual((answers["阿一古"]["kind"], answers["阿一古"]["same"]), ("unclear", False))
+        self.assertEqual((result["looped"], result["stopped"], len(answers)), (1, None, 5))
+        self.assertIn("kept repeating itself on 1 question", out.getvalue())
+        with open(result["files"][1], encoding="utf-8") as f:
+            self.assertIn("有 1 个问题模型一直重复同一个词", f.read())
+
     def test_an_online_model_is_asked_several_questions_at_once(self):
         self.decide()
         exam.build()

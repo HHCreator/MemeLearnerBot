@@ -1075,6 +1075,54 @@ class JudgeTest(unittest.TestCase):
 
 
 
+class FakeOllama:
+    """Stands in for urllib.request.urlopen when a local model is asked through Ollama's
+    /api/chat: the first answers are failures ("loop": Ollama stopped the model for writing the
+    same token over and over, or what else Ollama says), then reply."""
+
+    def __init__(self, failures=(), reply='{"kind": "meme"}'):
+        self.failures, self.reply, self.bodies = list(failures), reply, []
+
+    def __call__(self, request, timeout=None):
+        self.bodies.append(json.loads(request.data.decode("utf-8")))
+        failure = self.failures.pop(0) if self.failures else None
+        if failure:
+            said = {"loop": "prediction aborted, token repeat limit reached"}.get(failure, failure)
+            raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", {},
+                                         io.BytesIO(json.dumps({"error": said}).encode()))
+        return io.BytesIO(json.dumps({"message": {"content": self.reply},
+                                      "prompt_eval_count": 900, "eval_count": 40}).encode())
+
+
+class OllamaTest(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(judging, "usage", collections.defaultdict(collections.Counter))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_model_that_repeats_itself_is_asked_once_more_the_way_qwen_advises(self):
+        ollama = FakeOllama(["loop"])
+        with mock.patch.object(urllib.request, "urlopen", ollama):
+            reply = judging._ask_ollama([{"role": "user", "content": "1比1"}], "qwen3.5:9b")
+        self.assertEqual(reply, '{"kind": "meme"}')
+        first, again = (body["options"] for body in ollama.bodies)
+        self.assertEqual(first, {"temperature": judging.TEMPERATURE, "num_ctx": judging.CONTEXT})
+        self.assertEqual(again, dict(judging.UNLOOP, num_ctx=judging.CONTEXT))
+        self.assertEqual(judging.usage["qwen3.5:9b"]["looped"], 0)
+
+    def test_repeating_itself_again_leaves_the_question_unanswered_not_the_run_stopped(self):
+        ollama = FakeOllama(["loop", "loop"])
+        with mock.patch.object(urllib.request, "urlopen", ollama):
+            self.assertEqual(judging._answer("说明", {"phrase": "1比1"}, "qwen3.5:9b"), {})
+        self.assertEqual(len(ollama.bodies), 2)
+        self.assertEqual(judging.usage["qwen3.5:9b"]["looped"], 1)
+        # Any other failure still means the model can't be asked
+        with mock.patch.object(urllib.request, "urlopen",
+                               FakeOllama(["loop", "model runner has unexpectedly stopped"])), \
+                self.assertRaises(judging.ModelUnavailable):
+            judging._ask_ollama([], "qwen3.5:9b")
+
+
 class AwakeTest(unittest.TestCase):
     def test_telling_windows_to_stay_awake_works_and_does_nothing_elsewhere(self):
         # On Windows (as on GitHub's Windows runner) this really calls Windows

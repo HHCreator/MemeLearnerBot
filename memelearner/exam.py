@@ -388,6 +388,9 @@ def run_markdown(result):
              + (f"（{rules['rules']} 条）" if rules["rules"] else "") + f"，{result['made']}", ""]
     if result.get("stopped"):
         lines += [f"只问了 {len(answers)} 个（一共 {result['asked']} 个）就停了：{result['stopped']}", ""]
+    if result.get("looped"):
+        lines += [f"有 {result['looped']} 个问题模型一直重复同一个词，再问一次也一样，没有答案，"
+                  "算作看不出（kind unclear）。", ""]
     for part, name in (("all", "全部"), ("test", "测试部分"), ("train", "其余部分")):
         counted = found[part]
         if counted["answers"]:
@@ -422,7 +425,8 @@ def run(model=None, limit=None, part=None, rules="none"):
     model stops answering, or Ctrl+C: the answers so far). Returns {"model", "made", "part",
     "skill": {"mode", "rules": how many, "mark": skill.mark()}, "asked": how many
     questions, "stopped": why it stopped partway (None when it didn't), "seconds": how long
-    a question took on average (all the time over the answers), "answers": [{"key",
+    a question took on average (all the time over the answers), "looped": questions a local
+    model kept repeating itself on (judging.UNLOOP: no answer, so "unclear"), "answers": [{"key",
     "phrase", "part", "decision", "kind", "meaning", "english", "why", "kept", "same"}] in
     the exam's order, "score", "files": the two files}. Raises judging.ModelUnavailable when
     the model can't be asked at all (no stand-in: the exam is of this model), and ValueError
@@ -469,15 +473,18 @@ def run(model=None, limit=None, part=None, rules="none"):
         pool.shutdown()
     answers = [answered[item["key"]] for item in items if item["key"] in answered]
     took = time.monotonic() - started
+    spent = judging.usage[model] - spent_before
     result = {"model": model, "made": made, "part": part or "all",
               "skill": {"mode": rules, "rules": len(went_by), "mark": skill.mark(went_by)},
               "asked": len(items), "stopped": stopped,
               "seconds": round(took / len(answers), 1) if answers else None,
-              "answers": answers, "score": score(answers)}
+              "looped": spent["looped"], "answers": answers, "score": score(answers)}
+    if spent["looped"]:
+        print(f"{model} kept repeating itself on {spent['looped']} question(s), also when asked "
+              "again: no answer there, so they count as unclear.")
     stem = f"run-{_name(model)}" + (f"-skill-{rules}" if went_by else "") + \
         f"-{time.strftime('%Y%m%d-%H%M')}"
     result["files"] = [_write(stem + ".json", result), _write(stem + ".md", run_markdown(result))]
-    spent = judging.usage[model] - spent_before
     if judging.online(model) and spent["calls"]:
         print(judging._spent(model, spent))
     return result

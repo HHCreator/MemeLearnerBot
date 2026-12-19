@@ -109,7 +109,7 @@ flowchart TD
 - **在线模型的密钥和请求**。密钥从环境变量 `DEEPSEEK_API_KEY` 读（Windows 上 `setx DEEPSEEK_API_KEY sk-...`，再开一个新终端），不写进任何文件，也就不会进 git；判断前先用它取一次模型列表（`/models`），密钥不对或者模型名字写错，一开始就知道。`APIS` 里加一行（地址和放密钥的环境变量）就能接别的 OpenAI 格式的提供方。请求用 JSON 模式（`response_format`，提供方不认就去掉再问），关掉 thinking（更快、更便宜），只发模型要看的句子、标题和人数，不发是谁发的；`explain` 总结讲梗的视频时，发的是视频的标题、简介、标签、字幕或者听到的文字，和一些热评、弹幕，也不发是谁写的。服务忙（429、5xx）或者没回答，就等 5、10、20 秒再问，最多问 4 次，还不行就算连不上；回答是空白的（DeepSeek 的模型没写出 JSON 时会这样）也再问。被内容审核挡掉的不再问（问了也一样）。密钥不对（401）、余额用完（402）也不再问，算连不上：`judge` 换本地模型接着判（见上一条），`compare` 跳过这个模型，都说清楚原因，已经判完的结论留着。每次判断最后说用了多少 token（`usage`）。
 - **比较模型**（`compare()`）。`py -m memelearner compare 模型1 模型2 ...` 用几个模型判同一批候选：每个模型拿到的句子、标题和问题都一样，一个模型判完再换下一个（Ollama 一次只放一个模型，来回换要重新加载）。结果写进缓存文件夹的 `compare.json` 和 `compare.md`：每个说法下面列出每个模型的结论和意思，几个模型说的种类不一样的标 ≠，最前面是每个模型各种结论的个数、用了多久和多少 token。它不改 judge.json 和候选里的结论。`--top N` 每个游戏只比前 N 个；`--add` 接着上一次比较（要是同一批说法）：新的模型加进去，慢的本地模型不用再跑一遍，上次中途停了的模型从停下的地方接着判。每判完一个说法就存一次，用不了的模型（没下载、没密钥）跳过并说原因。比较和 `judge` 跑的时候让 Windows 不睡眠（`SetThreadExecutionState`，屏幕还是可以关）：第一次真实比较跑到一半，电脑睡着了，比较就停了。
 
-用本地模型的话，需要电脑上开着 Ollama，并且下载了模型（`ollama pull qwen3:14b`）；没开的话 `judge` 说清楚原因，候选不变。请求的设置跟翻译器的 `check.py` 一样：`format: json`，`think: false`（不让 DeepSeek-R1 先想一大段），旧版 Ollama 不认 think 就去掉再问。一个候选要问模型一到两次，每次几秒。
+用本地模型的话，需要电脑上开着 Ollama，并且下载了模型（`ollama pull qwen3:14b`）；没开的话 `judge` 说清楚原因，候选不变。请求的设置跟翻译器的 `check.py` 一样：`format: json`，`think: false`（不让 DeepSeek-R1 先想一大段），旧版 Ollama 不认 think 就去掉再问。模型一直重复同一个词时 Ollama 会把它掐断（同一个 token 连续 100 次以上，报 `token repeat limit reached`，2026-12-19 考试里 qwen3.5:9b 第 24 题就这样），这一题按 Qwen 给不思考回答建议的设置再问一次（`judging.UNLOOP`：temperature 0.7、top_p 0.8、top_k 20、presence_penalty 1.5）；还重复就算这一题没答案（看不出），不让整场停下，考试会说有几题这样。一个候选要问模型一到两次，每次几秒。
 
 ## 3.5 讲梗的视频（`explainers.py`）
 
