@@ -374,6 +374,50 @@ def _uses(args):
               f"{result['checked']}.")
 
 
+def _surf_of(folder):
+    """A cache folder's surf folder: the folder itself when it is one (it has judge.json)."""
+    inner = os.path.join(folder, "surf")
+    return inner if os.path.isdir(inner) and not os.path.isfile(
+        os.path.join(folder, "judge.json")) else folder
+
+
+def _exam(args):
+    from . import exam
+    folders = [surf.SURF_DIR] + [_surf_of(folder) for folder in args.folders]
+    if args.action == "past":
+        found = exam.review_past(folders)
+        print(f"{found['pairs']} phrases you decided had a verdict: you added {found['add']} "
+              f"and turned down {found['not']}. Adding what the model calls a meme and turning "
+              f"down the rest decides {found['follows']} of them as you did "
+              f"({exam._share(found['follows'], found['pairs'])}).")
+        for group, counts in found["groups"].items():
+            print(f"  {exam.GROUPS.get(group, 'not judged')}: Add {counts[exam.ADD]}, "
+                  f"Not a meme {counts[exam.NOT]}")
+        print(f"In full: {store.shown(os.path.join(exam.exam_dir(), 'past.md'))}")
+    elif args.action == "build":
+        made = exam.build(folders)
+        test = sum(item["part"] == "test" for item in made["items"])
+        print(f"The exam has {len(made['items'])} questions, {test} of them in its test part"
+              + (f"; {len(made['missing'])} phrases you decided had no line left to ask about"
+                 if made["missing"] else "") + f": {store.shown(exam.exam_file())}")
+    else:
+        try:
+            result = exam.run(args.model, args.limit, args.part)
+        except ValueError as error:
+            sys.exit(str(error))
+        except ModelUnavailable as error:
+            sys.exit(f"Couldn't ask {args.model}: {error}.")
+        if result["stopped"]:
+            print(f"Stopped after {len(result['answers'])} of {result['asked']} questions "
+                  f"({result['stopped']}): the scores are of those.")
+        for part in ("all", "test", "train"):
+            counted = result["score"][part]
+            if counted["answers"]:
+                print(f"{part}: {counted['same']} of {counted['answers']} answers say what you "
+                      f"decided ({exam._share(counted['same'], counted['answers'])})")
+        print("In full: " + ", ".join(store.shown(path) for path in result["files"]))
+
+
 def _regroup(args):
     """What the bot proposes for the old memes (a model asked first), then the page."""
     from . import regroup
@@ -929,6 +973,21 @@ def parser():
                     f"notes (report) (default %(default)s; {judging.LOCAL_MODEL} when it can't "
                     "be reached)")
     by_itself.set_defaults(run=_auto)
+
+    tested = sub.add_parser("exam", help="how often the model's answer would have been your "
+                            "decision: past (what the judge said when you decided; no model "
+                            "is asked), build (the exam's questions) or run (ask a model them)")
+    tested.add_argument("action", nargs="?", choices=("past", "build", "run"), default="past",
+                        help="past (the default), build or run")
+    tested.add_argument("--from", dest="folders", action="append", default=[], metavar="DIR",
+                        help="another cache folder (or its surf folder) to take verdicts from "
+                        "too, such as a test copy; give it again for more")
+    tested.add_argument("--model", default=judging.MODEL,
+                        help="the model run asks (default %(default)s)")
+    tested.add_argument("--limit", type=int, metavar="N", help="run: only the first N questions")
+    tested.add_argument("--part", choices=("test", "train"),
+                        help="run: only the exam's test part, or the other phrases")
+    tested.set_defaults(run=_exam)
 
     scan = sub.add_parser("find", help="the learned memes in a text")
     scan.add_argument("text")

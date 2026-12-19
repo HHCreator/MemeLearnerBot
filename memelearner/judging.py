@@ -96,6 +96,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -252,6 +253,7 @@ class _Refused(ModelUnavailable):
 # the answers and the tokens it read (cached: of those, the ones an online API had read
 # before, which cost less) and wrote
 usage = collections.defaultdict(collections.Counter)
+_counting = threading.Lock()  # usage is counted from more than one thread (exam.py asks so)
 
 
 def online(model):
@@ -449,7 +451,8 @@ def _said(error):
 def _count(model, read, cached, wrote):
     """Add an answer, the tokens the model read (cached: those an API had read before) and
     the ones it wrote to usage."""
-    usage[model].update(calls=1, input=read or 0, cached=cached or 0, output=wrote or 0)
+    with _counting:
+        usage[model].update(calls=1, input=read or 0, cached=cached or 0, output=wrote or 0)
 
 
 def _answer(instructions, question, model, temperature=None):
@@ -813,20 +816,16 @@ def same_memes(candidates, data=None):
     return found
 
 
-def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None,
-              moment=None):
-    """Steps 2 to 5 for one candidate, given the lines that use it, the titles of its videos,
-    what videos and web pages explaining it (or where it may come from) say
-    (explainers.explained(): a page's has "kind": "page"), the learned memes and turned-down
-    phrases that look like it (learned_like()), the phrases of the run on its template
-    (alike_of()), the videos the lines are from (where: {line: bvid}, line_videos()) and
-    their moments (moment: {line: what people were sending then}, moments()): its verdict, a
-    dict (see judge())."""
+def question_of(candidate, lines, titles, videos=(), learned=None, alike=(), moment=None):
+    """Step 2's question about a candidate, as judge_one() sends it to the model (the same
+    arguments, without the model), and how it split the lines and summaries: (question,
+    {"told": the lines explaining it, "explaining": the longer lines shown with the
+    question, "testing": the ones held back for the blind test, "videos", "pages": the
+    summaries of the videos and of the web pages}). The exam (exam.py) asks it too."""
     phrase, game = candidate["phrase"], candidate["game"]
     pages = [summary for summary in videos if summary.get("kind") == "page"]
     videos = [summary for summary in videos if summary.get("kind") != "page"]
     about = lambda summary: {"about": summary["for"]} if summary.get("for") else {}
-    went_by = lambda summary: {"for": summary["for"]} if summary.get("for") else {}
     learned = learned or {"learned": [], "turned_down": []}
     only = _bare(lines, candidate)
     longer = [line for line in lines if not only[line]]
@@ -856,6 +855,25 @@ def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=()
     if shape == "template":
         question["fills"] = [{"fill": fill["fill"], "people": fill.get("people", 0)}
                              for fill in candidate.get("fills") or []]
+    return question, {"told": told, "explaining": explaining, "testing": testing,
+                      "videos": videos, "pages": pages}
+
+
+def judge_one(candidate, lines, titles, model, videos=(), learned=None, alike=(), where=None,
+              moment=None):
+    """Steps 2 to 5 for one candidate, given the lines that use it, the titles of its videos,
+    what videos and web pages explaining it (or where it may come from) say
+    (explainers.explained(): a page's has "kind": "page"), the learned memes and turned-down
+    phrases that look like it (learned_like()), the phrases of the run on its template
+    (alike_of()), the videos the lines are from (where: {line: bvid}, line_videos()) and
+    their moments (moment: {line: what people were sending then}, moments()): its verdict, a
+    dict (see judge())."""
+    phrase = candidate["phrase"]
+    question, parts = question_of(candidate, lines, titles, videos, learned, alike, moment)
+    told, explaining, testing = parts["told"], parts["explaining"], parts["testing"]
+    videos, pages = parts["videos"], parts["pages"]
+    learned = learned or {"learned": [], "turned_down": []}
+    went_by = lambda summary: {"for": summary["for"]} if summary.get("for") else {}
     answer = _answer(EXPLAIN, question, model)
     kind = answer.get("kind") if answer.get("kind") in KINDS else "unclear"
     verdict = {
