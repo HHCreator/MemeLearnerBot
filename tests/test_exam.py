@@ -157,6 +157,7 @@ class ExamTest(unittest.TestCase):
         with open(result["files"][1], encoding="utf-8") as f:
             page = f.read()
         self.assertIn("全部：5 个说法，4 个和你的决定一样（80%）", page)
+        self.assertGreaterEqual(result["seconds"], 0)
         self.assertIn(f"| 阿一古 | {test_judge.AYIGU} | {test_judge.AYIGU} |", page)
         # Only part of it
         with contextlib.redirect_stdout(io.StringIO()):
@@ -203,6 +204,39 @@ class ExamTest(unittest.TestCase):
         with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()), \
                 mock.patch.object(judging, "_get_json", lambda path: {"models": []}):
             cli.main(["exam", "run", "--model", "deepseek-r1:14b"])
+
+    def test_the_runs_compare_on_the_test_phrases_they_all_answered(self):
+        def written(name, model, mode, rules, made, same, seconds=2.0):
+            answers = [{"key": key, "phrase": key[4:], "part": part, "same": ok}
+                       for key, part, ok in same]
+            exam._write(name, {"model": model, "made": made, "part": "all", "stopped": None,
+                               "skill": {"mode": mode, "rules": rules, "mark": "m" * bool(rules)},
+                               "seconds": seconds, "answers": answers})
+        flash = [("lol:a", "test", True), ("lol:b", "test", True), ("lol:c", "test", False),
+                 ("lol:d", "train", True)]
+        written("run-deepseek-flash-20261219-0100.json", "deepseek/deepseek-flash", "none", 0,
+                "2026-12-19 01:00", [(k, p, False) for k, p, _ in flash])  # an older one
+        written("run-deepseek-flash-20261219-0200.json", "deepseek/deepseek-flash", "none", 0,
+                "2026-12-19 02:00", flash)
+        written("run-deepseek-flash-skill-all-20261219-0300.json", "deepseek/deepseek-flash",
+                "all", 16, "2026-12-19 03:00", [(k, p, True) for k, p, _ in flash])
+        written("run-qwen3-14b-20261219-0400.json", "qwen3:14b", "none", 0, "2026-12-19 04:00",
+                [("lol:a", "test", True), ("lol:b", "test", False)], seconds=11.5)  # --part test
+        found = exam.review_compare()
+        self.assertEqual(found["common"], 2)  # a and b: qwen3 answered only those
+        self.assertEqual([(run["model"], run["rules"], run["common"]["same"], run["test"]["same"],
+                           run["test"]["answers"]) for run in found["runs"]],
+                         [("deepseek/deepseek-flash", "all", 2, 3, 3),
+                          ("deepseek/deepseek-flash", "none", 2, 2, 3),
+                          ("qwen3:14b", "none", 1, 1, 2)])
+        with open(found["file"], encoding="utf-8") as f:
+            page = f.read()
+        self.assertIn("| qwen3:14b | 不带规则 | 2 | 1（50%） | 1 / 2（50%） | 11.5 |", page)
+        self.assertIn("带上所有规则（包括还没检查的草稿）（16 条）", page)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.main(["exam", "compare"])
+        self.assertIn("qwen3:14b, no rules: 1 of 2 say what you decided (50%)", out.getvalue())
 
     def test_the_command_builds_and_runs_the_exam(self):
         self.decide()

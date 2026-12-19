@@ -394,6 +394,20 @@ def _exam(args):
             print(f"  {exam.GROUPS.get(group, 'not judged')}: Add {counts[exam.ADD]}, "
                   f"Not a meme {counts[exam.NOT]}")
         print(f"In full: {store.shown(os.path.join(exam.exam_dir(), 'past.md'))}")
+    elif args.action == "compare":
+        found = exam.review_compare()
+        if not found["runs"]:
+            print("No run yet: py -m memelearner exam run --model ... first.")
+            return
+        print(f"The exam's test part, on the {found['common']} phrases every run answered:")
+        for run in found["runs"]:
+            rules = f"{run['count']} rules ({run['rules']})" if run["count"] else "no rules"
+            common = run["common"]
+            print(f"  {run['model']}, {rules}: {common['same']} of {common['answers']} say what "
+                  f"you decided ({exam._share(common['same'], common['answers'])}); on its own "
+                  f"{run['test']['same']} of {run['test']['answers']}"
+                  + (f", {run['seconds']} s a question" if run["seconds"] is not None else ""))
+        print(f"In full: {store.shown(found['file'])}")
     elif args.action == "build":
         made = exam.build(folders)
         test = sum(item["part"] == "test" for item in made["items"])
@@ -1044,9 +1058,10 @@ def parser():
 
     tested = sub.add_parser("exam", help="how often the model's answer would have been your "
                             "decision: past (what the judge said when you decided; no model "
-                            "is asked), build (the exam's questions) or run (ask a model them)")
-    tested.add_argument("action", nargs="?", choices=("past", "build", "run"), default="past",
-                        help="past (the default), build or run")
+                            "is asked), build (the exam's questions), run (ask a model them) "
+                            "or compare (the runs side by side, on the exam's test part)")
+    tested.add_argument("action", nargs="?", choices=("past", "build", "run", "compare"),
+                        default="past", help="past (the default), build, run or compare")
     tested.add_argument("--from", dest="folders", action="append", default=[], metavar="DIR",
                         help="another cache folder (or its surf folder) to take verdicts from "
                         "too, such as a test copy; give it again for more")

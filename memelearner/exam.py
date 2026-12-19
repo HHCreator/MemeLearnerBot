@@ -11,6 +11,7 @@ which rows it may decide by itself, and whether a change (the skill, another mod
                                            (--model, --limit, --part test or train): as the
                                            judge asks, and with the rules of the skill too
                                            (drafts and all) when there are any (--skill)
+    py -m memelearner exam compare         the runs side by side, on the exam's test part
 
 Your decisions are memes.json's (a learned meme or one of its variants: Add; a phrase
 turned down, or one on a pattern turned down: Not a meme) and the decision log's
@@ -33,9 +34,10 @@ decision log goes in as it was asked then, before you decided. A fixed TEST_SHAR
 phrases (by a hash of their key) are the "test" part: what the bot learns from your
 decisions (the skill) comes only from the others, and is scored on these.
 
-Everything goes to surf/exam/ in the cache folder: past.json and past.md, exam.json, and
-run-<model>-<when>.json and .md for each run. Nothing else is written: not memes.json, not
-judge.json, nor what the bot read.
+Everything goes to surf/exam/ in the cache folder: past.json and past.md, exam.json,
+run-<model>-<when>.json and .md for each run, and compare.md (compare(): the newest run of
+each model and rules, on the test part, and on the phrases all of them answered). Nothing
+else is written: not memes.json, not judge.json, nor what the bot read.
 """
 
 import collections
@@ -419,7 +421,8 @@ def run(model=None, limit=None, part=None, rules="none"):
     exam/run-<model>[-skill-<mode>]-<when>.json and .md, also when stopped partway (the
     model stops answering, or Ctrl+C: the answers so far). Returns {"model", "made", "part",
     "skill": {"mode", "rules": how many, "mark": skill.mark()}, "asked": how many
-    questions, "stopped": why it stopped partway (None when it didn't), "answers": [{"key",
+    questions, "stopped": why it stopped partway (None when it didn't), "seconds": how long
+    a question took on average (all the time over the answers), "answers": [{"key",
     "phrase", "part", "decision", "kind", "meaning", "english", "why", "kept", "same"}] in
     the exam's order, "score", "files": the two files}. Raises judging.ModelUnavailable when
     the model can't be asked at all (no stand-in: the exam is of this model), and ValueError
@@ -435,6 +438,7 @@ def run(model=None, limit=None, part=None, rules="none"):
     answered, made, stopped = {}, time.strftime("%Y-%m-%d %H:%M"), None
     print(f"Asking {model} the exam's {len(items)} questions"
           + (f", with {len(went_by)} rules of the skill" if went_by else "") + " ...")
+    started = time.monotonic()
     pool = concurrent.futures.ThreadPoolExecutor(PARALLEL if judging.online(model) else 1)
     asking = {pool.submit(judging._answer, told, item["question"], model): item
               for item in items}
@@ -464,10 +468,12 @@ def run(model=None, limit=None, part=None, rules="none"):
             future.cancel()  # the questions not sent yet
         pool.shutdown()
     answers = [answered[item["key"]] for item in items if item["key"] in answered]
+    took = time.monotonic() - started
     result = {"model": model, "made": made, "part": part or "all",
               "skill": {"mode": rules, "rules": len(went_by), "mark": skill.mark(went_by)},
-              "asked": len(items), "stopped": stopped, "answers": answers,
-              "score": score(answers)}
+              "asked": len(items), "stopped": stopped,
+              "seconds": round(took / len(answers), 1) if answers else None,
+              "answers": answers, "score": score(answers)}
     stem = f"run-{_name(model)}" + (f"-skill-{rules}" if went_by else "") + \
         f"-{time.strftime('%Y%m%d-%H%M')}"
     result["files"] = [_write(stem + ".json", result), _write(stem + ".md", run_markdown(result))]
@@ -475,3 +481,82 @@ def run(model=None, limit=None, part=None, rules="none"):
     if judging.online(model) and spent["calls"]:
         print(judging._spent(model, spent))
     return result
+
+
+# -- the runs side by side --------------------------------------------------------------------
+
+def runs():
+    """The newest run of each model with each set of rules (none, or the skill's of a mode,
+    by their mark) in exam_dir(), as run() wrote them, each with its "file": [result], the
+    oldest first."""
+    found = {}
+    names = sorted(os.listdir(exam_dir())) if os.path.isdir(exam_dir()) else []
+    for name in names:
+        if not (name.startswith("run-") and name.endswith(".json")):
+            continue
+        result = surf._load_json(os.path.join(exam_dir(), name), {})
+        if not result.get("model") or not isinstance(result.get("answers"), list):
+            continue
+        rules = result.get("skill") or {}
+        group = (result["model"], rules.get("mode", "none") if rules.get("rules") else "none",
+                 rules.get("mark", "") if rules.get("rules") else "")
+        if group not in found or (result.get("made") or "") >= (found[group].get("made") or ""):
+            found[group] = dict(result, file=name)
+    return sorted(found.values(), key=lambda result: (result.get("made") or "", result["file"]))
+
+
+def compare(results=None):
+    """How runs (default: runs()) do on the exam's test part, the phrases no rule of the
+    skill was drafted from: each on the test phrases it answered, and all of them on the
+    ones every one of them answered, so models and rules compare on the same questions.
+    Returns {"common": how many test phrases all answered, "runs": [{"model", "rules": the
+    mode ("none" for none), "count": how many rules, "made", "file", "part", "stopped",
+    "seconds", "test": {"answers", "same"}, "common": {"answers", "same"}}], the best on
+    the common phrases first}."""
+    results = runs() if results is None else results
+    tested = [{answer["key"]: answer for answer in result["answers"]
+               if answer.get("part") == "test"} for result in results]
+    common = set.intersection(*(set(answers) for answers in tested)) if tested else set()
+    found = []
+    for result, answers in zip(results, tested):
+        rules = result.get("skill") or {}
+        found.append({
+            "model": result["model"],
+            "rules": rules.get("mode", "none") if rules.get("rules") else "none",
+            "count": rules.get("rules", 0), "made": result.get("made", ""),
+            "file": result.get("file", ""), "part": result.get("part", "all"),
+            "stopped": result.get("stopped"), "seconds": result.get("seconds"),
+            "test": {"answers": len(answers),
+                     "same": sum(bool(answer["same"]) for answer in answers.values())},
+            "common": {"answers": len(common),
+                       "same": sum(bool(answers[key]["same"]) for key in common)}})
+    found.sort(key=lambda run: (-run["common"]["same"], -run["test"]["same"], run["made"]))
+    return {"common": len(common), "runs": found}
+
+
+def compare_markdown(found):
+    """compare()'s answer as a page to read."""
+    lines = ["# 考试：几次考试放在一起比", "",
+             "只算考试的测试部分：总结 skill 规则时没看过这些说法。「大家都答了的」是每次考试都答了的那些"
+             f"（{found['common']} 个），在同样的题上比。", "",
+             "| 模型 | 规则 | 测试部分答了 | 和你一样 | 大家都答了的里和你一样 | 平均每题（秒） | 考试时间 |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
+    for run in found["runs"]:
+        rules = SKILLS[run["rules"]] + (f"（{run['count']} 条）" if run["count"] else "")
+        test, common = run["test"], run["common"]
+        lines.append(
+            f"| {_cell(run['model'])} | {rules} | {test['answers']}"
+            + ("（中途停了）" if run["stopped"] else "")
+            + f" | {test['same']}（{_share(test['same'], test['answers'])}） | "
+            f"{common['same']} / {common['answers']}（{_share(common['same'], common['answers'])}） | "
+            f"{run['seconds'] if run['seconds'] is not None else '-'} | {run['made']} |")
+    if not found["runs"]:
+        lines.append("| 还没有考过 | | | | | | |")
+    return "\n".join(lines) + "\n"
+
+
+def review_compare():
+    """compare(), written to exam/compare.md. Returns compare()'s answer with "file"."""
+    found = compare()
+    found["file"] = _write("compare.md", compare_markdown(found))
+    return found
