@@ -19,7 +19,8 @@ A record (record()):
      is a new variant of, or "",
      "model": the model that judged it ("" when none did),
      "said": what the model answered ({"verdict", "kind", "meaning", "english", "guess",
-             "why", "when", "source", "plain_share", "wordlike", "test"}, as in judging.judge()),
+             "why", "when", "source", "plain_share", "wordlike", "test"}, as in judging.judge(),
+             and "skill": the mark of the rules it went by, skill.py),
      "told": where its meaning comes from (review._told(): "video", "page", "explanation",
              "learned", "tested" or "guess"),
      "asked": what the model was asked (the question judging.judge_one() sent it), or None
@@ -41,7 +42,7 @@ from . import store
 VERSION = 1  # a record's format
 NAME = "decisions.jsonl"
 SAID = ("verdict", "kind", "meaning", "english", "guess", "why", "when", "source",
-        "plain_share", "wordlike", "test")  # the parts of the model's answer a record keeps
+        "plain_share", "wordlike", "test", "skill")  # what a record keeps of the answer
 
 
 def path():

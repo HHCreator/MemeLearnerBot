@@ -31,6 +31,9 @@ CHANT = "观众一起刷的口号，给喜欢的队伍打气"
 SNOW = "「这是雪豹」的谐音，拿来开玩笑"
 
 
+EXPLAINING = judging.EXPLAIN.split("\n", 1)[0]  # how the explaining question's instructions start
+
+
 class FakeModel:
     """Stands in for judging._ask: answers the explaining and the testing questions (the
     blind test, and labeling the lines a meaning was written from). 阿一古 is a meme whose
@@ -70,7 +73,7 @@ class FakeModel:
         question = json.loads(messages[1]["content"])
         phrase = question["phrase"]
         answers = dict(self.ANSWERS, **self.answers_for.get(model, {}))
-        explaining = messages[0]["content"] == judging.EXPLAIN
+        explaining = messages[0]["content"].startswith(EXPLAINING)  # rules may follow it
         labeling = not explaining and set(question["lines"]) <= set(
             self.explained.get(phrase, {}).get("lines") or ())
         self.asked.append((model, "explain" if explaining else "label" if labeling else "test",

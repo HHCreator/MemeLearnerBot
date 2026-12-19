@@ -273,7 +273,8 @@ def rows(last=None):
     None), "when", "plain_share", "wordlike": the judge's (judging.judge()), "test": the
     blind test it failed, or None, "model": which model judged it ("" when none did yet),
     "answer": which answer a Mark is on, "asked": what the model was asked (None for an
-    answer from before the judge kept it), "group", "told": where its meaning comes from
+    answer from before the judge kept it), "skill": the mark of the rules it went by
+    (skill.py; "" for none), "group", "told": where its meaning comes from
     (_told()), "unexplained": True when explain looked it up and found nothing that explains
     it}."""
     last = surf._load_json(surf.CANDIDATES_FILE, {}) if last is None else last
@@ -327,7 +328,7 @@ def rows(last=None):
             "plain_share": verdict.get("plain_share"), "wordlike": bool(verdict.get("wordlike")),
             "test": verdict.get("test") if verdict.get("verdict") == "watching" else None,
             "model": verdict.get("model", ""), "answer": _answer(verdict) if verdict else "",
-            "asked": verdict.get("asked"),
+            "asked": verdict.get("asked"), "skill": verdict.get("skill") or "",
             "group": _group(verdict), "told": _told(verdict, learned),
             "unexplained": _unexplained(verdict, looked.get(key) or {})})
     verdicts = {row["key"]: c.get("judge") or {} for row, c in zip(made, found)}

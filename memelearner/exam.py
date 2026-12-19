@@ -8,7 +8,9 @@ which rows it may decide by itself, and whether a change (the skill, another mod
     py -m memelearner exam build           the exam's questions: each phrase you decided,
                                            asked the way the judge asks now
     py -m memelearner exam run             ask a model the exam's questions, and score it
-                                           (--model, --limit, --part test or train)
+                                           (--model, --limit, --part test or train): as the
+                                           judge asks, and with the rules of the skill too
+                                           (drafts and all) when there are any (--skill)
 
 Your decisions are memes.json's (a learned meme or one of its variants: Add; a phrase
 turned down, or one on a pattern turned down: Not a meme) and the decision log's
@@ -45,7 +47,7 @@ import os
 import re
 import time
 
-from . import decisions, explainers, judging, review, store, surf, variants
+from . import decisions, explainers, judging, review, skill, store, surf, variants
 
 VERSION = 1  # exam.json's format
 TEST_SHARE = 0.3  # the share of the phrases in the exam's test part
@@ -370,10 +372,15 @@ def _name(model):
     return re.sub(r"[^\w.-]+", "-", model.rsplit("/", 1)[-1]).strip("-") or "model"
 
 
+SKILLS = {"none": "不带规则", "checked": "带上你确认过的规则", "all": "带上所有规则（包括还没检查的草稿）"}
+
+
 def run_markdown(result):
     """A run (run()) as a page to read."""
     found, answers = result["score"], result["answers"]
-    lines = [f"# 考试：{result['model']}，{result['made']}", ""]
+    rules = result.get("skill") or {"mode": "none", "rules": 0}
+    lines = [f"# 考试：{result['model']}，{SKILLS[rules['mode']]}"
+             + (f"（{rules['rules']} 条）" if rules["rules"] else "") + f"，{result['made']}", ""]
     if result.get("stopped"):
         lines += [f"只问了 {len(answers)} 个（一共 {result['asked']} 个）就停了：{result['stopped']}", ""]
     for part, name in (("all", "全部"), ("test", "测试部分"), ("train", "其余部分")):
@@ -400,27 +407,33 @@ def run_markdown(result):
     return "\n".join(lines) + "\n"
 
 
-def run(model=None, limit=None, part=None):
+def run(model=None, limit=None, part=None, rules="none"):
     """Ask model (default judging.MODEL) the exam's questions (only one part's, "test" or
     "train", when part is given; the first limit of them), the way the judge asks its
-    first question, PARALLEL at a time when it is an online model, and score the answers
-    (score()). Writes exam/run-<model>-<when>.json and .md, also when stopped partway (the
+    first question, with the rules of the skill (skill.py) of a mode: "none", "checked"
+    (the ones the judge goes by) or "all" (the drafts too); PARALLEL at a time when it is an
+    online model; and score the answers (score()). Writes
+    exam/run-<model>[-skill-<mode>]-<when>.json and .md, also when stopped partway (the
     model stops answering, or Ctrl+C: the answers so far). Returns {"model", "made", "part",
-    "asked": how many questions, "stopped": why it stopped partway (None when it didn't),
-    "answers": [{"key", "phrase", "part", "decision", "kind", "meaning", "english", "why",
-    "kept", "same"}] in the exam's order, "score", "files": the two files}. Raises
-    judging.ModelUnavailable when the model can't be asked at all (no stand-in: the exam is
-    of this model), and ValueError when there is no exam yet."""
+    "skill": {"mode", "rules": how many, "mark": skill.mark()}, "asked": how many
+    questions, "stopped": why it stopped partway (None when it didn't), "answers": [{"key",
+    "phrase", "part", "decision", "kind", "meaning", "english", "why", "kept", "same"}] in
+    the exam's order, "score", "files": the two files}. Raises judging.ModelUnavailable when
+    the model can't be asked at all (no stand-in: the exam is of this model), and ValueError
+    when there is no exam yet or skill.json can't be read."""
     model = model or judging.MODEL
     items = [item for item in load()["items"] if part in (None, item["part"])][:limit]
     if not items:
         raise ValueError("no exam yet: run py -m memelearner exam build first")
+    went_by = skill.rules(rules)
+    told = judging.with_rules(skill.block(went_by))
     judging.check_model(model)
     spent_before = collections.Counter(judging.usage[model])
     answered, made, stopped = {}, time.strftime("%Y-%m-%d %H:%M"), None
-    print(f"Asking {model} the exam's {len(items)} questions ...")
+    print(f"Asking {model} the exam's {len(items)} questions"
+          + (f", with {len(went_by)} rules of the skill" if went_by else "") + " ...")
     pool = concurrent.futures.ThreadPoolExecutor(PARALLEL if judging.online(model) else 1)
-    asking = {pool.submit(judging._answer, judging.EXPLAIN, item["question"], model): item
+    asking = {pool.submit(judging._answer, told, item["question"], model): item
               for item in items}
     try:
         for future in concurrent.futures.as_completed(asking):
@@ -448,9 +461,12 @@ def run(model=None, limit=None, part=None):
             future.cancel()  # the questions not sent yet
         pool.shutdown()
     answers = [answered[item["key"]] for item in items if item["key"] in answered]
-    result = {"model": model, "made": made, "part": part or "all", "asked": len(items),
-              "stopped": stopped, "answers": answers, "score": score(answers)}
-    stem = f"run-{_name(model)}-{time.strftime('%Y%m%d-%H%M')}"
+    result = {"model": model, "made": made, "part": part or "all",
+              "skill": {"mode": rules, "rules": len(went_by), "mark": skill.mark(went_by)},
+              "asked": len(items), "stopped": stopped, "answers": answers,
+              "score": score(answers)}
+    stem = f"run-{_name(model)}" + (f"-skill-{rules}" if went_by else "") + \
+        f"-{time.strftime('%Y%m%d-%H%M')}"
     result["files"] = [_write(stem + ".json", result), _write(stem + ".md", run_markdown(result))]
     spent = judging.usage[model] - spent_before
     if judging.online(model) and spent["calls"]:
