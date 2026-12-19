@@ -136,6 +136,23 @@
     "checked": true
    }
   },
+  "doro": {
+   "meaning": "指选手多兰（Doran）的昵称/外号，弹幕里常用来称呼他，也常和「橘子」「培根」等说法一起玩梗。",
+   "english": "A nickname for the LoL player Doran, often used in playful memes.",
+   "meme_when": "在提到多兰或相关选手时当外号/梗用；单独出现时也可能只是名字。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "Doro收了BLG的欧润橘",
+    "doro在干嘛",
+    "短剧里多兰要穿doro的衣服了，dorodorodod?"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ]
+  },
   "ggg": {
    "meaning": "就是一种对于gg的刷屏，表示想让现在正在进行的游戏赶紧结束",
    "english": "",
@@ -218,10 +235,15 @@
     "IG牛逼IG永不加班",
     "许哥牛逼1",
     "许哥不是区许哥牛逼",
-    "许哥牛逼，许哥伟大，抱团也够三慕斯跪下！"
+    "许哥牛逼，许哥伟大，抱团也够三慕斯跪下！",
+    "BLG!牛逼！！！，手大哥牛逼！BIN哥牛逼！XUN哥牛逼！V神牛逼！ON哥牛逼！",
+    "bin哥牛逼，手神牛逼，xun哥中国牛逼",
+    "bin哥牛逼，真正的世一上！！！"
    ],
    "sources": [
-    "https://www.bilibili.com/video/BV179H36HEgG"
+    "https://www.bilibili.com/video/BV179H36HEgG",
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1QAW36VEWg"
    ],
    "notes": [
     "有时是夸有时是反讽"
@@ -241,7 +263,38 @@
     "尺帝牛逼",
     "shy牛逼",
     "blg牛逼",
-    "埃及牛逼"
+    "埃及牛逼",
+    "bin哥牛逼",
+    "雷鸟牛逼",
+    "bin牛逼",
+    "牛逼blg",
+    "t1牛逼",
+    "夏安牛逼",
+    "板蓝根牛逼",
+    "一穿四牛逼",
+    "蛇头牛逼",
+    "中国队长牛逼",
+    "faker牛逼",
+    "rng牛逼",
+    "卧槽牛逼",
+    "队长牛逼",
+    "丹尼牛逼",
+    "多兰牛逼",
+    "geng牛逼",
+    "viper牛逼",
+    "ez牛逼",
+    "斌哥牛逼",
+    "圣枪哥牛逼",
+    "on牛逼",
+    "牛逼合影",
+    "李哥牛逼",
+    "尺子牛逼",
+    "兰子牛逼",
+    "xun哥牛逼",
+    "bilibili牛逼",
+    "牛逼xun",
+    "big牛逼",
+    "大师牛逼"
    ],
    "use": {
     "when": [
@@ -766,6 +819,68 @@
    },
    "wordlike": true
   },
+  "人类阵营胜利": {
+   "meaning": "观众把比赛双方分成「人类」和「异形/僵尸」两个阵营，刷「人类XX」给人类一方加油或宣布人类一方获胜，XX 里放「阵营胜利」「必胜」「加油」等。",
+   "english": "A chant where viewers label one side of a match as \"humanity\" and cheer for or declare its victory, e.g. \"humanity wins\"",
+   "meme_when": "比赛进行中或结束时刷「人类阵营胜利」「人类必胜」是玩梗；单独说「人类」或字面意思时不算。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "人类阵营胜利",
+    "人类阵营加油",
+    "僵尸退潮，人类胜利"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1ua4W6XEJd"
+   ],
+   "variants": [
+    "人类必胜",
+    "人类胜利",
+    "人类阵营获胜",
+    "人类获胜",
+    "人类加油",
+    "人类阵营加油",
+    "人类有尺",
+    "人类阵容胜利",
+    "人类阵营",
+    "人类阵营必胜",
+    "人类赢了",
+    "人类的胜利",
+    "人类一败涂地",
+    "人类大胜",
+    "人类大胜利",
+    "人类辛苦了",
+    "人类阵营赢了"
+   ],
+   "skeletons": [
+    "人类XX"
+   ],
+   "slot": "词",
+   "fills": [
+    "阵营胜利",
+    "必胜",
+    "胜利",
+    "阵营获胜",
+    "获胜",
+    "加油",
+    "阵营加油",
+    "有尺",
+    "阵容胜利",
+    "阵营",
+    "阵营必胜",
+    "赢",
+    "的胜利",
+    "一败涂地",
+    "大胜",
+    "大胜利",
+    "辛苦",
+    "阵营赢"
+   ],
+   "plain_share": 0.0
+  },
   "伟大": {
    "meaning": "用来夸赞选手或操作，常带调侃或反讽意味，表示「很了不起」「格局大」，常配「无需多言」使用",
    "english": "",
@@ -798,6 +913,52 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "保持质疑": {
+   "meaning": "「保持质疑」的句式变体：在比赛或预测前提醒大家别太乐观、别奶，先对队伍或选手保持怀疑态度；XX 里放的是「保持」「先」「继续」等修饰词。",
+   "english": "A chant telling people to stay skeptical / not get too optimistic before a match (\"keep doubting\").",
+   "meme_when": "比赛前或预测时刷是玩梗，提醒别奶；平时说「质疑」就是字面意思的怀疑。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "别合影了保持质疑",
+    "时刻保持质疑",
+    "先质疑，别奶"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1rjW86jEbX"
+   ],
+   "variants": [
+    "先质疑",
+    "继续质疑",
+    "先质疑再质疑",
+    "先相信再质疑",
+    "先质疑在质疑",
+    "别相信先质疑",
+    "时刻保持质疑",
+    "永远保持质疑",
+    "继续保持质疑"
+   ],
+   "skeletons": [
+    "XX质疑"
+   ],
+   "slot": "词",
+   "fills": [
+    "保持",
+    "先",
+    "继续",
+    "先质疑再",
+    "先相信再",
+    "先质疑在",
+    "别相信先",
+    "时刻保持",
+    "永远保持",
+    "继续保持"
+   ],
+   "plain_share": 0.0
   },
   "允许狂": {
    "meaning": "赢了强队（如T1）后可以得意、嚣张一阵子的调侃说法，常带「只允许狂一天」这类限定。",
@@ -1292,6 +1453,24 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "又放": {
+   "meaning": "指比赛中队伍把资源（如先锋、小龙）放给对手，或选手/管理层放走人才；也常被用来嘲讽只会说「又放」的云玩家。",
+   "english": "Giving away objectives/resources again; also mocking armchair critics who only say 'they gave it away again'.",
+   "meme_when": "比赛里真的放掉先锋、小龙等资源时是字面意思；在弹幕里刷「云子只会说又放」「没客户端的能别叫又放」时，是嘲讽云玩家只会喊「又放」的梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "没客户端的能别叫又放麻",
+    "云子只会说又放",
+    "t了又放先锋"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.25
   },
   "反击开始": {
    "meaning": "在比赛或视频中表示反攻、翻盘或精彩对抗的环节即将开始，常用来烘托气氛。",
@@ -2278,6 +2457,31 @@
     "checked": true
    }
   },
+  "家也给了": {
+   "meaning": "嘲讽队伍在比赛里什么资源都让给对手，连基地（家）也干脆放掉不守了。",
+   "english": "Mocking a team for giving up every objective to the opponent, even the base.",
+   "meme_when": "队伍在比赛里连续放掉龙、先锋等资源、甚至不守基地时刷是嘲讽；平时只是字面说给了家，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "chovy家也给了吗",
+    "家也给了呗",
+    "都给了家也给了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "source": {
+    "phrase": "家也放了",
+    "how": "guess"
+   },
+   "variants": [
+    "家也给了呗"
+   ],
+   "plain_share": 0.0
+  },
   "尊重": {
    "meaning": "在弹幕里常用来反讽或调侃：嘴上说「尊重」，实际是在嘲讽对手或某方不尊重人（如放对手强势英雄），也用于真心称赞对手。",
    "english": "A sarcastic or genuine call for \"respect\" toward an opponent or player, often used ironically.",
@@ -2338,6 +2542,28 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "尺子别c了": {
+   "meaning": "直播里刷「尺子（尺帝）别c了」，是求他别打得太猛、别带飞，赶紧「同意」结束比赛，好让大家去睡觉；「c」指 carry，带飞。",
+   "english": "Ruler, stop carrying — just agree and end it so we can sleep.",
+   "meme_when": "直播里尺帝（Ruler）打得太猛、比赛迟迟不结束时刷，是求他别带飞、快点结束；平时说「别c了」就是字面意思，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "尺子别C了 快同意吧",
+    "尺子别c了，超威都同意了",
+    "尺子别C了 让大伙睡了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "尺帝别c了",
+    "尺别c了"
+   ],
+   "plain_share": 0.0
   },
   "屏蔽w": {
    "meaning": "让观众在弹幕里屏蔽带「w」「万」等字样的弹幕，用来过滤刷屏、无意义的弹幕。",
@@ -2602,6 +2828,25 @@
     "checked": true
    }
   },
+  "往日种种": {
+   "meaning": "在英雄联盟比赛弹幕里，用来感慨某位选手或某段表现让人想起过去（旧日、曾经）的情形，常带一点怀旧或调侃的意味。",
+   "english": "A Bilibili bullet-comment phrase used to sigh that a player or performance reminds people of the old days.",
+   "meme_when": "在比赛弹幕里刷「往日种种」「XX：往日种种」时是当梗用；单独说「往日种种」也可能只是字面意思，分不出来。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "看到这种ad真是往日种种了",
+    "往日种种这块",
+    "gala：往日种种"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1cSWN6mEYK"
+   ],
+   "plain_share": 0.36
+  },
   "得分通道关闭": {
    "meaning": "比赛中用来调侃某一方再也拿不到分、得分势头被掐断的说法，常在上半场或开局就刷",
    "english": "A joking way of saying a team is about to stop scoring or has had its scoring run cut off.",
@@ -2645,6 +2890,28 @@
     "of": "6870c717d7",
     "checked": true
    }
+  },
+  "快去请uzi": {
+   "meaning": "在比赛或直播里，当某位选手（如尺帝）表现强势、局面不利时，观众刷这句话，意思是「快把 Uzi 请出来救场」，把 Uzi 当作能扭转局势的救兵。",
+   "english": "Quick, go summon Uzi (to save the day) — a joking call for Uzi to step in when things go wrong.",
+   "meme_when": "当局面不利、有人表现强势时刷是玩梗；单纯提到 Uzi 或为他加油时不算。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "快去请uzi老祖打尺帝",
+    "快去请uzi来对抗尺弟",
+    "快去请UZI 尺弟真狂"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "快去请uzi老祖",
+    "快请uzi"
+   ],
+   "plain_share": 0.0
   },
   "怎么翻的": {
    "meaning": "在比赛里感叹某一方劣势太大、看不出还能怎么翻盘取胜；也常被已经知道结果的人拿来事后调侃。",
@@ -3626,6 +3893,24 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "最强雇佣兵": {
+   "meaning": "指在多个战队之间辗转效力、靠转会合同打比赛的选手（如 Kiin、Ruler 等），常用来调侃或称赞这类选手实力强、到哪都能打。",
+   "english": "A top-tier mercenary player — a strong pro who moves between teams on contracts.",
+   "meme_when": "在讨论选手转会、跨队效力或比较选手实力时当梗用；单纯描述游戏里的雇佣兵角色时是字面意思。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "最强雇佣兵，允许韩语",
+    "最强雇佣兵Viper！",
+    "vp最强雇佣兵"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.0
   },
   "未识别到人脸": {
    "meaning": "意思是画面上的选手不是人：因为他打得太烂，或者做了让人厌恶的事，比如种族歧视。",
@@ -4693,6 +4978,88 @@
    },
    "wordlike": true
   },
+  "绝境豹女": {
+   "meaning": "「绝境XX」指在比赛陷入绝境时，由 XX（选手、英雄或战队）挺身而出、力挽狂澜；XX 里放选手外号（如李相赫、飞、李哥、尺）、英雄（如豹女、加里奥、金克斯）或战队（如 ig），常用来夸赞或期待这种救场表现。",
+   "english": "A phrase meaning \"XX in a desperate situation\" — used to praise or expect a player, champion, or team to step up and sav",
+   "meme_when": "比赛陷入劣势、需要有人救场时刷是当梗用；单纯描述某个英雄或选手在绝境中的表现时也接近字面意思，分不太开。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "尺子也要绝境飞神了",
+    "三慕丝准备经典绝境豹女了",
+    "二阶段！绝境飞登场！"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ"
+   ],
+   "variants": [
+    "绝境飞要来了",
+    "绝境飞来了",
+    "绝境ig",
+    "绝境厄锤",
+    "绝境豹一豹",
+    "绝境faker",
+    "绝境加里奥",
+    "绝境金克斯",
+    "绝境厄斐琉斯",
+    "绝境尺",
+    "绝境李哥",
+    "绝境霞",
+    "绝境塞拉斯",
+    "绝境李相赫来了",
+    "绝境飞吓哭了",
+    "绝境ez",
+    "绝境看多兰",
+    "绝境豹一把",
+    "绝境豹女来",
+    "绝境贾克斯",
+    "绝境金克丝",
+    "绝境faker要来了",
+    "绝境vn",
+    "绝境塞拉斯来了",
+    "绝境宋义进",
+    "绝境机器人",
+    "绝境涅槃"
+   ],
+   "skeletons": [
+    "绝境XX"
+   ],
+   "slot": "词",
+   "fills": [
+    "豹女",
+    "飞要来",
+    "飞来",
+    "ig",
+    "厄锤",
+    "豹一豹",
+    "faker",
+    "加里奥",
+    "金克斯",
+    "厄斐琉斯",
+    "尺",
+    "李哥",
+    "霞",
+    "塞拉斯",
+    "李相赫来",
+    "飞吓哭",
+    "ez",
+    "看多兰",
+    "豹一把",
+    "豹女来",
+    "贾克斯",
+    "金克丝",
+    "faker要来",
+    "vn",
+    "塞拉斯来",
+    "宋义进",
+    "机器人",
+    "涅槃"
+   ],
+   "plain_share": 0.0
+  },
   "绝境飞": {
    "meaning": "指在绝境中由「飞」挺身而出、力挽狂澜的表现，常用来夸赞或期待这种救场操作；「飞」一般用来指代 faker（faker 同音「飞科」），可参考「飞飞飞」的用法。",
    "english": "A clutch, game-saving play by \"Fei\" (Faker) in a desperate situation.",
@@ -4889,6 +5256,24 @@
     "checked": true
    }
   },
+  "胶黏": {
+   "meaning": "指比赛打得拖沓、双方互相拉扯僵持，一局拖很久；也用来形容选手或队伍陷入这种胶着状态。",
+   "english": "A drawn-out, sticky, stalemate-like game; to be stuck in a long, grinding match.",
+   "meme_when": "比赛长时间僵持、一局拖到40分钟以上时刷是玩梗；单独说「胶黏」时也多半是形容比赛胶着。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "太胶黏了 把把40分钟以上",
+    "IG胶黏一点吧",
+    "chovy已经胶黏了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.07
+  },
   "脖子捂汗": {
    "meaning": "tes曾经的战前宣言“搏至无憾”的变体，改成了同音字“脖子捂汗”调侃现在已经被打的满头大汗了。 “类似的还有”泊至武汉“，一样是同音字但是取字面的意思用来嘲讽tes马上要回家了",
    "english": "",
@@ -4943,7 +5328,10 @@
     "大米脸色对了",
     "kiin表情对了",
     "表情对了，打出阴影就好了",
-    "大师表情对了"
+    "大师表情对了",
+    "knight打笑了超威脸色对了",
+    "兄弟们稳了，我看超威脸色对了",
+    "超威脸色对了"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV17XxP6CE7n",
@@ -4959,7 +5347,15 @@
     "表情不对了",
     "多兰表情对了",
     "兰子表情不对了",
-    "表情对了"
+    "表情对了",
+    "超威脸色对了",
+    "超威脸色不对了",
+    "chovy脸色不对了",
+    "chovy脸色对了",
+    "超威不对了",
+    "大超脸色不对了",
+    "大超脸色对了",
+    "bgm对了"
    ],
    "use": {
     "when": [
@@ -5338,6 +5734,28 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "超出": {
+   "meaning": "「X出」梗的变体，把「出」读作 chu，与「畜生」的「畜」同音，用来咒骂某选手玩得像个畜生，即表现不佳或人品很差；「超出」就是骂一个叫「超」的选手（或外号带「超」的人）打得差。",
+   "english": "A variant of the 'X出' meme: '出' is pronounced chu, homophonous with '畜' in '畜生' (beast), used to curse a player for play",
+   "meme_when": "「超出」作为骂选手的梗时是「X出」句式；但 lines 里「超出预期」「超出我的预期」等是普通字面意思，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "又是你超出",
+    "超出好送我好爱",
+    "超出好送"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "source": {
+    "phrase": "wei出",
+    "how": "guess"
+   },
+   "plain_share": 0.81
   },
   "超威同意了": {
    "meaning": "在这个梗里同意是认输的意思。这个梗的全程是YY想要夺冠得问问XX同不同意，但是XX每次都同意了。后续简化为XX同意了",
@@ -6043,6 +6461,25 @@
     "checked": true
    }
   },
+  "霞a人会痛不": {
+   "meaning": "",
+   "english": "",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "霞a人会痛不"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "霞a人会痛吗",
+    "霞a人痛不",
+    "霞a人痛不痛"
+   ]
+  },
   "飞神": {
    "meaning": "对选手 Faker（李相赫）的尊称/外号，带调侃和吹捧意味，常用来夸他关键发挥或玩梗。",
    "english": "A reverent/teasing nickname for Faker (Lee Sang-hyeok), used to praise his clutch plays.",
@@ -6250,6 +6687,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "allofuknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "al加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6269,6 +6710,10 @@
   "bin哥加油": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
+  },
+  "blgknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "blg加油": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6297,6 +6742,10 @@
   "edg加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "fakerknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "faker加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6362,6 +6811,14 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "nowuknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
+  "nowyouknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "rng加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6422,6 +6879,10 @@
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "不急稳住": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "不恭喜": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6454,6 +6915,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "以我之名knowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "你们知道吗": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6481,6 +6946,10 @@
   "刚来几比几了": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "别急稳住": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "别拿狐狸": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6587,6 +7056,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "哽咽了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "四面八方": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6651,6 +7124,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "奈斯": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "好抬": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6690,6 +7167,10 @@
   "开大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "开就开": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "强行顶吗": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6811,6 +7292,14 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "武神": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
+  "武神bin": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "比分": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6835,13 +7324,25 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "知我之名knowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "确实打不过": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "神牛": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "稳住": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
+  },
+  "稳住不要急": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "稳住加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6927,6 +7428,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "这是真的knowmyname了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "送会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6947,6 +7452,14 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "雷鸟赢了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
+  "雷鸟赢麻了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "領會員": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6966,6 +7479,10 @@
   "领大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "风起今朝knowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "飞科加油": {
    "reason": "not a meme (report 2026-11-15)",
