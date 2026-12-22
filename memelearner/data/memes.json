@@ -53,10 +53,24 @@
    "examples": [
     "bin神王！",
     "bin，神兵天降！",
-    "bin 神王附体"
+    "bin 神王附体",
+    "nb啊，O神",
+    "O神太喜欢chovy了",
+    "o神！炫音返场！！！！"
    ],
    "sources": [
-    "https://live.bilibili.com/6"
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1V1Wm6nEJL"
+   ],
+   "variants": [
+    "o神",
+    "wei神",
+    "bp神",
+    "on神",
+    "sc神了",
+    "ez神",
+    "ooo神",
+    "jia神"
    ],
    "use": {
     "when": [
@@ -102,6 +116,24 @@
     "of": "bf3d0a11bc",
     "checked": true
    }
+  },
+  "blg夺冠一人一杯蜜雪冰城虽然不贵但是包真": {
+   "meaning": "这是对「BLG夺冠一人一杯蜜雪冰城，虽然不真但是包贵」这一句式的调侃：CN赛区夺冠时很多人立赌注抽奖，有人为了骗回复就改了句式，说成「虽然不贵但是包真」。",
+   "english": "A parody of the 'if BLG wins, everyone gets a Mixue Bingcheng' giveaway format, mocking people who tweak the wording to farm replies.",
+   "meme_when": "在 BLG 还没夺冠时刷，是玩梗式的立 flag 或调侃；夺冠后刷则可能是真心兑现或庆祝，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "BLG夺冠一人一杯蜜雪冰城，虽然不贵但是包真"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1V1Wm6nEJL"
+   ],
+   "notes": [
+    "这句话不是，但是另一个变体： BLG夺冠一人一杯蜜雪冰城，虽然不真但是包贵 这句话是，这个句式的调侃是那种因为cn赛区夺冠立下赌注抽奖，地下很多人抽奖。有的人为了骗回复就改了句式。"
+   ]
   },
   "chooovy": {
    "meaning": "chovy选手的一个称呼的一个变体",
@@ -151,6 +183,40 @@
    ],
    "sources": [
     "https://live.bilibili.com/6"
+   ]
+  },
+  "faker急需第七冠证明自己": {
+   "meaning": "反讽式调侃：Faker 已经拿了太多冠军，却还被说「急需再拿一冠来证明自己」，用来嘲讽对顶尖选手的苛刻要求；也常被改成「需要第六冠」「需要第八冠」等。",
+   "english": "A sarcastic joke that Faker urgently needs yet another championship to prove himself, mocking the idea that a player wit",
+   "meme_when": "在 Faker 或 T1 已经夺冠、或讨论其荣誉时刷，是反讽玩梗；若在认真讨论他是否还需要冠军，则接近字面意思。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "faker需要第七冠证明自己",
+    "Faker 急需第七冠军证明自己",
+    "faker需要第七个冠军证明自己！"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "faker需要第七冠证明自己",
+    "faker急需第7冠来证明自己",
+    "faker急需第7冠证明自己",
+    "faker急需第七冠军证明自己",
+    "faker急需第七冠来证明自己",
+    "faker急需第七冠证明自己走位好",
+    "faker急需第八冠来证明自己",
+    "faker现在急需第七冠来证明自己",
+    "faker需要七冠证明自己",
+    "faker需要第七个冠军证明自己",
+    "faker需要第七冠来证明自己",
+    "faker需要第六冠证明自己偷笑",
+    "t1还需要第七个冠军证明自己",
+    "众所周知faker仍需要第七冠证明自己"
    ]
   },
   "ggg": {
@@ -311,6 +377,74 @@
     "checked": true
    }
   },
+  "kskbl": {
+   "meaning": "缩写：康神开播了 。 valorant康康和cxy之间的梗",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "说的kskbl",
+    "KSKBL"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV199h969EbR",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "notes": [
+    "缩写：康神开播了 。 valorant康康和cxy之间的梗"
+   ]
+  },
+  "nice这样blg才能一穿四": {
+   "meaning": "调侃 BLG 看到 IG 被 GEN 3:0 淘汰后暗自叫好，因为这样 BLG 就能在淘汰赛里一穿四 LCK 夺冠；也常被改成「这样我才能一穿四」「这样我们才能赢 T1」等，用来反讽或玩「BLG 靠别人输才能夺冠」的梗。",
+   "english": "A sarcastic caption: BLG cheering that IG got eliminated so BLG can sweep four LCK teams and win the title.",
+   "meme_when": "在 IG 被 GEN 淘汰、BLG 晋级等比赛语境里刷是玩梗；单独说「nice」或「一穿四」时可能只是字面意思。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "nice这样我才能一穿四lck",
+    "blg看见自己掉进2-2的池子大喊:nice！这样我才能一穿四lck拿到这个最有含金量的冠军！",
+    "nice这样我们才能赢t1"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "blgnice这样我才能一穿四",
+    "nice这样我才能一穿四lck",
+    "blgnice这样我才能一穿四lck",
+    "blgnice这样我才能一穿四夺冠",
+    "blgnice这样我才能一穿四拿冠军",
+    "blg看ig狂送大喊nice这样我才能一穿四lck",
+    "blg看ig被速通大喊nice这样我才能一穿四",
+    "blg看到gen30ig大喊nice这样我才能一穿四lck夺冠",
+    "blg看到ig输掉大喊nice这样我才能一穿四lck夺冠",
+    "blg看完ig狂送大喊nice这样我才能一穿四lck",
+    "blg看见ig惨败gen激动大喊nice这样我才能一穿四lck夺冠",
+    "blg莱斯这样我才能一穿四",
+    "knight看ig淘汰大喊nice这样我才能一穿四lck",
+    "knight看到ig被geng30大喊nice这样我才能一穿四lck",
+    "nice这样blg才能一串四lck",
+    "nice这样blg才能把lck一穿四",
+    "nice这样我blg才能一穿四",
+    "nice这样我们才能让三追四",
+    "nice这样我们才能赢t1",
+    "nice这样我才能一串四夺冠",
+    "nice这样我才能一穿四lck夺冠",
+    "nice这样我才能一穿四夺冠",
+    "nice这样我才能喊nice",
+    "nice这样我才能让一追三",
+    "nice这样我才能让二追三",
+    "nice这样我才能踩头blg",
+    "大喊一声nice这样我才能让二追三",
+    "奈斯这样我才能一穿四lck",
+    "左手大喊nice这样我才能刷数据",
+    "左手看到下路送头大喊nice这样我才能刷数据"
+   ]
+  },
   "o博士": {
    "meaning": "”X博士“的变体梗，有选手打的很差的时候战绩1/十几就会调侃他在研发，就叫他”X博士“， 也可以是正面调侃某个选手经常选出不常规的选角或者战术，也就是”科研“ 这里O博士指代oner，他在第三把的战绩是1/6，调侃他打得差",
    "english": "",
@@ -343,6 +477,26 @@
     "of": "abbd814cfa",
     "checked": true
    }
+  },
+  "pun": {
+   "meaning": "pun是xun选手的黑称，pXX，XX是选手id或者称呼，用来骂选手玩的菜，方言批，也是批XX的变体。",
+   "english": "",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "Pun这送的没道理",
+    "这pun，什么都不控",
+    "pun哥加油"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
+    "https://live.bilibili.com/6"
+   ],
+   "notes": [
+    "pun是xun选手的黑称，pXX，XX是选手id或者称呼，用来骂选手玩的菜，方言批，也是批XX的变体。"
+   ]
   },
   "s8shy": {
    "meaning": "这里可能指的是s8谐音死爸，一种对theshy选手的咒骂",
@@ -378,6 +532,37 @@
     "of": "f7751869ec",
     "checked": true
    }
+  },
+  "shy哥你手痛不痛": {
+   "meaning": "在比赛弹幕里问选手「手痛不痛」，多用来调侃选手手伤或操作失误，带点阴阳怪气的意味；XX 放选手名或外号。",
+   "english": "Does your hand hurt? — a teasing question aimed at a player, often mocking a hand injury or bad play.",
+   "meme_when": "在比赛弹幕里对着选手刷时是调侃梗；平时问人身体疼不疼就是字面意思。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "尺帝手痛不痛",
+    "哥哥手手痛不痛",
+    "shy哥你手痛不痛"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "手痛不痛",
+    "theshy你的手痛不痛"
+   ],
+   "skeletons": [
+    "XX痛不痛"
+   ],
+   "slot": "词",
+   "fills": [
+    "shy哥你手",
+    "手",
+    "theshy你的手"
+   ],
+   "plain_share": 0.17
   },
   "wdf": {
    "meaning": "英文脏话 What the fuck 的缩写/谐音，用来表达震惊、无语或吐槽，中文常空耳成「王德发」。",
@@ -490,6 +675,25 @@
     "checked": true
    }
   },
+  "一直烦串不串": {
+   "meaning": "一直串烦不烦的变体，反讽有人一直反串。希望有人反串",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "kk一直烦串不串",
+    "一直烦 串不串"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV1PcUxzEETD"
+   ],
+   "notes": [
+    "一直串烦不烦的变体，反讽有人一直反串。希望有人反串"
+   ]
+  },
   "三姆斯": {
    "meaning": "“三姆斯”是打野选手Canyon的外号，来源于篮球选手詹姆斯经常找强力选手抱团，Canyon转会GenG就像詹姆斯一样抱团。它也是Canyon的黑称，“X姆斯”同音“X母死”，咒骂其母亲死掉。",
    "english": "A nickname for the jungler Canyon, from LeBron James often teaming up with strong players, as Canyon did by transferring to GenG.",
@@ -554,6 +758,31 @@
     "checked": true
    }
   },
+  "上转转二手放心买闲置省心卖": {
+   "meaning": "这是转转二手交易平台的广告语，被大家复制着刷，还故意改字（如「上转账」「放学买」「省心麦」）来玩谐音梗。",
+   "english": "A copy-pasted ad slogan for the second-hand marketplace Zhuanzhuan, often deliberately misspelled for comedic effect.",
+   "meme_when": "整段照抄或改字刷出来时是玩梗；单独出现时就是广告语本身。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "上转转，二手放心买，闲置省心卖",
+    "上转账，二手放学买，闲置省心麦",
+    "上转账，二手放心买，闲置省心卖"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "上转转二手放心买闲置放心卖",
+    "上转账二手放学买闲置省心麦",
+    "上转账二手放心买闲置省心卖",
+    "上转转二手放心买闲时省心买撇嘴",
+    "上转转二手放心买闲置省心买",
+    "上转转二手放心买闲置随心卖"
+   ]
+  },
   "下雨了": {
    "meaning": "指比赛中某一路（常是上路或中路）频繁被击杀、崩盘，像下起雨一样不断发生；这个梗一般只用在TheShy选手或类似TheShy风格的选手进行比赛的场合。",
    "english": "A slang for a lane repeatedly dying or collapsing, like it's raining deaths; it is generally used only in matches featuring TheShy or players with a similar style.",
@@ -587,6 +816,25 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "不尬": {
+   "meaning": "基于上下文，有时候是场面太尴尬了但是故意反讽不尬",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "这解说硬吹的自己不尬吗……尽力是尽力，大于luk都来了……",
+    "不尬"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV199h969EbR",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "notes": [
+    "基于上下文，有时候是场面太尴尬了但是故意反讽不尬"
+   ]
   },
   "中华有尺": {
    "meaning": "尺帝（ruler）选手曾在lpl打过两年，当时这句话是夸奖当时代表lpl赛区做出贡献的尺帝的夸奖，现在这句话是对于在lck赛区尺帝的反讽，嘲笑他作为对手却做出让自己可能输掉游戏的举动，好像仍然向着lpl做出贡献",
@@ -687,6 +935,28 @@
     "by": "deepseek/deepseek-flash",
     "of": "8656658cdc",
     "checked": true
+   }
+  },
+  "乐乐": {
+   "meaning": "“乐子”的变体，用来轻快调侃、戏谑或接话刷屏，类似“哈哈哈”“乐了”；也可指被围观取笑的人。",
+   "english": "A playful variant of \"lezi\" (fun/amusement), used to mock, joke around, or spam reactions like \"lol\"; can also refer to ",
+   "meme_when": "在比赛或直播里看到好笑、下饭、被调侃的场面时刷，是当梗用；单独出现或接在句子后面时多半是调侃，不是字面意思。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "图一自选图变弱势图纯乐乐",
+    "乐乐区区凑一桌",
+    "乐乐乐"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV17vxq6NEBi",
+    "https://www.bilibili.com/video/BV1vcaY6YEQQ"
+   ],
+   "source": {
+    "phrase": "乐子",
+    "how": "page"
    }
   },
   "二战转折点": {
@@ -881,6 +1151,77 @@
    ],
    "plain_share": 0.0
   },
+  "今年是lpl最有希望的一年": {
+   "meaning": "每年世界赛前都有人喊「今年是LPL最有希望的一年」，但LPL屡屡失利，于是大家用这句话自嘲、反讽，或提前替明年喊话（「明年又是最有希望的一年」）。",
+   "english": "\"This is LPL's most promising year\" — a self-mocking yearly refrain about LPL's chances at Worlds.",
+   "meme_when": "赛前或赛中被用来表达期待时是普通说法；在LPL失利、被淘汰或反复喊了多年后刷，是反讽和自嘲。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "今年真是lpl最有希望的一年",
+    "又是最有希望的一年，十几年了",
+    "明年又是LPL最有希望一年"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "明年又是lpl最有希望的一年",
+    "明年是lpl最有希望的一年",
+    "今年又是lpl最有希望的一年",
+    "没事明年又是最有希望的一年",
+    "2027年lpl最有希望的一年",
+    "gen30lpl最有希望的一年",
+    "ig明年又是我最有希望的一年",
+    "ig明年又是最有希望的一年",
+    "lpl最有希望的一年31了",
+    "不亏今年又是lpl最有希望的一年哈哈哈",
+    "人气回来了lpl最有希望的一年",
+    "今年又是lpl最有希望的一年哈哈哈",
+    "今年是lpl最有希望的一年又完了",
+    "今年真是lpl最有希望的一年",
+    "今年真是lpl最有希望的一年了感觉",
+    "去他的今年是lpl最有希望的一年",
+    "去年也说是lpl最有希望的一年结果呢",
+    "又开始做梦了今年是最有希望的一年",
+    "又是lpl最有希望的一年游戏结束了",
+    "又是最有希望的一年十几年了",
+    "太好了今年是最有希望的一年",
+    "年年都是lpl最有希望的一年一年",
+    "我先帮你们说了明年是lpl最有希望的一年",
+    "我已经两小时没听到今年是lpl最有希望的一年了",
+    "我的青春结束了每年都是lpl最有希望的一年",
+    "明年又是lpl最有希望一年",
+    "明年又是lpl最有希望的一年咯",
+    "明年就是lpl最有希望的一年",
+    "明年是lpl最有希望的一年加油",
+    "来了再一次lpl最有希望的一年"
+   ]
+  },
+  "他们太需要一个人站出来了": {
+   "meaning": "取决于上下文，跟“冠军点出现了”类似，一样是24年valorant冠军赛当时强起翻盘前解说的语录，“冠军点出现了”是当时强起翻盘成功之后说的",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "他们很久没有拿分了，他们太需要一个人站出来了",
+    "已经很久没有拿分了，他们太需要一个人站出来了。",
+    "他们没有很好的经济，没有特别好的装备，这个时候他们太需要一个人站出来了"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1PcUxzEETD",
+    "https://www.bilibili.com/video/BV1NqUxz9Ez4",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "notes": [
+    "取决于上下文，跟“冠军点出现了”类似，一样是24年valorant冠军赛当时强起翻盘前解说的语录，“冠军点出现了”是当时强起翻盘成功之后说的"
+   ]
+  },
   "伟大": {
    "meaning": "用来夸赞选手或操作，常带调侃或反讽意味，表示「很了不起」「格局大」，常配「无需多言」使用",
    "english": "",
@@ -913,6 +1254,27 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "你们老婆": {
+   "meaning": "弹幕里把画面中的选手、主播或嘉宾（多为女性或长相清秀的人）戏称为「你们老婆」，是一种调侃式的认领或起哄，常用来夸人好看或玩「老婆」梗；有时也是反讽。",
+   "english": "\"Your wife\" — a teasing way to claim a player/streamer on screen as one's wife, sometimes used ironically.",
+   "meme_when": "在比赛或表演赛画面里出现选手、嘉宾时刷是调侃认领；单独出现时也可能只是字面称呼，分不出来。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "你们老婆"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "notes": [
+    "有时也是反讽"
+   ],
+   "variants": [
+    "你老婆"
+   ]
   },
   "保持质疑": {
    "meaning": "「保持质疑」的句式变体：在比赛或预测前提醒大家别太乐观、别奶，先对队伍或选手保持怀疑态度；XX 里放的是「保持」「先」「继续」等修饰词。",
@@ -1152,6 +1514,89 @@
     "of": "eaf3728771",
     "checked": true
    }
+  },
+  "再别康桥": {
+   "meaning": "2025年康康在幽邃地窟玩夜露时掉下悬崖，最后被人淘汰，因为一整年都玩不好夜露而被人嘲讽；「康桥」指代他当时掉下悬崖的地方，借徐志摩《再别康桥》的标题玩「康」字的谐音。",
+   "english": "A mockery of player KangKang, who in 2025 fell off a cliff while playing Yoru on Abyss and was eliminated, with 'Kang Bridge' referring to the cliff he fell from.",
+   "meme_when": "在康神（康康）离场、被淘汰或告别赛场的语境下刷是玩梗；单纯提到这首诗时是字面意思。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "VCT2025 再别康桥",
+    "细节ban再别康桥",
+    "再别康桥，经典重现"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV199h969EbR"
+   ],
+   "notes": [
+    "这个是25年康康在幽邃地窟玩夜露掉下悬崖最后被人淘汰，因为一整年都玩不好夜露而被人嘲讽。康桥指代他当时掉下悬崖的地方"
+   ],
+   "plain_share": 0.0
+  },
+  "冠军点出现了": {
+   "meaning": "这句话出自valorant24年决赛最后一局，强起翻盘拿到赛点时的解说语录；在比赛视频里刷，用来调侃或庆祝某队即将夺冠、拿到冠军点，也常在被压制的一方终于拿回一分时反讽地刷。",
+   "english": "A line from the Valorant 2024 finals commentary when a team forced a comeback to reach match point, spammed in match videos to tease or celebrate a team about to win the championship, often ironically when a losing side finally scores.",
+   "meme_when": "比赛里某队接近夺冠或拿到赛点时是调侃/庆祝；被打崩的一方终于拿回一分时刷是反讽。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "已经很久没拿分了—需要有一个人站出来—谁是大明星—冠军点出现了",
+    "冠军点出现啦",
+    "冠军点出现了"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "notes": [
+    "这句话来源与valorant24年决赛最后一局的时候强起翻盘拿到赛点解说的语录。"
+   ],
+   "source": {
+    "phrase": "我们是冠军",
+    "how": "guess"
+   }
+  },
+  "刚来那边是好人": {
+   "meaning": "看比赛或对局时刚进来分不清双方阵营，问哪边是自己该支持的一方，把支持的队伍当好人、对手当坏人；XX 放「哪边」「刚来哪边」「谁」等问法，偶尔也放队名（如 blg）来评价某队。",
+   "english": "Which side is the good guy? — asked by viewers who just joined a match and don't know which team to root for.",
+   "meme_when": "刚进直播间或比赛刚开始、分不清阵营时刷是问该支持哪边；把队名填进去（如「blg是好人」）时是评价该队，不是问句。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "刚来 哪边是好人？",
+    "哪边是好人这两个队伍",
+    "刚来，谁是好人"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "那边是好人",
+    "刚来谁是好人",
+    "谁是好人",
+    "blg是好人",
+    "右边是好人"
+   ],
+   "skeletons": [
+    "XX是好人"
+   ],
+   "slot": "词",
+   "fills": [
+    "刚来那边",
+    "那边",
+    "刚来谁",
+    "谁",
+    "blg",
+    "右边"
+   ],
+   "plain_share": 0.0
   },
   "初见端倪": {
    "meaning": "观众化用成语，形容某首背景音乐（小曲）开始显露名堂、自己逐渐了解它，常和「渐入佳境」等一起刷；在弹幕里也用来调侃某事物刚露出苗头。",
@@ -1471,6 +1916,32 @@
     "https://live.bilibili.com/6"
    ],
    "plain_share": 0.25
+  },
+  "双射手": {
+   "meaning": "指英雄联盟比赛里一方选出两个射手（AD）的阵容，常用来调侃或质疑这种阵容选择；「没问题啊双射手」「我们的双射手」等是大家刷着玩的口头禅。",
+   "english": "A team composition with two marksmen (AD carries); used as a meme to mock or question picking two ADs.",
+   "meme_when": "讨论阵容、选人时是字面意思；在比赛弹幕里集中刷「没问题啊双射手」「双射手来了」时是当梗调侃。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "有没有董哥说一下，为什么不玩下路双射手速龙了",
+    "没问题啊t1的双射手",
+    "中路双射手"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "我们的双射手",
+    "我们双射手",
+    "没问题啊双射手",
+    "双射手来了",
+    "没问题我们双射手"
+   ],
+   "plain_share": 0.06
   },
   "反击开始": {
    "meaning": "在比赛或视频中表示反攻、翻盘或精彩对抗的环节即将开始，常用来烘托气氛。",
@@ -1943,14 +2414,18 @@
     "oner喜欢装，今天没人兜底就是猛猛送啊",
     "喜欢笑，一会就被翻盘两局",
     "al教练怎么不笑了 不是喜欢笑吗",
-    "喜欢笑，喜欢发表情"
+    "喜欢笑，喜欢发表情",
+    "BLG还是喜欢亮表情，很好",
+    "kc是喜欢亮表情，亮表情被on泰坦一钩带走了",
+    "不长记性，喜欢亮表情"
    ],
    "sources": [
     "https://live.bilibili.com/6",
     "https://www.bilibili.com/video/BV1TgWp6MEHJ",
     "https://www.bilibili.com/video/BV1j6W46PEMr",
     "https://www.bilibili.com/video/BV17XxP6CE7n",
-    "https://www.bilibili.com/video/BV1wNHw6PEdQ"
+    "https://www.bilibili.com/video/BV1wNHw6PEdQ",
+    "https://www.bilibili.com/video/BV1Dd4L6PE21"
    ],
    "variants": [
     "喜欢玩妖姬",
@@ -1977,7 +2452,9 @@
     "喜欢塔子姐",
     "喜欢玩兰博",
     "喜欢吃塔皮",
-    "喜欢笑"
+    "喜欢笑",
+    "喜欢亮表情",
+    "喜欢亮表情是吧"
    ],
    "use": {
     "when": [
@@ -2287,6 +2764,23 @@
     "checked": true
    }
   },
+  "好像串了": {
+   "meaning": "一句反讽，反讽很多人在反串",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "好像串了"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1PcUxzEETD"
+   ],
+   "notes": [
+    "一句反讽，反讽很多人在反串"
+   ]
+  },
   "好兄弟": {
    "meaning": "指在比赛中帮对手忙、送分或表现拉胯的选手，常带调侃意味，如称多兰、超威为LPL的好兄弟。",
    "english": "A joking term for a player who helps the opposing team, often by playing badly or throwing.",
@@ -2332,6 +2826,28 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "好多人啊": {
+   "meaning": "感叹直播间或现场观众很多，常带调侃、夸张的语气，有时是反讽；有时会加上「（周迅）」来玩周迅说这句话的梗。",
+   "english": "So many people here! (used jokingly or ironically to remark on a large crowd/viewer count; sometimes tagged with \"(Zhou Xun)\" as a reference to Zhou Xun's line)",
+   "meme_when": "在直播间人数多、现场观众多时刷是玩梗；单纯描述人多（如「好多人在看」）时接近字面意思。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "哇好多人啊",
+    "好多人啊，比LPL都多了",
+    "好多人啊（周迅）"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV199h969EbR"
+   ],
+   "notes": [
+    "有时是反讽"
+   ],
+   "plain_share": 0.17
   },
   "好好好": {
    "meaning": "连说三个「好」表示无奈、调侃或反讽，常用于对方用奇葩操作或套路得手时，意思是「行行行，你这么玩是吧」。",
@@ -2482,6 +2998,29 @@
    ],
    "plain_share": 0.0
   },
+  "家给了": {
+   "meaning": "嘲讽队伍在比赛里把资源、优势甚至基地（家）都让给对手，干脆放弃不守了；常用来吐槽队伍摆烂或被打崩。",
+   "english": "Mocking a team for giving everything away, even their base (home), as if they've given up.",
+   "meme_when": "比赛里队伍明显放弃防守、让掉资源或基地时刷是嘲讽；其他句子里只是字面意思或普通的话。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "给了给了 家给了呗",
+    "n再放家给了",
+    "放放放 家给了算了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ"
+   ],
+   "source": {
+    "phrase": "家也给了",
+    "how": "guess"
+   },
+   "plain_share": 0.14
+  },
   "尊重": {
    "meaning": "在弹幕里常用来反讽或调侃：嘴上说「尊重」，实际是在嘲讽对手或某方不尊重人（如放对手强势英雄），也用于真心称赞对手。",
    "english": "A sarcastic or genuine call for \"respect\" toward an opponent or player, often used ironically.",
@@ -2542,6 +3081,32 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "就是今天": {
+   "meaning": "用来强调某件事就在当下发生、今天就是那个特别的日子，常带期待或激动的语气；也常和「不是今天」「会是今天吗」一起，表达对某天能否到来的期待或调侃。",
+   "english": "It's today — used to stress that the big moment is happening right now, often with anticipation or excitement.",
+   "meme_when": "刷「就是今天」「就在今天」时是当梗用，表达期待或激动；「就是今天打的内容太可惜了」这类句子只是字面说今天，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "总有一天就是今天！",
+    "一穿四，就是今天",
+    "国内LOL第二春就是今天"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "source": {
+    "phrase": "就在今天",
+    "how": "guess"
+   },
+   "variants": [
+    "不是今天",
+    "会是今天吗"
+   ],
+   "plain_share": 0.0
   },
   "尺子别c了": {
    "meaning": "直播里刷「尺子（尺帝）别c了」，是求他别打得太猛、别带飞，赶紧「同意」结束比赛，好让大家去睡觉；「c」指 carry，带飞。",
@@ -2702,6 +3267,30 @@
    },
    "wordlike": true
   },
+  "康哥闪来了": {
+   "meaning": "指选手康康（ZmjjKK）在比赛里扔出闪光弹的场面，常用来调侃或起哄；也有反着说的「康哥吃闪了」，指他被闪到。",
+   "english": "Kang-ge's flash is coming (a flashbang from player KangKang)",
+   "meme_when": "在康康扔闪光弹或相关场面时刷是玩梗；「康哥吃闪了」是反着调侃他被闪到。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "ko康哥闪来了",
+    "康哥，闪来咯",
+    "现在说欧巴帅了，你康哥闪来了的时候就没用"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1PcUxzEETD",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV199h969EbR"
+   ],
+   "variants": [
+    "康哥闪来咯",
+    "康哥闪来喽"
+   ],
+   "plain_share": 0.0
+  },
   "开一局": {
    "meaning": "”开一局“是杜蕾斯赞助lpl的一个广告语，用杜蕾斯开一局，这句话也是一个梗，表示想跟某人进行性行为",
    "english": "",
@@ -2827,6 +3416,28 @@
     "of": "5bbb66a817",
     "checked": true
    }
+  },
+  "弱者标记": {
+   "meaning": "弹幕里指给选手或队伍「打上弱者标记」，即认定对方是弱者、可以轻松击败，带嘲讽和自信的意味；也用来调侃某人被对手看轻。",
+   "english": "To \"mark\" a player or team as weak — a taunt implying they are easy to beat.",
+   "meme_when": "比赛或直播里用来嘲讽、调侃某选手或队伍被认定为弱者时是梗；单独说「标记」或字面讨论标记本身时不算。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "你手感火热也打不赢弱者标记啊233",
+    "挂上弱者标记",
+    "超威被打上弱者标记了"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1EPUgzcE5c",
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "标记弱者"
+   ],
+   "plain_share": 0.0
   },
   "往日种种": {
    "meaning": "在英雄联盟比赛弹幕里，用来感慨某位选手或某段表现让人想起过去（旧日、曾经）的情形，常带一点怀旧或调侃的意味。",
@@ -3296,6 +3907,25 @@
    },
    "family": "我们是冠军"
   },
+  "我可从来没说过混烟队啊我一直是xlg粉丝": {
+   "meaning": "一种反讽式的“撇清关系”刷屏：嘴上说自己一直是 XLG 的粉丝、从没说过 XLG 是“混烟队/英文队”，实际是在玩 XLG 被这样称呼的梗，用来调侃或阴阳怪气。",
+   "english": "A sarcastic disclaimer: 'I never called them the smoke team / English team, I've always been an XLG fan,' used to mock X",
+   "meme_when": "在讨论 XLG 战队、有人拿“混烟队”“英文队”调侃它时刷是反讽玩梗；单独陈述自己支持 XLG 时是普通的话。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "我可从来没说过英文队啊，我一直是xlg粉丝",
+    "我可从来没说过混烟队啊，我一直是xlg粉丝"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1RN4B6qEDr"
+   ],
+   "variants": [
+    "我可从来没说过英文队啊我一直是xlg粉丝"
+   ]
+  },
   "我培养了一个神": {
    "meaning": "调侃或嘲讽自夸带出了厉害选手/徒弟的说法，常配「大师」或选手名（如圣枪哥/Flandre）使用，表示「我培养出了一个神」式的吹嘘。",
    "english": "A mocking way of bragging that one has raised/coached a godlike player.",
@@ -3425,6 +4055,27 @@
     "of": "fabea29a1b",
     "checked": true
    }
+  },
+  "手神": {
+   "meaning": "对选手 Knight（左手）的称呼，是「XX神」式称呼的变体，带调侃和吹捧意味，常用来夸他的操作或表现。",
+   "english": "A nickname for the player Knight (\"Left Hand\"), a variant of the \"XX God\" naming style, used to hype or tease his plays.",
+   "meme_when": "在 BLG 比赛弹幕里提到 Knight 时是梗；「一手神之卡牌」里的「手神」只是字面连读，不算。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "手神劳累！！！！1",
+    "手神，你做到了",
+    "这个手神的大真夸张"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "notes": [
+    "XX神的变体"
+   ],
+   "plain_share": 0.0
   },
   "打工": {
    "meaning": "在游戏里指白费力气、为别人做嫁衣，比如刷了很久资源或打出优势却没能转化为自己的收益，反而让对手得利。",
@@ -3697,6 +4348,25 @@
    },
    "wordlike": true
   },
+  "新鞋别搞": {
+   "meaning": "说对面是蛆，要被踩头了，于是调侃鞋是新的鞋底要被踩脏了",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "新鞋别搞hhhh",
+    "新鞋别搞"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV1PcUxzEETD"
+   ],
+   "notes": [
+    "说对面是蛆，要被踩头了，于是调侃鞋是新的鞋底要被踩脏了"
+   ]
+  },
   "无人在意": {
    "meaning": "表示没人关心、没人在乎，常用来泼冷水或自嘲，说某人某事根本不重要。",
    "english": "Nobody cares.",
@@ -3863,6 +4533,26 @@
    },
    "wordlike": true
   },
+  "暴力炸": {
+   "meaning": "在《无畏契约》比赛弹幕里，指选手或队伍打得非常凶、火力全开地碾压对手，常用来夸某位选手（如捷风）发挥强势。",
+   "english": "Playing extremely aggressively and dominating opponents (in Valorant).",
+   "meme_when": "在比赛弹幕里夸选手或队伍打得凶、碾压对手时是梗；单独说「炸」或字面描述爆炸时不算。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "伦敦第一把也是捷风暴力炸 豪哥确实强",
+    "暴力炸"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1vcaY6YEQQ",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "variants": [
+    "暴力炸来了"
+   ]
+  },
   "最后一舞": {
    "meaning": "指某场比赛或某个阶段是最后一次登场、最后的拼搏，常带告别或放手一搏的意味。",
    "english": "one last dance; the final run",
@@ -3921,10 +4611,15 @@
    "added": "2026-11-08",
    "examples": [
     "未识别到人脸，请勿让陀螺入镜",
-    "未识别到人脸"
+    "未识别到人脸",
+    "未识别人脸"
    ],
    "sources": [
-    "https://www.bilibili.com/video/BV199h969EbR"
+    "https://www.bilibili.com/video/BV199h969EbR",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "variants": [
+    "未识别人脸"
    ],
    "use": {
     "when": [
@@ -4269,6 +4964,59 @@
     "checked": true
    }
   },
+  "每一把都当最后一把然后就也不要怕输": {
+   "meaning": "Dota 的梗，来自某一年 CN 赛区的 vlog，意思是把每一把都当作最后一把来打，然后就不要再怕输，用来鼓励选手放手一搏，也常被大家复制着刷。",
+   "english": "A Dota meme from a CN region vlog: treat every game as the last one and don't be afraid to lose, used to rally players to play without fear.",
+   "meme_when": "在比赛或直播里被整句复制刷屏时是打气用的梗；单独说「不要怕输」之类时可能只是普通鼓励。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "每一把都当最后一把打，然后就也不要怕输",
+    "每一把都当做最后一把来打，然后就也不要怕输",
+    "把每一把都当成最后一把，然后也不要怕输"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1dkUMzxE93",
+    "https://live.bilibili.com/6"
+   ],
+   "notes": [
+    "这个是dota的梗，来自某一年cn赛区的vlog"
+   ],
+   "variants": [
+    "每一把都当最后一把然后也不要怕输",
+    "每一把都当最后一把打然后就也不要怕输",
+    "每一把都当做最后一把然后就也不要怕输",
+    "每一局都当成最后一局然后也不要怕输",
+    "每一把都当作最后一把然后就也不要怕输",
+    "每一把都当最后一把当然也不要怕输",
+    "每一把都当最后一把打就也不要怕输",
+    "每把都当最后一把也不要怕输",
+    "每把都当最后一把然后也不要怕输",
+    "每把都当最后一把然后就也不要怕输",
+    "加油加油每一把都当做最后一把然后也不要怕输",
+    "把每一把都当做最后一把然后也不要怕输",
+    "把每一把都当成最后一把然后也不要怕输",
+    "把每一把都当成最后一把然后就也不要怕输",
+    "把每一把都当最后一把然后就也不要怕输",
+    "每一局当成最后一局然后也不要怕输",
+    "每一局都当做最后一局来打然后就也不要怕输",
+    "每一局都当做最后一把就也不要怕输",
+    "每一局都当最后一局来打然后也不要怕输",
+    "每一局都当最后一局然后就也不要怕输",
+    "每一把当成最后一把也不要怕输是吧",
+    "每一把当成最后一把然后也不要怕输",
+    "每一把当成最后一把然后也不要怕输哈哈",
+    "每一把当成最后一把然后也就不要怕输",
+    "每一把当最后一把来打然后也不要怕输",
+    "每一把都当作最后一把来打然后也不要怕输",
+    "每一把都当做最后一把来打然后就也不要怕输",
+    "每一把都当做最后一把然后也不要怕输",
+    "每一把都当成最后一把然后也就不要怕输",
+    "每一把都当成最后一把然后就也不要怕输"
+   ]
+  },
   "气笑了": {
    "meaning": "看到荒谬或搞笑的事忍不住笑出来，带嘲讽、吐槽的意味。",
    "english": "laughing out of exasperation; a mocking laugh at something absurd",
@@ -4333,6 +5081,38 @@
     "of": "e009d07957",
     "checked": true
    }
+  },
+  "没问题啊我们的双射手": {
+   "meaning": "比赛里某队选出双射手、三射手这类阵容时，弹幕刷「没问题啊我们XX」表示这阵容没问题、稳了；多用于阵容看起来冒险或已经打崩时，带调侃、反讽意味。",
+   "english": "\"No problem, our [double/triple marksmen]\" — a sarcastic reassurance that a risky team composition is fine.",
+   "meme_when": "当XX是双射手、三射手等阵容时，是调侃或反讽；如果只是字面说「没问题」则不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "t1.：没问题啊，我们的双射手",
+    "但是没问题啊我们双射手",
+    "双射手没问题啊我们双射手"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV17XxP6CE7n"
+   ],
+   "variants": [
+    "没问题啊我们双射手",
+    "没问题啊我们的三射手"
+   ],
+   "skeletons": [
+    "没问题啊我们XX"
+   ],
+   "slot": "词",
+   "fills": [
+    "的双射手",
+    "双射手",
+    "的三射手"
+   ],
+   "plain_share": 0.0
   },
   "涅槃打野": {
    "meaning": "对打野选手的贬称，指其表现差、带崩节奏；「涅槃」指LPL的涅槃组，也就是LPL排名垫底的队伍，用来嘲讽打野（如wei）打得烂、和垫底队伍一个水平。",
@@ -4494,6 +5274,27 @@
     "checked": true
    }
   },
+  "炸绷了": {
+   "meaning": "表示忍不住笑出来、笑到绷不住，用来形容场面或某个操作很好笑。",
+   "english": "Can't hold back laughter; burst out laughing.",
+   "meme_when": "在弹幕里形容好笑场面时是梗；单独出现时也可能是字面意思，分不出来。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "炸绷了，全场就康康和谢孟勋小动作最多",
+    "瞄盘子这下真炸绷了",
+    "炸绷"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1PcUxzEETD"
+   ],
+   "source": {
+    "phrase": "破绷了",
+    "how": "guess"
+   }
+  },
   "炸鱼来了": {
    "meaning": "指高水平选手（或队伍）在低水平对局中轻松碾压对手，像在鱼塘里炸鱼一样",
    "english": "",
@@ -4555,6 +5356,78 @@
     "of": "da04c09692",
     "checked": true
    }
+  },
+  "玩出": {
+   "meaning": "「X出」梗的变体，其中「玩」指 CS 解说玩机器，「出」读 chu，与「畜」同音，用来骂他打得差或人品差。",
+   "english": "A variant of the 'X-chu' insult meme, where 'wan' refers to the CS commentator 玩机器 and 'chu' is a homophone of 'beast', used to call him out for playing badly or having bad character.",
+   "meme_when": "在弹幕里单独刷「玩出」或连刷时是当梗骂人；出现在「玩出师承大洞烟」「玩出一开枪就嘟嘴」这类句子里时，多半是拿这个外号称呼该选手，不一定是在骂。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "玩出师承大洞烟",
+    "玩出一开枪就嘟嘴",
+    "玩出又开始解说了"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1PcUxzEETD",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "notes": [
+    "玩是cs的解说玩机器，这个梗是X出的变体"
+   ],
+   "source": {
+    "phrase": "wei出",
+    "how": "guess"
+   }
+  },
+  "甜甜甜": {
+   "meaning": "用来调侃或起哄两个人关系好、互动亲密，常刷在选手之间（如下路双人组、异地搭档）的互动或纪录片片段下，带点「嗑到了」的意味。",
+   "english": "A teasing chant meaning \"so sweet / so cute together,\" used to ship or cheer on two players' close bond.",
+   "meme_when": "刷在选手互动、搭档情谊或纪录片片段下时是起哄玩梗；单独说食物甜或字面甜味时不算。",
+   "games": [
+    "lol",
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "甜甜甜，馍抖啊",
+    "bin哥用的是zeus的皮肤，甜甜甜",
+    "彬宙甜甜甜"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1TEUKzNEUo",
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
+    "https://www.bilibili.com/video/BV1Zj4v6aEuj"
+   ],
+   "plain_share": 0.0
+  },
+  "疯牛病": {
+   "meaning": "指英雄联盟里选了牛头（阿利斯塔）的辅助或选手打得像疯牛一样横冲直撞、乱开团，也用来调侃牛头这个英雄本身。",
+   "english": "A joke calling a player who picks Alistar (the bull) 'mad cow disease' for charging around recklessly.",
+   "meme_when": "提到牛头、选了牛头或牛头乱冲时是梗；单独说「疯牛病」也可能只是字面意思，但这里基本都是调侃牛头。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "可以疯牛病治好了",
+    "不看都知道 疯牛病",
+    "下波 meiko 绝对疯牛病"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1ua4W6XEJd"
+   ],
+   "variants": [
+    "疯牛病来了",
+    "疯牛来了",
+    "疯牛病犯了",
+    "疯牛要来了",
+    "疯牛病要来了"
+   ],
+   "plain_share": 0.07
   },
   "皮肤局": {
    "meaning": "英雄联盟世界赛冠军可以选一个在世界赛期间用过的英雄，让官方明年出自己签名的冠军皮肤；所以队伍在比分领先很多、已经稳赢时，可能会随意打一局，只为让某个英雄获得明年选皮肤的资格，这一局就叫“皮肤局”。",
@@ -4705,10 +5578,14 @@
     "我就说超威今年真不一样了",
     "今年真不一样了",
     "今年真不一样",
-    "LPL今年真不一样了"
+    "LPL今年真不一样了",
+    "CHOVY明年真的不一样了！",
+    "chovy今年真要不一样了",
+    "chovy今年真不一样了吗"
    ],
    "sources": [
-    "https://live.bilibili.com/6"
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1TEUKzNEUo"
    ],
    "variants": [
     "超威今年真不一样了",
@@ -4731,7 +5608,34 @@
     "今年超威真不一样了",
     "今年超威真的不一样了",
     "大超今年真的不一样了",
-    "今年chovy真不一样了"
+    "今年chovy真不一样了",
+    "chovy今年真的不一样了",
+    "chovy不补刀了真不一样了",
+    "今年chovy真的不一样了",
+    "chovy不吃兵了今年真不一样了",
+    "chovy不吃兵了真不一样了",
+    "chovy今天真的不一样了",
+    "chovy今年不一样了不补刀了",
+    "chovy今年不一样了第一次亚军",
+    "chovy今年又不一样了么",
+    "chovy今年又又又又又又不一样了",
+    "chovy今年真不一样了吗",
+    "chovy今年真不一样了四强也不同意了",
+    "chovy今年真的不一样了能进决赛",
+    "chovy今年真的不一样啦",
+    "chovy今年真的不一样的",
+    "chovy今年真的不一样的了",
+    "chovy今年真的不同意了",
+    "chovy今年真要不一样了",
+    "chovy今年这不一样了吗",
+    "chovy明年真的不一样了",
+    "chovy真不一样了补刀给大哥吃妙",
+    "chovy真不一样了补刀落后",
+    "今年真的不一样了chovy",
+    "吓哭了chovy今年真的不一样了",
+    "难道chovy今年真的不一样了",
+    "难道chovy真的不一样了",
+    "难道说chovy今年真不一样了"
    ],
    "use": {
     "when": [
@@ -4747,6 +5651,26 @@
     "of": "8e226f875d",
     "checked": true
    }
+  },
+  "破绷了": {
+   "meaning": "绷不住了、忍不住笑出来的意思，用来表示看到好笑或离谱的场面时憋不住笑。",
+   "english": "can't hold back laughter; cracking up",
+   "meme_when": "看到好笑、离谱的场面时刷是当梗用；字面上说绷不住时不算。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "就是有米破绷了",
+    "一上来就破绷",
+    "轻松破绷"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1Nj8t6cEWy",
+    "https://www.bilibili.com/video/BV1vcaY6YEQQ",
+    "https://www.bilibili.com/video/BV1ie8t6UEzH"
+   ],
+   "plain_share": 0.0
   },
   "神bin": {
    "meaning": "对选手 Bin 的夸张称呼，常配合「天降」等词使用，表示他像神一样降临、发挥神勇。",
@@ -4945,6 +5869,24 @@
    },
    "wordlike": true
   },
+  "管住嘴": {
+   "meaning": "在比赛直播里劝人说话谨慎、别乱说或别“奶”（别提前吹捧、别乌鸦嘴），常用来提醒解说或观众别立 flag。",
+   "english": "Watch your mouth / don't jinx it.",
+   "meme_when": "在比赛直播里劝人别乱说、别奶时是梗；「管住嘴迈开腿」这类是字面意思的普通说法，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "别奶，管住嘴",
+    "還沒奪冠 管住嘴",
+    "米勒管住嘴"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.15
+  },
   "纳尼": {
    "meaning": "表示惊讶、疑问或诧异，相当于「什么？」「怎么会？」",
    "english": "What?! (expression of surprise or confusion)",
@@ -5099,6 +6041,28 @@
     "checked": true
    }
   },
+  "翻过这座山": {
+   "meaning": "给 LPL 战队（如 BLG、IG）加油的口号，意思是希望他们越过强敌、翻过这座高山，走到最后、让世界听到他们的故事。",
+   "english": "A rallying cry urging an LPL team to overcome the mountain (strong opponents) and make it to the top.",
+   "meme_when": "给 LPL 队伍加油、希望他们战胜强敌时是梗；单纯说爬山或攀岩时是字面意思。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "翻过这座山！我们一直为你们欢呼！",
+    "翻过这座山他们就会听到你的故事",
+    "只差一步了，BLG，翻过这座山吧！"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1mRW46XEdS"
+   ],
+   "variants": [
+    "ig加油翻过这座山"
+   ],
+   "plain_share": 0.07
+  },
   "老九他没毛病": {
    "meaning": "老九指三六九，也就是选手369，说他没毛病、他是对的。也可以指无畏契约的Sword9，或者任何ID里带9的选手。",
    "english": "",
@@ -5159,6 +6123,18 @@
     "of": "4ce0836339",
     "checked": true
    }
+  },
+  "老爸到了": {
+   "meaning": "",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "老爸到了"
+   ],
+   "sources": []
   },
   "老霸道了": {
    "meaning": "太厉害了，或者表达某人或某事非常霸道或强势。也是“老爸到了”的谐音：调侃某个选手或队伍是对面的“爸爸”。",
@@ -5511,6 +6487,29 @@
     "checked": true
    }
   },
+  "要来了": {
+   "meaning": "用来预告即将发生大事、精彩或离谱的场面，常带起哄、调侃的语气；「要来力」是它的谐音写法。",
+   "english": "Something big is coming / Here it comes (used to hype or tease an upcoming moment).",
+   "meme_when": "在比赛或直播里预告精彩、离谱场面时是梗；单纯说某件事即将发生时是字面意思。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "要来力",
+    "最后两个大的要来了",
+    "大的要来了"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1PcUxzEETD",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf"
+   ],
+   "source": {
+    "phrase": "大的要来了",
+    "how": "guess"
+   },
+   "plain_share": 0.12
+  },
   "警钟长鸣": {
    "meaning": "提醒自己和队友保持警惕、别松懈、稳住心态的刷屏口号，常和「稳住」「加油」连用。",
    "english": "A rallying cry to stay alert and not get complacent.",
@@ -5587,6 +6586,21 @@
    },
    "wordlike": true
   },
+  "请输入文本": {
+   "meaning": "这句话是表示强到抽象，无语至极",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "请输入文本"
+   ],
+   "sources": [],
+   "notes": [
+    "这句话是表示强到抽象，无语至极"
+   ]
+  },
   "读书": {
    "meaning": "指代的是游戏中出”杀人书“的行为",
    "english": "",
@@ -5620,6 +6634,26 @@
     "checked": true
    },
    "wordlike": true
+  },
+  "谁是大明星": {
+   "meaning": "",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "已经很久没拿分了—需要有一个人站出来—谁是大明星—冠军点出现了",
+    "谁是大明星 是对面",
+    "Let's goooooo!!谁是大明星!"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV199h969EbR"
+   ],
+   "variants": [
+    "大明星"
+   ]
   },
   "豹一把": {
    "meaning": "指在比赛里选一把奈德丽（豹女）来玩，常带「不留遗憾」的意味，类似「选一把豹女」；也用来调侃或期待选手拿豹女。",
@@ -6119,6 +7153,52 @@
    },
    "family": "怎么翻的"
   },
+  "这是人类啊": {
+   "meaning": "基于上下文，玩机器的一个梗，有时候选手发挥太抽象了所以直呼不是人",
+   "english": "",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "这是人类？为什么要这么近点",
+    "这是人类呀",
+    "这是人类吗"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1CvaN6iE9t",
+    "https://www.bilibili.com/video/BV1KDUpz7EEf",
+    "https://www.bilibili.com/video/BV1vcaY6YEQQ"
+   ],
+   "notes": [
+    "基于上下文，玩机器的一个梗，有时候选手发挥太抽象了所以直呼不是人"
+   ],
+   "variants": [
+    "这是人啊"
+   ]
+  },
+  "这是哪条": {
+   "meaning": "用来嘲讽或质疑对方身份、资格，相当于「你算哪根葱」「你是哪条路边（的野狗）」，常和「路边」一起用；在 BLG 续约 Knight 的视频里，也用来调侃「这是哪条（选手）」。",
+   "english": "Who the hell are you? / Which nobody is this?",
+   "meme_when": "在质疑、嘲讽某人身份或资格时是梗；问具体哪条路、哪条线时是字面意思。",
+   "games": [
+    "valorant"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "还以为是左手 这是哪条路边蹭的",
+    "这是哪条路边啊？",
+    "这是哪条路边？我还以为我手大哥呢"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1rkWy6REBP"
+   ],
+   "source": {
+    "phrase": "哪条",
+    "how": "guess"
+   },
+   "plain_share": 0.38
+  },
   "这能翻": {
    "meaning": "对比赛中出现意外翻盘（或差点翻盘）的感叹，常带反问语气，表示难以置信",
    "english": "",
@@ -6342,17 +7422,27 @@
     "阿一古，队友都在上那先锋，自己下路贪吃",
     "说家乡话诶，哎一古",
     "请到哎一古了",
-    "哎一古马头把线带出来了"
+    "哎一古马头把线带出来了",
+    "我什么听到啊一古才能不笑啊",
+    "啊一古放心吧 哥们",
+    "超威你一定要同意啊 啊一古"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV17XxP6CE7n",
     "https://www.bilibili.com/video/BV19wnQ6sExk",
     "https://www.bilibili.com/video/BV1Eas967EY9",
     "https://live.bilibili.com/6",
-    "https://www.bilibili.com/video/BV1ua4W6XEJd"
+    "https://www.bilibili.com/video/BV1ua4W6XEJd",
+    "https://www.bilibili.com/video/BV1b6m2zEEun",
+    "https://www.bilibili.com/video/BV1dkUMzxE93"
    ],
    "variants": [
-    "哎一古"
+    "哎一古",
+    "啊一古",
+    "阿一股",
+    "阿一古在干嘛",
+    "阿一古稳住",
+    "允许阿一古"
    ],
    "use": {
     "when": [
@@ -6368,6 +7458,24 @@
     "of": "04f45b404a",
     "checked": true
    }
+  },
+  "阿西吧": {
+   "meaning": "韩语脏话的谐音，用来表达懊恼、无语或吐槽，类似「我去」「靠」。",
+   "english": "A Korean swear word used as an exclamation of frustration or annoyance, like \"damn\" or \"ugh\".",
+   "meme_when": "在比赛或直播里选手失误、局面崩了时刷是当梗用；「阿一古，肯恰那，阿西吧，米洽锁」这类句子是模仿韩语口头禅，也是当梗用。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "41阿西吧",
+    "安息吧还是阿西吧）",
+    "大飞：阿西吧，刚才切屏去了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ"
+   ]
   },
   "陌生": {
    "meaning": "调侃某支队伍或选手表现反常、不像平时那样，常用「稳得陌生」「有点陌生」表示对反常发挥的惊讶。",
@@ -6576,6 +7684,42 @@
     "checked": true
    }
   },
+  "高手不赢前三把": {
+   "meaning": "输掉一局（尤其是第一局）时的自我安慰或调侃，说真正的高手不赢第一把，先让一局；XX 放「第一把」「前三把」这类局数。",
+   "english": "A joking excuse when a team loses a game: \"Real masters don't win the first game\" (they let you have it first).",
+   "meme_when": "输掉一局时刷是调侃或自我安慰；赢了以后或单纯说比赛结果时不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-22",
+   "examples": [
+    "24年决赛BLG也是赢了第一局最后输了，高手不赢第一把",
+    "高手不赢第一把哈哈",
+    "高手不赢第一把 高手不赢最后一把"
+   ],
+   "sources": [
+    "https://www.bilibili.com/video/BV1TEUKzNEUo",
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "高手不赢前两把",
+    "高手不赢第一局",
+    "高手不赢第二把",
+    "高手不赢第二局"
+   ],
+   "skeletons": [
+    "高手不赢XX"
+   ],
+   "slot": "词",
+   "fills": [
+    "前三把",
+    "前两把",
+    "第一局",
+    "第二把",
+    "第二局"
+   ],
+   "plain_share": 0.0
+  },
   "高手不赢第一把": {
    "meaning": "输掉第一局时的自我安慰或调侃，说真正的高手不赢第一把，先让一局。",
    "english": "A self-comforting joke when losing the first game: real experts don't win the first round.",
@@ -6695,13 +7839,25 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "ban加里奥": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "ban塞拉斯": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "ban巴德": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "big加油": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "big加油lpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "bin加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6711,17 +7867,85 @@
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "bin哥稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "bin稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "blgknowmyname": {
    "reason": "not a meme (report 2026-12-16)",
    "date": "2026-12-16"
+  },
+  "blg一穿四lck夺冠": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg一穿四拿下含金量最高的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg一穿四有感觉吗": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg一穿四牛逼": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg你加油lpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg做到吧拿下含金量最高的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg冲啊lpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "blg加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "blg加油lpl全村的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "blg加油lpl加油": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "blg加油lpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油lpl最后的希望冲冲冲": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油lpl最后的排面": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油lpl最后的机会": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油lpl最后的火种了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油lpl最后的荣光": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "blg加油加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6731,9 +7955,49 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "blg加油哇lpl最后的火种": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油啊lpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg加油夺冠就是lpl最有含金量的冠军喝彩喝彩": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "blg加油稳住": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "blg夺冠将会是最有含金量的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg牛逼一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg真要一穿四了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg稳住稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg要一穿四lck了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "blg要一穿四了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "chovy加油": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6755,6 +8019,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "geng稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "gen加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6762,6 +8030,10 @@
   "gg加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "ignb": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "ig加油": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6779,6 +8051,14 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "ig加油稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "ig加油翻过这座山他们就会听到你的名字": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "ig加油让二追三": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6786,6 +8066,14 @@
   "ig必胜": {
    "reason": "not a meme (IG vs GEN live report)",
    "date": "2026-11-08"
+  },
+  "ig稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "ig虽败犹荣加油blglpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "lck加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6807,6 +8095,26 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "lpl最后的希望blg冲冲冲": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "lpl最后的希望blg加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "lpl最后的希望亚洲的最后排面blg加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "lpl最后的希望加油blg": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "lpl最后的排面blg加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "l领会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6818,6 +8126,14 @@
   "nowyouknowmyname": {
    "reason": "not a meme (report 2026-12-16)",
    "date": "2026-12-16"
+  },
+  "rng2022lpl出征优秀那我也是": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "rng2022lpl出征要坚强rng2022lpl出征要坚强rng2022lpl出征要坚强rng2022lpl出征要坚强rng2022lpl出征要坚强": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "rng加油": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6847,6 +8163,10 @@
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "t1稳住啊": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "tes加油": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6859,6 +8179,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "viper稳住啊": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "we加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6867,9 +8191,73 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "一传四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一定要稳住啊": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿4lck": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四blg": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四blg牛逼": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四lck最有含金量的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四nb": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四有感觉吗": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四杀穿lck最有含金量的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四来了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四稳了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "一穿四那就是含金量最高的冠军了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "三星加油": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "下路稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "不买": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6890,6 +8278,10 @@
   "不要狐狸": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "不选别亮": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "专业": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6915,6 +8307,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "仙台一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "以我之名knowmyname": {
    "reason": "not a meme (report 2026-12-16)",
    "date": "2026-12-16"
@@ -6927,13 +8323,53 @@
    "reason": "这句话是游戏角色塞勒芬妮的语音",
    "date": "2026-11-15"
   },
+  "你说啥rng2022lpl出征超凶的": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "信念如初": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "假如一穿四将会是最有含金量的冠军": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "允许一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "兄弟们稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "全对": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "兰子又是你": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "兰子稳住啊": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "冲破昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "决赛加油": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "冷静稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "准备一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "几比几了": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6942,6 +8378,28 @@
   "几点开始": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "刚来XX": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22",
+   "phrases": [
+    "刚来chovy同意了吗",
+    "刚来ig赢了吗",
+    "刚来什么情况",
+    "刚来哪边好的",
+    "刚来怎么串",
+    "刚来战况如何",
+    "刚来谁是好人",
+    "刚来谁是好的",
+    "刚来谁是正义",
+    "刚来谁是罪犯",
+    "刚来谁赢了",
+    "刚来赢了吗",
+    "刚来超威同意了吗",
+    "刚来那边好人",
+    "刚来那边是好的",
+    "刚来闭眼了吗"
+   ]
   },
   "刚来几比几了": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6962,6 +8420,10 @@
   "别玩狐狸": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "刺激": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "剑姬": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6987,6 +8449,22 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "加油blglpl最后的希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "加油blglpl最后的希望了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "加油blglpl最后的拍面": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "加油blglpl最后的牌面干掉t1": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "加油gen": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7010,6 +8488,10 @@
   "加油加油ig": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "加油吧blglpl唯一希望": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "加油吧ig": {
    "reason": "not a meme (report 2026-11-09)",
@@ -7040,13 +8522,41 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "厄锤": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "又是你": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "又是你俩": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "又是你多兰": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "又是多兰": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "各位早上好": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "合影留念": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "合理": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "名场面": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "吓人": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7080,6 +8590,10 @@
    "reason": "not a meme (taken out of 超威同意了, comparison doc 2026-11-16)",
    "date": "2026-11-23"
   },
+  "多兰又是你": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "多兰发力了": {
    "reason": "not a meme (taken out of 超威同意了, comparison doc 2026-11-16)",
    "date": "2026-11-23"
@@ -7087,6 +8601,10 @@
   "多兰生气了": {
    "reason": "not a meme (taken out of 超威同意了, comparison doc 2026-11-16)",
    "date": "2026-11-23"
+  },
+  "多兰稳住啊": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "多兰突破口": {
    "reason": "not a meme (taken out of 超威同意了, comparison doc 2026-11-16)",
@@ -7136,6 +8654,30 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "好鞭": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "如同仙上降魔主真是人间太岁神这个贾克斯": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "如同天上降魔主真乃人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "如同天上降魔主真是人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "如同天上降魔主真是人间太岁神这个贾克斯": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "如同天上降魔主真是人间太岁神这个贾科斯": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "完蛋": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7164,6 +8706,14 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "巴德": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "巴德不ban吗": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "开大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7187,6 +8737,10 @@
   "恭喜blg": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "恭喜blg一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "恭喜blg夺冠": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7228,17 +8782,121 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "想赢做傲风m6": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "想赢坐傲风m6": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "想赢座傲风m6": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "我是皇杂rng2022lpl出征要坚强": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "我的毒没有解药": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "我的解药也有毒": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "我的解药没有毒": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "我说如同天上降魔主真是人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "打破昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "打破昨日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "扫兴": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "抛开昔日就枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "抛开昔日旧枷锁今日方才我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "抛开昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "抛开昔日旧枷锁今日方知我是我世1上bin": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "抛开昔日旧枷锁今日方知我是我各位早安": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "抛开昔日旧枷锁今日方知我说我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "抛弃昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "拿下": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "挣脱昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "提前恭喜blg": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "放下心中旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "斩掉昨日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "斩断旧日枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "斩断昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "斩断昔日旧枷锁你今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "斩断昨日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "斩断昨日旧枷锁今日方知我是我blg加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "无事发生": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "早上好": {
    "reason": "not a meme (report 2026-11-09)",
@@ -7304,6 +8962,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "求你了稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "泪目": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
@@ -7316,6 +8978,18 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "犹如天上降魔主真是人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "犹如天上降魔主真是人间太岁神这个贾斯克牛逼": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "犹如天上降魔种真是人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "现在几比几了": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -7324,9 +8998,17 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "真的很帅": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "知我之名knowmyname": {
    "reason": "not a meme (report 2026-12-16)",
    "date": "2026-12-16"
+  },
+  "破除往日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "确实打不过": {
    "reason": "not a meme (report 2026-11-09)",
@@ -7340,17 +9022,73 @@
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "稳住blg": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住一定要稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "稳住不要急": {
    "reason": "not a meme (report 2026-12-16)",
    "date": "2026-12-16"
+  },
+  "稳住兄弟们": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住冷静": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "稳住加油": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "稳住加油blg": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "稳住啊blg": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
+  },
+  "稳住啊ig": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住啊t1": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住啊一定要稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住啊兄弟们": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住啊求求了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住啊稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住求你们了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "稳住求求了": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "穩住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "笑哭了": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7368,13 +9106,165 @@
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "纽约一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "纽约见": {
    "reason": "日常用语，道别时约好在哪里或者什么时候见",
    "date": "2026-11-08"
   },
+  "给我一穿四": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "给我稳住": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻了翻过这座山他们就会听见你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们会听到你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你们的故事ig加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你们的故事不管故事的结局": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你们的故事不管故事的结局blg加油lpl加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你的名字": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你的声音": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你的故事不管故": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到你的故事不管故事的结局如何加油ig": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听到我们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听见你们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听见你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就会听过你们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就能听到你的名字": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就能听到你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们就能听到你的故事不管故事的结局如何blg去加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山他们才会听到你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山就会听到你们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山就能听到你们的名字": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山就能听到你们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山让世界听到你们的声音": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山让世界听到你们的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山让世界听到我们的声音": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过这座山让世界听见你们的声音": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过那座山他们就会听到你的名字": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过那座山他们就会听到你的故事": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "翻过那座山他们就会听到你的故事ig加油": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "脱开旧日枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "自ban加里奥": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "自己ban加里奥": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "解开昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "警告一次": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "认可": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "让2追3": {
    "reason": "not a meme (report 2026-11-09)",
@@ -7404,6 +9294,14 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "记得ban加里奥": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "说得好放下昔日旧枷锁今日方知我是我": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "赛事": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7424,6 +9322,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "这不是外挂": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
   "这是直播吗": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -7439,6 +9341,18 @@
   "送大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "那句话叫如同天上降魔主真是人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "那叫如同天上降魔主真乃人间太岁神": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "那我也是rng2022lpl出征rng": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "锁住": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7479,6 +9393,14 @@
   "领大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "风气今朝": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
+  },
+  "风起今朝": {
+   "reason": "not a meme (report 2026-12-22)",
+   "date": "2026-12-22"
   },
   "风起今朝knowmyname": {
    "reason": "not a meme (report 2026-12-16)",
