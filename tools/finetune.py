@@ -21,8 +21,8 @@ builds a small C helper the first time, with the TinyCC it brings (or with Micro
 compiler, CC). check makes sure that works before anything is downloaded for training: it
 pairs Triton with PyTorch as triton-windows' README has it (with --uv it installs the
 Triton that goes), runs a small kernel in a Python of its own so what the C compiler says
-lands in the log, and, if it fails, shows TinyCC's own words on small files and tries
-Microsoft's compiler when Visual Studio has one (then train builds with it too).
+lands in the log, and, if it fails, shows TinyCC's own words on small files and tries the
+other C compilers the PC has: Microsoft's, gcc, clang (train then builds with that one too).
 
 Memory: LoRA on the model in 16 bits, as Unsloth advises for Qwen3.5 (in 4 bits it loses
 more than usual). The 4B model needs about 10 GB; the 9B one about 22 GB, more than a
@@ -67,6 +67,7 @@ MEMORY_HELP = (
     "holds: ollama ps, then ollama stop NAME) and run it again; or run it with --bits 8 "
     "(about half the memory).")
 COMPILER = "c-compiler.txt"  # in --work: the C compiler Triton works with, when not TinyCC
+TCC_VARIABLES = ("C_INCLUDE_PATH", "CPATH", "LIBRARY_PATH")  # folders TinyCC adds to its own
 
 
 # -- what it prints ---------------------------------------------------------------------------
@@ -355,6 +356,21 @@ def triton_works(work, env=None):
     return done.returncode == 0, (done.stdout + done.stderr).strip()
 
 
+def forget_compiler_folders():
+    """Take TCC_VARIABLES out of the environment, for this Python and what it starts. Another
+    C compiler's setup (MinGW's, say) may have set them, and TinyCC searches those folders
+    before its own headers, so it would read headers it can't. {name: what it was}."""
+    return {name: os.environ.pop(name) for name in TCC_VARIABLES if name in os.environ}
+
+
+def other_compilers():
+    """The C compilers Triton can be given (CC) when TinyCC fails, that this PC has: [(whose,
+    path)]. Microsoft's is the one triton-windows supports; gcc and clang may work."""
+    found = [("Microsoft's, from Visual Studio", msvc_compiler())]
+    found += [(name, shutil.which(name)) for name in ("gcc", "clang")]
+    return [(whose, path) for whose, path in found if path]
+
+
 def tcc_steps(tcc, include, libs, python_lib, nvidia, folder):
     """What shows where TinyCC goes wrong, step by step, each in folder with plain paths:
     its version, a tiny program (built, then run), Python's headers in a DLL, and Triton's
@@ -459,14 +475,16 @@ def triton_pairing(args):
 
 def triton_ready(args):
     """Whether Triton builds and runs a kernel here (see the module's notes). When TinyCC
-    fails, shows what it says and tries Microsoft's C compiler if Visual Studio has one; the
-    compiler that works, if not TinyCC, is kept in COMPILER for train."""
+    fails, shows what it says and tries the PC's other C compilers (other_compilers); the one
+    that works, if not TinyCC, is kept in COMPILER for train."""
     import tempfile
     chosen = os.path.join(args.work, COMPILER)
     if os.path.exists(chosen):
         os.remove(chosen)  # decided again below
     print(f"Triton {_installed('triton-windows', 'triton')}; temporary files go to "
           f"{tempfile.gettempdir()}")
+    for name, folders in forget_compiler_folders().items():
+        print(f"Left {name} out ({folders}): TinyCC would look there before its own headers.")
     print("Can Triton build and run a kernel on the GPU? Unsloth's speed-ups and Qwen3.5's "
           "attention need it ...")
     worked, said = triton_works(args.work)
@@ -475,20 +493,19 @@ def triton_ready(args):
         return True
     print("It can't. What TinyCC, the C compiler Triton brings, says on small files:")
     compiler_report(args.work)
-    cl = msvc_compiler()
-    if cl:
-        print(f"Trying Microsoft's C compiler from Visual Studio instead: {cl}")
-        worked, said = triton_works(args.work, {"CC": cl})
+    others = other_compilers()
+    if not others:
+        print("This PC has no other C compiler (Visual Studio's, gcc or clang) to try.")
+    for whose, compiler in others:
+        print(f"Trying another C compiler ({whose}): {compiler}")
+        worked, said = triton_works(args.work, {"CC": compiler})
         _show(said)
         if worked:
             with open(chosen, "w", encoding="utf-8") as f:
-                f.write(cl)
-            os.environ["CC"] = cl  # for Unsloth below, as train will do
+                f.write(compiler)
+            os.environ["CC"] = compiler  # for Unsloth below, as train will do
             print("That works: training will build with it too.")
             return True
-    else:
-        print("Visual Studio's C compiler isn't installed either, so there is nothing else "
-              "to try here.")
     print("Triton can't build its GPU helper (what the compiler said is above), and training "
           "needs it, so it stops here, before downloading anything for training.")
     return False
@@ -616,6 +633,7 @@ def train(args):
     name = args.name or f"memejudge-{args.size}"
     print(f"{len(lessons)} lessons from {args.lessons}; teaching {BASES[args.size]} for "
           f"{args.epochs} epochs, into Ollama as {name}")
+    forget_compiler_folders()  # as check did
     chosen = os.path.join(args.work, COMPILER)
     if not os.environ.get("CC") and os.path.exists(chosen):
         with open(chosen, encoding="utf-8") as f:

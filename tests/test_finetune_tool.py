@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPEC = importlib.util.spec_from_file_location("finetune",
@@ -145,6 +146,27 @@ class FinetuneToolTest(unittest.TestCase):
             self.assertIn(flag, driver)
         self.assertIn("-lpython313", steps[3][1])
         self.assertTrue(compile(finetune.TRITON_TEST, "triton-test.py", "exec"))
+
+    def test_tinycc_doesnt_see_another_compilers_folders(self):
+        # TinyCC reads these before its own headers (tcc.c, set_environment)
+        with mock.patch.dict(os.environ, {"CPATH": "C:\\MinGW\\include", "KEPT": "yes"}):
+            os.environ.pop("C_INCLUDE_PATH", None)
+            os.environ.pop("LIBRARY_PATH", None)
+            self.assertEqual(finetune.forget_compiler_folders(),
+                             {"CPATH": "C:\\MinGW\\include"})
+            self.assertNotIn("CPATH", os.environ)
+            self.assertEqual(os.environ["KEPT"], "yes")
+            self.assertEqual(finetune.forget_compiler_folders(), {})
+
+    def test_it_tries_the_other_c_compilers_the_pc_has(self):
+        with mock.patch.object(finetune, "msvc_compiler", return_value="V\\cl.exe"), \
+                mock.patch.object(finetune.shutil, "which",
+                                  side_effect=lambda name: {"gcc": "M\\gcc.exe"}.get(name)):
+            self.assertEqual([path for _, path in finetune.other_compilers()],
+                             ["V\\cl.exe", "M\\gcc.exe"])
+        with mock.patch.object(finetune, "msvc_compiler", return_value=None), \
+                mock.patch.object(finetune.shutil, "which", return_value=None):
+            self.assertEqual(finetune.other_compilers(), [])
 
 
 if __name__ == "__main__":
