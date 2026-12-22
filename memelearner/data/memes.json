@@ -136,33 +136,22 @@
     "checked": true
    }
   },
-  "dnys": {
-   "meaning": "「懂你意思」的拼音首字母缩写，在弹幕里表示「我明白你的意思」，传达心领神会的默契。",
-   "english": "Initialism for \"dong ni yi si\" (\"I get what you mean\"), used in chat to show understanding.",
+  "doro": {
+   "meaning": "指选手多兰（Doran）的昵称/外号，弹幕里常用来称呼他，也常和「橘子」「培根」等说法一起玩梗。",
+   "english": "A nickname for the LoL player Doran, often used in playful memes.",
+   "meme_when": "在提到多兰或相关选手时当外号/梗用；单独出现时也可能只是名字。",
    "games": [
-    "valorant"
+    "lol"
    ],
-   "added": "2026-11-15",
+   "added": "2026-12-16",
    "examples": [
-    "dnys"
+    "Doro收了BLG的欧润橘",
+    "doro在干嘛",
+    "短剧里多兰要穿doro的衣服了，dorodorodod?"
    ],
    "sources": [
-    "https://www.bilibili.com/video/BV199h969EbR"
-   ],
-   "use": {
-    "when": [
-     "离谱",
-     "吵架",
-     "现场"
-    ],
-    "tone": "调侃",
-    "how": "弹幕里出现看不懂的操作或有人话里有话时，刷「dnys」表示心领神会、懂了对方的意思。",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "6248db4bdb",
-    "checked": true
-   }
+    "https://live.bilibili.com/6"
+   ]
   },
   "ggg": {
    "meaning": "就是一种对于gg的刷屏，表示想让现在正在进行的游戏赶紧结束",
@@ -207,13 +196,16 @@
    "examples": [
     "不论故事的结局，让新人再次感受一下老ig，ig冲鸭",
     "打出你们的风采就行！！！输赢不重要了小ig！冲",
-    "jk再帮ig冲一次吧"
+    "jk再帮ig冲一次吧",
+    "不管故事的结局！！ig冲鸭！！",
+    "赢了血赚 输了不亏 小ig 冲鸭！"
    ],
    "sources": [
     "https://live.bilibili.com/6"
    ],
    "variants": [
-    "blg冲"
+    "blg冲",
+    "ig冲鸭"
    ],
    "use": {
     "when": [
@@ -230,36 +222,6 @@
     "checked": true
    }
   },
-  "ig冲鸭": {
-   "meaning": "给IG战队加油的口号，意思是「IG加油、往前冲」；「冲鸭」是「冲呀」的可爱谐音写法。",
-   "english": "Go IG! (cheer for the IG team)",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-09",
-   "examples": [
-    "不论故事的结局，让新人再次感受一下老ig，ig冲鸭",
-    "不管故事的结局！！ig冲鸭！！",
-    "赢了血赚 输了不亏 小ig 冲鸭！"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "use": {
-    "when": [
-     "加油",
-     "开局",
-     "赢了"
-    ],
-    "tone": "加油",
-    "how": "在IG战队比赛开始前或比赛中，刷「ig冲鸭」给他们打气助威",
-    "template": "XX冲鸭",
-    "who": "战队",
-    "by": "deepseek/deepseek-flash",
-    "of": "514d7a1b8f",
-    "checked": true
-   }
-  },
   "ig牛逼": {
    "meaning": "给战队或选手加油、夸赞的口号，意思是「XX 太厉害了/太强了」，常用来为 IG 等队伍或选手喝彩。",
    "english": "Go XX! / XX is awesome — a cheer praising a team or player.",
@@ -273,10 +235,15 @@
     "IG牛逼IG永不加班",
     "许哥牛逼1",
     "许哥不是区许哥牛逼",
-    "许哥牛逼，许哥伟大，抱团也够三慕斯跪下！"
+    "许哥牛逼，许哥伟大，抱团也够三慕斯跪下！",
+    "BLG!牛逼！！！，手大哥牛逼！BIN哥牛逼！XUN哥牛逼！V神牛逼！ON哥牛逼！",
+    "bin哥牛逼，手神牛逼，xun哥中国牛逼",
+    "bin哥牛逼，真正的世一上！！！"
    ],
    "sources": [
-    "https://www.bilibili.com/video/BV179H36HEgG"
+    "https://www.bilibili.com/video/BV179H36HEgG",
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1QAW36VEWg"
    ],
    "notes": [
     "有时是夸有时是反讽"
@@ -296,7 +263,38 @@
     "尺帝牛逼",
     "shy牛逼",
     "blg牛逼",
-    "埃及牛逼"
+    "埃及牛逼",
+    "bin哥牛逼",
+    "雷鸟牛逼",
+    "bin牛逼",
+    "牛逼blg",
+    "t1牛逼",
+    "夏安牛逼",
+    "板蓝根牛逼",
+    "一穿四牛逼",
+    "蛇头牛逼",
+    "中国队长牛逼",
+    "faker牛逼",
+    "rng牛逼",
+    "卧槽牛逼",
+    "队长牛逼",
+    "丹尼牛逼",
+    "多兰牛逼",
+    "geng牛逼",
+    "viper牛逼",
+    "ez牛逼",
+    "斌哥牛逼",
+    "圣枪哥牛逼",
+    "on牛逼",
+    "牛逼合影",
+    "李哥牛逼",
+    "尺子牛逼",
+    "兰子牛逼",
+    "xun哥牛逼",
+    "bilibili牛逼",
+    "牛逼xun",
+    "big牛逼",
+    "大师牛逼"
    ],
    "use": {
     "when": [
@@ -424,18 +422,27 @@
     "o出瞎开",
     "O出乱开",
     "o出有啥用",
-    "wei出太想证明自己辣"
+    "wei出太想证明自己辣",
+    "兰出买了",
+    "多兰出个大肉就难打了",
+    "没兰出我不知道blg怎么赢两局",
+    "尺出送一下",
+    "尺出打不过jiaqi的",
+    "尺出会送的"
    ],
    "sources": [
     "https://live.bilibili.com/6"
    ],
    "notes": [
-    "这是梗”X出“， 出 读作 chu， 和畜生的畜同音，这个梗是咒骂某选手玩的像个畜生（表现不佳或者人品很差）"
+    "这是梗”X出“， 出 读作 chu， 和畜生的畜同音，这个梗是咒骂某选手玩的像个畜生（表现不佳或者人品很差）",
+    "来源同”wei出“"
    ],
    "variants": [
     "o出",
     "shy出",
-    "jia出"
+    "jia出",
+    "兰出",
+    "尺出"
    ],
    "use": {
     "when": [
@@ -578,41 +585,12 @@
     "by": "deepseek/deepseek-flash",
     "of": "120569c4ac",
     "checked": true
-   }
-  },
-  "中华有兰": {
-   "meaning": "由「中华有尺」变来的反讽说法，把尺帝换成多兰（Doran），调侃多兰做出离谱操作、像在帮 LPL 一样。",
-   "english": "A sarcastic twist on \"Zhonghua you Chi,\" swapping Ruler for Doran to mock his throws as if he were helping the LPL.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "中华有兰，安心哈哈哈哈",
-    "中华有兰子，求求你了兰子",
-    "中华有兰，多兰加油"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "use": {
-    "when": [
-     "离谱",
-     "打得烂",
-     "名场面"
-    ],
-    "tone": "反讽",
-    "how": "多兰做出离谱操作、送人头或帮了对面时，刷「中华有兰」反讽他像在帮LPL。",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "e1db2bf96a",
-    "checked": true
-   }
+   },
+   "wordlike": true
   },
   "中华有尺": {
    "meaning": "尺帝（ruler）选手曾在lpl打过两年，当时这句话是夸奖当时代表lpl赛区做出贡献的尺帝的夸奖，现在这句话是对于在lck赛区尺帝的反讽，嘲笑他作为对手却做出让自己可能输掉游戏的举动，好像仍然向着lpl做出贡献",
-   "english": "",
+   "english": "A sarcastic twist on \"Zhonghua you Chi,\" swapping Ruler for Doran to mock his throws as if he were helping the LPL.",
    "games": [
     "lol"
    ],
@@ -620,13 +598,19 @@
    "examples": [
     "中华有尺 这是哪一年",
     "中路中华有尺",
-    "中华有尺，尺帝加油"
+    "中华有尺，尺帝加油",
+    "中华有兰，安心哈哈哈哈",
+    "中华有兰子，求求你了兰子",
+    "中华有兰，多兰加油"
    ],
    "sources": [
     "https://live.bilibili.com/6"
    ],
    "notes": [
     "尺帝（ruler）选手曾在lpl打过两年，当时这句话是夸奖当时代表lpl赛区做出贡献的尺帝的夸奖，现在这句话是对于在lck赛区尺帝的反讽，嘲笑他作为对手却做出让自己可能输掉游戏的举动，好像仍然向着lpl做出贡献"
+   ],
+   "variants": [
+    "中华有兰"
    ],
    "use": {
     "when": [
@@ -762,7 +746,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "d6ce783061",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "亮剑": {
    "meaning": "鼓励选手或队伍主动进攻、拿出看家本领放手一搏，不要保守防守。",
@@ -792,7 +777,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "f12b327fb9",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "人情局": {
    "meaning": "指比赛双方出于人情、面子或利益而有意放水、不全力争胜的对局。",
@@ -830,7 +816,70 @@
     "by": "deepseek/deepseek-flash",
     "of": "9569cc0a91",
     "checked": true
-   }
+   },
+   "wordlike": true
+  },
+  "人类阵营胜利": {
+   "meaning": "观众把比赛双方分成「人类」和「异形/僵尸」两个阵营，刷「人类XX」给人类一方加油或宣布人类一方获胜，XX 里放「阵营胜利」「必胜」「加油」等。",
+   "english": "A chant where viewers label one side of a match as \"humanity\" and cheer for or declare its victory, e.g. \"humanity wins\"",
+   "meme_when": "比赛进行中或结束时刷「人类阵营胜利」「人类必胜」是玩梗；单独说「人类」或字面意思时不算。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "人类阵营胜利",
+    "人类阵营加油",
+    "僵尸退潮，人类胜利"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1ua4W6XEJd"
+   ],
+   "variants": [
+    "人类必胜",
+    "人类胜利",
+    "人类阵营获胜",
+    "人类获胜",
+    "人类加油",
+    "人类阵营加油",
+    "人类有尺",
+    "人类阵容胜利",
+    "人类阵营",
+    "人类阵营必胜",
+    "人类赢了",
+    "人类的胜利",
+    "人类一败涂地",
+    "人类大胜",
+    "人类大胜利",
+    "人类辛苦了",
+    "人类阵营赢了"
+   ],
+   "skeletons": [
+    "人类XX"
+   ],
+   "slot": "词",
+   "fills": [
+    "阵营胜利",
+    "必胜",
+    "胜利",
+    "阵营获胜",
+    "获胜",
+    "加油",
+    "阵营加油",
+    "有尺",
+    "阵容胜利",
+    "阵营",
+    "阵营必胜",
+    "赢",
+    "的胜利",
+    "一败涂地",
+    "大胜",
+    "大胜利",
+    "辛苦",
+    "阵营赢"
+   ],
+   "plain_share": 0.0
   },
   "伟大": {
    "meaning": "用来夸赞选手或操作，常带调侃或反讽意味，表示「很了不起」「格局大」，常配「无需多言」使用",
@@ -862,7 +911,54 @@
     "by": "deepseek/deepseek-flash",
     "of": "6fc7dbec28",
     "checked": true
-   }
+   },
+   "wordlike": true
+  },
+  "保持质疑": {
+   "meaning": "「保持质疑」的句式变体：在比赛或预测前提醒大家别太乐观、别奶，先对队伍或选手保持怀疑态度；XX 里放的是「保持」「先」「继续」等修饰词。",
+   "english": "A chant telling people to stay skeptical / not get too optimistic before a match (\"keep doubting\").",
+   "meme_when": "比赛前或预测时刷是玩梗，提醒别奶；平时说「质疑」就是字面意思的怀疑。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "别合影了保持质疑",
+    "时刻保持质疑",
+    "先质疑，别奶"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1rjW86jEbX"
+   ],
+   "variants": [
+    "先质疑",
+    "继续质疑",
+    "先质疑再质疑",
+    "先相信再质疑",
+    "先质疑在质疑",
+    "别相信先质疑",
+    "时刻保持质疑",
+    "永远保持质疑",
+    "继续保持质疑"
+   ],
+   "skeletons": [
+    "XX质疑"
+   ],
+   "slot": "词",
+   "fills": [
+    "保持",
+    "先",
+    "继续",
+    "先质疑再",
+    "先相信再",
+    "先质疑在",
+    "别相信先",
+    "时刻保持",
+    "永远保持",
+    "继续保持"
+   ],
+   "plain_share": 0.0
   },
   "允许狂": {
    "meaning": "赢了强队（如T1）后可以得意、嚣张一阵子的调侃说法，常带「只允许狂一天」这类限定。",
@@ -923,7 +1019,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "b0d2cb31fc",
     "checked": true
-   }
+   },
+   "family": "允许狂"
   },
   "克烈王": {
    "meaning": "",
@@ -990,37 +1087,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "e8aaa407d0",
     "checked": true
-   }
-  },
-  "兰出": {
-   "meaning": "「X出」梗的变体，这里「兰出」指选手多兰（Doran），「出」与「畜」同音，用来骂他打得差、像畜生一样送。",
-   "english": "A variant of the \"X-chu\" insult meme, here targeting player Doran (\"Lan\") for playing badly.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "兰出买了",
-    "多兰出个大肉就难打了",
-    "没兰出我不知道blg怎么赢两局"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "离谱"
-    ],
-    "tone": "骂",
-    "how": "多兰打得差、送人头或坑了队伍时，刷“兰出”骂他像畜生一样送。",
-    "template": "XX出",
-    "who": "选手",
-    "by": "deepseek/deepseek-flash",
-    "of": "db92185e11",
-    "checked": true
-   }
+   },
+   "wordlike": true
   },
   "兰神王": {
    "meaning": "对选手多兰（Doran）的夸张称呼，把他叫作「兰神王」，用来调侃或吹捧他的表现，常带反讽意味。",
@@ -1146,7 +1214,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "64134f12f6",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "别奶": {
    "meaning": "劝别人别再说看好、夸赞某队的话，因为观众觉得被看好（\"奶\"）反而会让队伍输，是一种反向毒奶的迷信。",
@@ -1179,7 +1248,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "f364bbe29b",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "前方高能": {
    "meaning": "提醒接下来要出现精彩、刺激或出人意料的画面，让大家注意看。",
@@ -1214,7 +1284,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "bc554aaa2e",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "区区区": {
    "meaning": "跟蛆的读音一样，蛆对应龙。 游龙形容选手操作很秀，很carry，像龙在天上游，蛆在地上爬就是这句话的反面，形容一个选手打的很垃圾。",
@@ -1263,20 +1334,41 @@
    "meaning": "常用来接一句感谢或加油的话，表达「有太多话想说，汇成一句……」；但一般加感谢的话是用来反讽，而不是真的感谢。",
    "english": "A thousand words condensed into one: usually followed by thanks or cheers, but the thanks are generally sarcastic rather than sincere.",
    "games": [
-    "lol"
+    "lol",
+    "valorant"
    ],
    "added": "2026-11-09",
    "examples": [
     "千言万语，感谢兰子",
     "千言万语，感谢blg",
-    "千言万语，加油BLG！"
+    "千言万语，加油BLG！",
+    "千言万语 感谢现役 现役给你四个十六强，该",
+    "哦了受着输了也受着现在被骂了更是受着。现在别千言万语感谢现役了。放在我们那是正义必胜",
+    "神他妈千言万语，感谢现役是一个人刷的",
+    "qian千言万语感谢多兰",
+    "千言万语，感谢多兰好兄弟",
+    "千言万语，感谢多兰现役",
+    "千言万语 感谢国补",
+    "千言万语，感谢退役"
    ],
-   "sources": [],
+   "sources": [
+    "https://www.bilibili.com/video/BV1ie8t6UEzH",
+    "https://www.bilibili.com/video/BV1vcaY6YEQQ",
+    "https://live.bilibili.com/6"
+   ],
    "notes": [
     "一般加感谢的话是用来反讽而不是真的感谢"
    ],
+   "source": {
+    "phrase": "千言万语感谢现役",
+    "how": "learned"
+   },
    "variants": [
-    "千言万语感谢ig"
+    "千言万语感谢ig",
+    "千言万语感谢现役",
+    "千言万语感谢多兰",
+    "千言万语感谢国补",
+    "千言万语感谢退役"
    ],
    "use": {
     "when": [
@@ -1291,131 +1383,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "ca8e9f252f",
     "checked": true
-   }
-  },
-  "千言万语感谢国补": {
-   "meaning": "套用「千言万语感谢现役」的句式，把感谢对象换成「国补」（国家补贴），用来反讽地调侃 CN 赛区队伍表现差、像被喂了毒一样，表面感谢实则嘲讽。",
-   "english": "A sarcastic twist on \"a thousand words, thanks to the active players,\" replacing the object with \"national subsidy\" to m",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "千言万语 感谢国补"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1ie8t6UEzH"
-   ],
-   "source": {
-    "phrase": "千言万语感谢现役",
-    "how": "learned"
    },
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "离谱"
-    ],
-    "tone": "反讽",
-    "how": "CN赛区队伍打得差、输掉比赛或出现离谱操作时，刷这句表面感谢国补，实则嘲讽他们表现烂。",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "8febb02ad6",
-    "checked": true
-   }
-  },
-  "千言万语感谢多兰": {
-   "meaning": "套用「千言万语感谢现役」的句式，把感谢对象换成选手多兰，用来调侃式地感谢他（多兰好兄弟），带反讽意味。",
-   "english": "A playful, ironic thank-you to player Doran, modeled on the 'thanks to active players' meme.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "qian千言万语感谢多兰",
-    "千言万语，感谢多兰好兄弟",
-    "千言万语，感谢多兰现役"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "use": {
-    "when": [
-     "打得烂",
-     "离谱",
-     "名场面"
-    ],
-    "tone": "反讽",
-    "how": "多兰失误送掉比赛或打出离谱操作时，刷“千言万语感谢多兰”反讽地感谢他帮了对面",
-    "template": "千言万语感谢XX",
-    "who": "选手",
-    "by": "deepseek/deepseek-flash",
-    "of": "76011dd3dc",
-    "checked": true
-   }
-  },
-  "千言万语感谢现役": {
-   "meaning": "对仍在役的选手表达感谢，常带调侃或反讽意味，与「千言万语赶紧退役」等变体形成对照",
-   "english": "",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "千言万语 感谢现役 现役给你四个十六强，该",
-    "哦了受着输了也受着现在被骂了更是受着。现在别千言万语感谢现役了。放在我们那是正义必胜",
-    "神他妈千言万语，感谢现役是一个人刷的"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1ie8t6UEzH",
-    "https://www.bilibili.com/video/BV1vcaY6YEQQ"
-   ],
-   "use": {
-    "when": [
-     "输了",
-     "打得烂"
-    ],
-    "tone": "反讽",
-    "how": "选手或战队输比赛、打得差时，反着说感谢现役，调侃他们还在打",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "6ec55c6c71",
-    "checked": true
-   }
-  },
-  "千言万语感谢退役": {
-   "meaning": "套用「千言万语感谢现役」的句式，把感谢对象换成「退役」，反讽地调侃某位选手退役（或该退役），表面感谢实则玩梗。",
-   "english": "A sarcastic twist on \"a thousand words, thanks to the active players,\" mock-thanking someone for retiring.",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "千言万语，感谢退役"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1ie8t6UEzH"
-   ],
-   "source": {
-    "phrase": "千言万语感谢现役",
-    "how": "learned"
-   },
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "离谱"
-    ],
-    "tone": "反讽",
-    "how": "选手打得烂、失误送掉比赛或输掉后，刷“千言万语感谢退役”反讽他该退役了",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "a2d98bfce1",
-    "checked": true
-   }
+   "wordlike": true
   },
   "千言万语菜就退役": {
    "meaning": "套用「千言万语感谢现役」的句式，把后半句换成「菜就退役」，用来嘲讽打得差的选手，意思是「说再多也没用，打得菜就退役吧」。",
@@ -1425,7 +1394,8 @@
    ],
    "added": "2026-11-15",
    "examples": [
-    "千言万语，菜就退役"
+    "千言万语，菜就退役",
+    "千言万语 赶紧退役"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV1ie8t6UEzH"
@@ -1434,6 +1404,9 @@
     "phrase": "千言万语感谢现役",
     "how": "learned"
    },
+   "variants": [
+    "千言万语赶紧退役"
+   ],
    "use": {
     "when": [
      "打得烂",
@@ -1447,39 +1420,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "2c63745f0e",
     "checked": true
-   }
-  },
-  "千言万语赶紧退役": {
-   "meaning": "套用「千言万语感谢现役」的句式，把感谢换成催选手退役，用来调侃或反讽选手打得差、该退役了。",
-   "english": "A sarcastic twist on \"a thousand words, thanks to the active players,\" urging a player to retire.",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "千言万语 赶紧退役"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1ie8t6UEzH"
-   ],
-   "source": {
-    "phrase": "千言万语感谢现役",
-    "how": "learned"
    },
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "离谱"
-    ],
-    "tone": "嘲讽",
-    "how": "选手打得差、失误送人头或输掉比赛时，刷这句话反讽他该退役了。",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "6edddf23eb",
-    "checked": true
-   }
+   "family": "千言万语"
   },
   "卑鄙": {
    "meaning": "和“卑鄙的外乡人”意思一样，只是简称。有时不仅是游戏里使用，这个词可以作为“好贱”的平替词使用",
@@ -1509,7 +1451,26 @@
     "by": "deepseek/deepseek-flash",
     "of": "ee1b87dbba",
     "checked": true
-   }
+   },
+   "wordlike": true
+  },
+  "又放": {
+   "meaning": "指比赛中队伍把资源（如先锋、小龙）放给对手，或选手/管理层放走人才；也常被用来嘲讽只会说「又放」的云玩家。",
+   "english": "Giving away objectives/resources again; also mocking armchair critics who only say 'they gave it away again'.",
+   "meme_when": "比赛里真的放掉先锋、小龙等资源时是字面意思；在弹幕里刷「云子只会说又放」「没客户端的能别叫又放」时，是嘲讽云玩家只会喊「又放」的梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "没客户端的能别叫又放麻",
+    "云子只会说又放",
+    "t了又放先锋"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.25
   },
   "反击开始": {
    "meaning": "在比赛或视频中表示反攻、翻盘或精彩对抗的环节即将开始，常用来烘托气氛。",
@@ -1543,7 +1504,9 @@
     "by": "deepseek/deepseek-flash",
     "of": "65da6ac72e",
     "checked": true
-   }
+   },
+   "family": "正片开始",
+   "wordlike": true
   },
   "发狂了": {
    "meaning": "指选手或队伍打法上头、冲动、失去理智地乱打。",
@@ -1583,7 +1546,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "0cc91adc11",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "可惜在哪": {
    "meaning": "反问对方「可惜」的说法，用来质疑或反驳别人说的「可惜」，暗示没什么好可惜的",
@@ -1664,7 +1628,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "f0334aad36",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "合影": {
    "meaning": "在直播间人气达到某个数字（如三亿、500万）时刷「合影」，表示一起见证、留念这个时刻。",
@@ -1694,7 +1659,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "0fe034f77a",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "吓哭了": {
    "meaning": "夸张地表示被某操作或场面震撼、吓到，常带调侃意味。",
@@ -1731,7 +1697,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "33b8ff5f86",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "听见你说": {
    "meaning": "弹幕里用来接一句口号或调侃的固定开头，常接「外战看XX」这类说法，具体所指要看上下文",
@@ -1796,7 +1763,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "bfc175fe18",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "咻咻咻": {
    "meaning": "指英雄妮蔻（Neeko）的表情动作会发出“咻咻咻”的声音，一般在选出妮蔻时刷这个梗。",
@@ -1928,7 +1896,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "b33f8c8f18",
     "checked": true
-   }
+   },
+   "family": "责任"
   },
   "啃老": {
    "meaning": "指战队过度依赖老将或核心选手carry，像子女靠父母养活一样。",
@@ -1958,37 +1927,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "9ecb212027",
     "checked": true
-   }
-  },
-  "喜欢笑": {
-   "meaning": "嘲讽某队或某人爱笑、爱亮表情，结果笑到最后输了比赛",
-   "english": "",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "喜欢笑，一会就被翻盘两局",
-    "al教练怎么不笑了 不是喜欢笑吗",
-    "喜欢笑，喜欢发表情"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV17XxP6CE7n",
-    "https://www.bilibili.com/video/BV1wNHw6PEdQ"
-   ],
-   "use": {
-    "when": [
-     "翻盘",
-     "输了"
-    ],
-    "tone": "嘲讽",
-    "how": "某队或某人爱笑、爱亮表情，结果被翻盘或输掉比赛时，刷“喜欢笑”嘲讽他",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "fa11752af7",
-    "checked": true
-   }
+   },
+   "wordlike": true
   },
   "喜欢装": {
    "meaning": "嘲讽某人（选手或队伍）爱装、爱亮表情或爱秀操作，结果往往翻车或输掉比赛",
@@ -2000,12 +1940,17 @@
    "examples": [
     "小短尺喜欢装？",
     "喜欢装 决赛接着装",
-    "oner喜欢装，今天没人兜底就是猛猛送啊"
+    "oner喜欢装，今天没人兜底就是猛猛送啊",
+    "喜欢笑，一会就被翻盘两局",
+    "al教练怎么不笑了 不是喜欢笑吗",
+    "喜欢笑，喜欢发表情"
    ],
    "sources": [
     "https://live.bilibili.com/6",
     "https://www.bilibili.com/video/BV1TgWp6MEHJ",
-    "https://www.bilibili.com/video/BV1j6W46PEMr"
+    "https://www.bilibili.com/video/BV1j6W46PEMr",
+    "https://www.bilibili.com/video/BV17XxP6CE7n",
+    "https://www.bilibili.com/video/BV1wNHw6PEdQ"
    ],
    "variants": [
     "喜欢玩妖姬",
@@ -2031,7 +1976,8 @@
     "喜欢省闪现",
     "喜欢塔子姐",
     "喜欢玩兰博",
-    "喜欢吃塔皮"
+    "喜欢吃塔皮",
+    "喜欢笑"
    ],
    "use": {
     "when": [
@@ -2046,7 +1992,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "ddcc33d9a8",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "噢噢噢哦哦哦": {
    "meaning": "在弹幕里刷的一串拟声词，用来起哄、表达兴奋或跟着大家一起喊，没有具体含义。也是一个梗：FPS比赛现场观众的欢呼会暴露位置，所以画面上没有击杀、现场却突然欢呼时，观众就刷“哦哦哦”嘲讽这种“报点”。",
@@ -2112,7 +2059,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "55d2fc32c8",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "复刻s7": {
    "meaning": "指当前赛事走势让人联想到S7（2017年英雄联盟全球总决赛）的情形，常带担忧或调侃语气。",
@@ -2176,7 +2124,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "033162b12b",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "大的要来了": {
    "meaning": "用来预告即将发生大事或精彩场面，常带调侃、起哄语气",
@@ -2194,7 +2143,8 @@
     "大的来了吗",
     "绝境豹女要来力",
     "要来力（喜）",
-    "这个位置…要来力…"
+    "这个位置…要来力…",
+    "最变态的来了"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV1vcaY6YEQQ",
@@ -2207,7 +2157,8 @@
    ],
    "variants": [
     "大的来了",
-    "要来力"
+    "要来力",
+    "最变态的来了"
    ],
    "use": {
     "when": [
@@ -2222,7 +2173,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "ee604fd441",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "大结局了": {
    "meaning": "指LPL赛区在世界赛上的最终结局，常带调侃或期待地刷，表示赛事到了决定性的收尾时刻。",
@@ -2256,7 +2208,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "6941a9693f",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "太变态了": {
    "meaning": "用来感叹某件事离谱、夸张或出人意料，多带调侃或惊叹语气。也是一个梗：形容离谱的比赛或操作，通常是双方都意外地打得很烂。",
@@ -2288,7 +2241,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "230f00bb8a",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "好e": {
    "meaning": "”好“加单字一般是用来反讽，实际上不好。比如e放的不好就说好e，r放的不好就说好r。 k是另一个梗，意思是抢队友打出来的人头，这个选手拿人头不好就说好k",
@@ -2376,7 +2330,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "186d59faa1",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "好好好": {
    "meaning": "连说三个「好」表示无奈、调侃或反讽，常用于对方用奇葩操作或套路得手时，意思是「行行行，你这么玩是吧」。",
@@ -2406,7 +2361,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "36180c0bca",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "好补": {
    "meaning": "夸赞补刀（补兵）补得好，也常被反讽用来调侃漏刀；在弹幕里多用于评价选手的补刀操作。",
@@ -2436,7 +2392,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "d558aa84fd",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "好送": {
    "meaning": "嘲讽选手或队伍送人头、白给，意思是「送得好」「真能送」，带反讽语气。",
@@ -2467,7 +2424,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "8041c1f42a",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "家也放了": {
    "meaning": "嘲讽队伍在比赛里什么资源都放给对手，连基地（家）也干脆放掉不守了。",
@@ -2499,6 +2457,31 @@
     "checked": true
    }
   },
+  "家也给了": {
+   "meaning": "嘲讽队伍在比赛里什么资源都让给对手，连基地（家）也干脆放掉不守了。",
+   "english": "Mocking a team for giving up every objective to the opponent, even the base.",
+   "meme_when": "队伍在比赛里连续放掉龙、先锋等资源、甚至不守基地时刷是嘲讽；平时只是字面说给了家，不算梗。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "chovy家也给了吗",
+    "家也给了呗",
+    "都给了家也给了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "source": {
+    "phrase": "家也放了",
+    "how": "guess"
+   },
+   "variants": [
+    "家也给了呗"
+   ],
+   "plain_share": 0.0
+  },
   "尊重": {
    "meaning": "在弹幕里常用来反讽或调侃：嘴上说「尊重」，实际是在嘲讽对手或某方不尊重人（如放对手强势英雄），也用于真心称赞对手。",
    "english": "A sarcastic or genuine call for \"respect\" toward an opponent or player, often used ironically.",
@@ -2526,7 +2509,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "13917893e3",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "就在今天": {
    "meaning": "用来强调某件事就在当下发生、今天就是那个特别的日子，常带期待或激动的语气。",
@@ -2556,40 +2540,30 @@
     "by": "deepseek/deepseek-flash",
     "of": "4d9a3c74f0",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
-  "尺出": {
-   "meaning": "这是“X出”梗，其中“出”读作 chu，与“畜生”的“畜”同音，用来咒骂某选手玩得像个畜生，即表现不佳或人品很差；用在“尺”身上就是骂“尺”打得差或人品差。",
-   "english": "This is the \"X-chu\" meme, where \"chu\" sounds like the \"chu\" in \"chusheng\" (beast), used to curse a player for playing like a beast—i.e., performing badly or having a bad character.",
+  "尺子别c了": {
+   "meaning": "直播里刷「尺子（尺帝）别c了」，是求他别打得太猛、别带飞，赶紧「同意」结束比赛，好让大家去睡觉；「c」指 carry，带飞。",
+   "english": "Ruler, stop carrying — just agree and end it so we can sleep.",
+   "meme_when": "直播里尺帝（Ruler）打得太猛、比赛迟迟不结束时刷，是求他别带飞、快点结束；平时说「别c了」就是字面意思，不算梗。",
    "games": [
     "lol"
    ],
-   "added": "2026-11-08",
+   "added": "2026-12-16",
    "examples": [
-    "尺出送一下",
-    "尺出打不过jiaqi的",
-    "尺出会送的"
+    "尺子别C了 快同意吧",
+    "尺子别c了，超威都同意了",
+    "尺子别C了 让大伙睡了"
    ],
    "sources": [
     "https://live.bilibili.com/6"
    ],
-   "notes": [
-    "来源同”wei出“"
+   "variants": [
+    "尺帝别c了",
+    "尺别c了"
    ],
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "离谱"
-    ],
-    "tone": "骂",
-    "how": "选手（如尺）失误送人头、打得差或表现离谱时，刷他的名字或外号加“出”骂他。",
-    "template": "XX出",
-    "who": "选手",
-    "by": "deepseek/deepseek-flash",
-    "of": "6be5c41355",
-    "checked": true
-   }
+   "plain_share": 0.0
   },
   "屏蔽w": {
    "meaning": "让观众在弹幕里屏蔽带「w」「万」等字样的弹幕，用来过滤刷屏、无意义的弹幕。",
@@ -2660,7 +2634,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "3dd9f45ad0",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "干燥": {
    "meaning": "中文解说用干作为前缀形容某些击杀只是单纯的击杀，没有任何额外收益和连锁反应，比如一个干人头。但是因为干有时候用的太频繁而且有时候对于lpl也就是中国队局势已经很不好了，这时候有人被杀了即使局势崩盘解说也会为了安抚支持本土的观众说这是一个干人头，所以成了一个梗，当一个人头没有任何连锁反应或者额外收益的时候说干燥",
@@ -2691,7 +2666,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "914b7a5334",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "幽默": {
    "meaning": "反讽用法，指某件事或某支队伍很可笑、很离谱，常带嘲讽意味",
@@ -2723,7 +2699,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "2df44d132a",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "开一局": {
    "meaning": "”开一局“是杜蕾斯赞助lpl的一个广告语，用杜蕾斯开一局，这句话也是一个梗，表示想跟某人进行性行为",
@@ -2818,7 +2795,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "40eb7f35ca",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "弱悲": {
    "meaning": "指比赛里弱势一方落败、结局令人惋惜或无奈，常用来感叹弱队输掉比赛。",
@@ -2849,6 +2827,25 @@
     "of": "5bbb66a817",
     "checked": true
    }
+  },
+  "往日种种": {
+   "meaning": "在英雄联盟比赛弹幕里，用来感慨某位选手或某段表现让人想起过去（旧日、曾经）的情形，常带一点怀旧或调侃的意味。",
+   "english": "A Bilibili bullet-comment phrase used to sigh that a player or performance reminds people of the old days.",
+   "meme_when": "在比赛弹幕里刷「往日种种」「XX：往日种种」时是当梗用；单独说「往日种种」也可能只是字面意思，分不出来。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "看到这种ad真是往日种种了",
+    "往日种种这块",
+    "gala：往日种种"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1cSWN6mEYK"
+   ],
+   "plain_share": 0.36
   },
   "得分通道关闭": {
    "meaning": "比赛中用来调侃某一方再也拿不到分、得分势头被掐断的说法，常在上半场或开局就刷",
@@ -2894,6 +2891,28 @@
     "checked": true
    }
   },
+  "快去请uzi": {
+   "meaning": "在比赛或直播里，当某位选手（如尺帝）表现强势、局面不利时，观众刷这句话，意思是「快把 Uzi 请出来救场」，把 Uzi 当作能扭转局势的救兵。",
+   "english": "Quick, go summon Uzi (to save the day) — a joking call for Uzi to step in when things go wrong.",
+   "meme_when": "当局面不利、有人表现强势时刷是玩梗；单纯提到 Uzi 或为他加油时不算。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "快去请uzi老祖打尺帝",
+    "快去请uzi来对抗尺弟",
+    "快去请UZI 尺弟真狂"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "快去请uzi老祖",
+    "快请uzi"
+   ],
+   "plain_share": 0.0
+  },
   "怎么翻的": {
    "meaning": "在比赛里感叹某一方劣势太大、看不出还能怎么翻盘取胜；也常被已经知道结果的人拿来事后调侃。",
    "english": "How could they possibly come back from this?",
@@ -2904,16 +2923,30 @@
    "examples": [
     "真不知道t1怎么翻了",
     "刚来，t1怎么翻的",
-    "这把怎么翻的？"
+    "这把怎么翻的？",
+    "我先翻，怎么来",
+    "我先翻怎么来的",
+    "人家在玩“我先来 怎么翻的”梗而已，不是真的不知道啦",
+    "我先来，怎么翻得",
+    "我先来，怎么翻的这？"
    ],
    "sources": [
-    "https://live.bilibili.com/6"
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
+    "https://www.bilibili.com/video/BV179H36HEgG",
+    "https://www.bilibili.com/video/BV17XxP6CE7n",
+    "https://www.bilibili.com/video/BV1ua4W6XEJd"
    ],
    "variants": [
     "这怎么翻的",
     "刚来怎么翻的",
     "这怎么翻得",
-    "这到底怎么翻的"
+    "这到底怎么翻的",
+    "我先翻这怎么来的",
+    "我先来这怎么翻的",
+    "我先来怎么翻得",
+    "我先来怎么翻的",
+    "我先翻怎么来的"
    ],
    "use": {
     "when": [
@@ -2958,7 +2991,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "6ac43f0583",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "恭喜gen": {
    "meaning": "字面是恭喜Gen战队，实际多用于反讽或提前开香槟：在Gen（或Chovy）还没夺冠、甚至局势不利时刷「恭喜Gen夺冠」，用来调侃或唱衰。",
@@ -2989,8 +3023,8 @@
     ],
     "tone": "",
     "how": "在Gen或Chovy还没夺冠、甚至局势不利时，刷「恭喜Gen夺冠」提前开香槟，用来调侃或唱衰",
-    "template": "恭喜XX",
-    "who": "战队",
+    "template": "",
+    "who": "",
     "by": "deepseek/deepseek-flash",
     "of": "58226c496b",
     "checked": true
@@ -3057,7 +3091,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "9802ae7839",
     "checked": true
-   }
+   },
+   "family": "千言万语"
   },
   "感谢退役": {
    "meaning": "对选手退役的调侃式感谢，常与「感谢现役」相对，用于刷屏玩梗",
@@ -3087,11 +3122,12 @@
     "by": "deepseek/deepseek-flash",
     "of": "b33aaf6f0b",
     "checked": true
-   }
+   },
+   "family": "千言万语"
   },
   "懂你意思": {
    "meaning": "有人的话在暗指某些选手时发的梗。",
-   "english": "",
+   "english": "Initialism for \"dong ni yi si\" (\"I get what you mean\"), used in chat to show understanding.",
    "games": [
     "valorant"
    ],
@@ -3099,11 +3135,15 @@
    "examples": [
     "幽邃地窟那个懂你意思",
     "0比2懂你意思",
-    "看id吗？懂你意思"
+    "看id吗？懂你意思",
+    "dnys"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV199h969EbR",
     "https://www.bilibili.com/video/BV1CvaN6iE9t"
+   ],
+   "variants": [
+    "dnys"
    ],
    "use": {
     "when": [
@@ -3147,7 +3187,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "986ab773c1",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "我们会创造新的历史": {
    "meaning": "反讽TES战队在国际赛事中表现低迷、频繁爆冷输掉比赛、以尴尬方式刷新纪录，网友用这句话讽刺他们「创造新的历史」。",
@@ -3217,18 +3258,27 @@
    "examples": [
     "因为我们是区",
     "我们是区区",
-    "太好了我们是区"
+    "太好了我们是区",
+    "我们是路边我们又是路边我们总是路边",
+    "我们是路边！！",
+    "我们是路边！！我们是路边！！",
+    "我们是马桶赛区",
+    "我们是马桶！！！"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV1vcaY6YEQQ",
-    "https://www.bilibili.com/video/BV199h969EbR"
+    "https://www.bilibili.com/video/BV199h969EbR",
+    "https://www.bilibili.com/video/BV1CvaN6iE9t",
+    "https://www.bilibili.com/video/BV1ie8t6UEzH"
    ],
    "source": {
     "phrase": "我们是冠军",
     "how": "learned"
    },
    "variants": [
-    "我们是大区"
+    "我们是大区",
+    "我们是路边",
+    "我们是马桶"
    ],
    "use": {
     "when": [
@@ -3243,117 +3293,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "c1d6cf3f01",
     "checked": true
-   }
-  },
-  "我们是路边": {
-   "meaning": "自嘲或嘲讽队伍水平差、只能待在路边（不入流），是「我们是冠军」的谐音反串",
-   "english": "",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "我们是路边我们又是路边我们总是路边",
-    "我们是路边！！",
-    "我们是路边！！我们是路边！！"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1CvaN6iE9t",
-    "https://www.bilibili.com/video/BV199h969EbR",
-    "https://www.bilibili.com/video/BV1ie8t6UEzH"
-   ],
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "要输了"
-    ],
-    "tone": "嘲讽",
-    "how": "战队被打得很惨或输掉比赛时，刷「我们是路边」自嘲或嘲讽他们水平不入流",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "e24c94863a",
-    "checked": true
-   }
-  },
-  "我们是马桶": {
-   "meaning": "对 VCT CN（中国赛区）的贬称式口号，嘲讽赛区及其队伍水平差，是「我们是冠军」的谐音反串。",
-   "english": "A self-deprecating/derisive chant calling the VCT CN region a \"toilet\" (garbage), a pun on \"we are the champions.\"",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "我们是马桶赛区",
-    "我们是马桶！！！"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1CvaN6iE9t",
-    "https://www.bilibili.com/video/BV199h969EbR"
-   ],
-   "source": {
-    "phrase": "我们是冠军",
-    "how": "learned"
    },
-   "use": {
-    "when": [
-     "打得烂",
-     "输了"
-    ],
-    "tone": "调侃",
-    "how": "中国赛区队伍打得差或输比赛时，刷「我们是马桶」反串嘲讽赛区水平烂",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "667dc7277c",
-    "checked": true
-   }
-  },
-  "我先翻怎么来的": {
-   "meaning": "在比赛里感叹某一方劣势太大、看不出还能怎么翻盘取胜，常被已经知道结果的人拿来事后调侃。",
-   "english": "How are they supposed to come back from this?",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "我先翻，怎么来",
-    "我先翻怎么来的",
-    "人家在玩“我先来 怎么翻的”梗而已，不是真的不知道啦",
-    "我先来，怎么翻得",
-    "我先来，怎么翻的这？"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV1TgWp6MEHJ",
-    "https://www.bilibili.com/video/BV179H36HEgG",
-    "https://www.bilibili.com/video/BV17XxP6CE7n",
-    "https://www.bilibili.com/video/BV1ua4W6XEJd"
-   ],
-   "source": {
-    "phrase": "怎么翻的",
-    "how": "guess"
-   },
-   "variants": [
-    "我先翻这怎么来的",
-    "我先来这怎么翻的",
-    "我先来怎么翻得",
-    "我先来怎么翻的"
-   ],
-   "use": {
-    "when": [
-     "要输了",
-     "翻盘",
-     "回看"
-    ],
-    "tone": "调侃",
-    "how": "一方劣势太大、看不出怎么翻盘时，事后回看的人刷这句调侃",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "554e5d83f9",
-    "checked": true
-   }
+   "family": "我们是冠军"
   },
   "我培养了一个神": {
    "meaning": "调侃或嘲讽自夸带出了厉害选手/徒弟的说法，常配「大师」或选手名（如圣枪哥/Flandre）使用，表示「我培养出了一个神」式的吹嘘。",
@@ -3513,7 +3454,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "fc5ad459ca",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "打笑了": {
    "meaning": "指某人（常是选手）被比赛局面或操作逗笑，多带调侃、看笑话的意味。",
@@ -3530,6 +3472,10 @@
    "sources": [
     "https://live.bilibili.com/6"
    ],
+   "apart": [
+    "打钱了",
+    "气笑了"
+   ],
    "use": {
     "when": [
      "离谱",
@@ -3543,7 +3489,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "93bdcd02ce",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "打野差距": {
    "meaning": "指两队打野选手水平差距大，常用来吐槽或夸赞打野表现，是比赛弹幕里常见的甩锅/评价用语。",
@@ -3576,7 +3523,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "3af6156077",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "打钱了": {
    "meaning": "要看语境。跟在队名后面时，比如一波迷惑操作之后刷“tes打钱了”，意思是tes为这波迷惑操作打了钱，也就是打假赛。",
@@ -3595,6 +3543,9 @@
     "https://www.bilibili.com/video/BV1t4Hu6wEXB",
     "https://www.bilibili.com/video/BV1wNHw6PEdQ"
    ],
+   "apart": [
+    "打笑了"
+   ],
    "use": {
     "when": [
      "打得烂",
@@ -3608,7 +3559,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "4b5bd8554c",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "把光借给ig": {
    "meaning": "格式为“把光借给XX”的梗，出处是奥特曼和龙珠系列中路人把自己的力量借给主角、让主角变强的桥段；用“把光借给ig”就是呼吁大家把力量借给IG，为IG加油打气，希望IG能赢。",
@@ -3620,7 +3572,10 @@
    "examples": [
     "大家快把光借给IG",
     "我们把光借给IG吧！！",
-    "把光借给ig！！！！别放弃！！"
+    "把光借给ig！！！！别放弃！！",
+    "让我们把力量借给ig",
+    "让我们把力量借给ig好吗",
+    "我们快把力量借给ig"
    ],
    "sources": [
     "https://live.bilibili.com/6"
@@ -3630,7 +3585,8 @@
    ],
    "variants": [
     "把光给ig",
-    "把光借给blg"
+    "把光借给blg",
+    "把力量借给ig"
    ],
    "use": {
     "when": [
@@ -3644,36 +3600,6 @@
     "who": "战队",
     "by": "deepseek/deepseek-flash",
     "of": "a535d58f69",
-    "checked": true
-   }
-  },
-  "把力量借给ig": {
-   "meaning": "给IG战队加油打气的口号，号召大家把力量借给IG，希望IG赢下比赛。",
-   "english": "Let's lend our strength to IG — a rallying cry to support team IG.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-09",
-   "examples": [
-    "让我们把力量借给ig",
-    "让我们把力量借给ig好吗",
-    "我们快把力量借给ig"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "use": {
-    "when": [
-     "加油",
-     "要打团",
-     "赢了"
-    ],
-    "tone": "加油",
-    "how": "在IG比赛时号召大家给IG打气助威，刷“把力量借给IG”为战队加油。",
-    "template": "把力量借给XX",
-    "who": "战队",
-    "by": "deepseek/deepseek-flash",
-    "of": "cba66962fd",
     "checked": true
    }
   },
@@ -3737,7 +3663,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "bc1c38c413",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "收汁": {
    "meaning": "指比赛进入收尾、一方即将被彻底击败或局势要定下来的阶段，常带调侃意味，像做菜最后大火收汁一样把对手“收掉”。",
@@ -3767,7 +3694,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "5ae052cab4",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "无人在意": {
    "meaning": "表示没人关心、没人在乎，常用来泼冷水或自嘲，说某人某事根本不重要。",
@@ -3798,7 +3726,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "7b9d3e5a31",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "时间差不多咯": {
    "meaning": "出自电影《周处除三害》，是片中反派林禄和（尊者）的台词，常被用来暗示某人该下场、该结束了，带调侃意味。",
@@ -3899,7 +3828,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "fd1254afa4",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "暗广": {
    "meaning": "指直播或视频里悄悄植入的广告，观众看到疑似推广内容时刷来调侃。",
@@ -3930,39 +3860,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "ac9210a663",
     "checked": true
-   }
-  },
-  "最变态的来了": {
-   "meaning": "用来预告接下来要出现非常离谱、夸张或出人意料的场面，带调侃、起哄语气。",
-   "english": "Here comes the most outrageous part.",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "最变态的来了"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV199h969EbR"
-   ],
-   "source": {
-    "phrase": "大的要来了",
-    "how": "guess"
    },
-   "use": {
-    "when": [
-     "离谱",
-     "要打团",
-     "名场面"
-    ],
-    "tone": "起哄",
-    "how": "在离谱或夸张的场面即将出现时，刷这句话预告好戏要来了。",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "5746bb82a7",
-    "checked": true
-   }
+   "wordlike": true
   },
   "最后一舞": {
    "meaning": "指某场比赛或某个阶段是最后一次登场、最后的拼搏，常带告别或放手一搏的意味。",
@@ -3992,7 +3891,26 @@
     "by": "deepseek/deepseek-flash",
     "of": "90922ebcc4",
     "checked": true
-   }
+   },
+   "wordlike": true
+  },
+  "最强雇佣兵": {
+   "meaning": "指在多个战队之间辗转效力、靠转会合同打比赛的选手（如 Kiin、Ruler 等），常用来调侃或称赞这类选手实力强、到哪都能打。",
+   "english": "A top-tier mercenary player — a strong pro who moves between teams on contracts.",
+   "meme_when": "在讨论选手转会、跨队效力或比较选手实力时当梗用；单纯描述游戏里的雇佣兵角色时是字面意思。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "最强雇佣兵，允许韩语",
+    "最强雇佣兵Viper！",
+    "vp最强雇佣兵"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.0
   },
   "未识别到人脸": {
    "meaning": "意思是画面上的选手不是人：因为他打得太烂，或者做了让人厌恶的事，比如种族歧视。",
@@ -4141,7 +4059,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "7189dbf6bf",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "桌子翻了": {
    "meaning": "是“XX翻了”的变体，XX可以是任何能翻动的物品，比如“桌子翻了”；用来嘲讽那些说翻盘的观众，实际上并没有翻盘。",
@@ -4249,7 +4168,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "10b1e69215",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "正义惜败": {
    "meaning": "「正义必胜」的反说：观众支持的一方（「正义」的一方）输了比赛，用来嘲讽或自嘲。",
@@ -4284,7 +4204,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "c8bc3063e1",
     "checked": true
-   }
+   },
+   "family": "正义必胜"
   },
   "正片开始": {
    "meaning": "表示精彩或重要的部分即将开始，常用于视频中期待高潮或关键情节",
@@ -4314,7 +4235,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "dc98731089",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "武圣": {
    "meaning": "指英雄联盟选手 TheShy（姜承録），是观众给他起的外号，常在他发挥出色或关键操作时刷，带调侃和吹捧意味。",
@@ -4362,6 +4284,9 @@
     "https://www.bilibili.com/video/BV1vcaY6YEQQ",
     "https://www.bilibili.com/video/BV1ie8t6UEzH"
    ],
+   "apart": [
+    "打笑了"
+   ],
    "use": {
     "when": [
      "离谱",
@@ -4375,7 +4300,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "75d21bcfef",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "汽车人": {
    "meaning": "指“弃车人”。炮车和“跑车”相近，所以炮车就是“车”：选手漏掉炮车的最后一刀，就是把车丢掉的“弃车人”，没拿到炮车的钱。",
@@ -4502,7 +4428,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "5ebe5d6dfd",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "滔一下": {
    "meaning": "指像滔搏（TES）那样去偷野怪或打大龙、小龙等资源，常用来调侃或形容这种决策，如「滔大龙」「遇事不决滔一下」。",
@@ -4672,18 +4599,27 @@
    "meaning": "在比赛里形容某方状态太差，看不出任何取胜的办法；也常反着说「不知道怎么输」来调侃优势太大。也可以是事后诸葛：已经知道结果的人回看时刷。",
    "english": "",
    "games": [
-    "lol"
+    "lol",
+    "valorant"
    ],
    "added": "2026-11-08",
    "examples": [
     "真的，目前不知道怎么赢",
     "目前不知道怎么赢",
-    "目前不知道怎么赢的"
+    "目前不知道怎么赢的",
+    "目前不知道怎么输，后面拉了坨大的。",
+    "目前不知道怎么输这分",
+    "目前不知道怎么输得"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV1t4Hu6wEXB",
     "https://www.bilibili.com/video/BV179H36HEgG",
-    "https://www.bilibili.com/video/BV17XxP6CE7n"
+    "https://www.bilibili.com/video/BV17XxP6CE7n",
+    "https://www.bilibili.com/video/BV199h969EbR",
+    "https://www.bilibili.com/video/BV1CvaN6iE9t"
+   ],
+   "variants": [
+    "目前不知道怎么输"
    ],
    "use": {
     "when": [
@@ -4697,37 +4633,6 @@
     "who": "",
     "by": "deepseek/deepseek-flash",
     "of": "4650ae64c4",
-    "checked": true
-   }
-  },
-  "目前不知道怎么输": {
-   "meaning": "两种意思：一是事后诸葛，已经知道后面“拉了坨大的”的人回看时刷；二是一方状态正好、领先很多，看起来不可能输。",
-   "english": "",
-   "games": [
-    "valorant"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "目前不知道怎么输，后面拉了坨大的。",
-    "目前不知道怎么输这分",
-    "目前不知道怎么输得"
-   ],
-   "sources": [
-    "https://www.bilibili.com/video/BV199h969EbR",
-    "https://www.bilibili.com/video/BV1CvaN6iE9t"
-   ],
-   "use": {
-    "when": [
-     "碾压",
-     "回看",
-     "翻盘"
-    ],
-    "tone": "反讽",
-    "how": "一方大优势看似稳赢时刷，或事后回看已知会翻车时刷，暗指后面要拉大的",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "30aec17599",
     "checked": true
    }
   },
@@ -4853,10 +4758,15 @@
    "examples": [
     "灭烛见真火 忘剑得神bin！！",
     "神bin天降",
-    "来一把神bin天降"
+    "来一把神bin天降",
+    "你有绝境飞我有神bin天降",
+    "神bin天降一锤四"
    ],
    "sources": [
     "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "神bin天降"
    ],
    "use": {
     "when": [
@@ -4870,36 +4780,6 @@
     "who": "选手",
     "by": "deepseek/deepseek-flash",
     "of": "0b2180f567",
-    "checked": true
-   }
-  },
-  "神bin天降": {
-   "meaning": "把「神兵天降」的「兵」换成选手 Bin 的名字，用来夸 Bin 在比赛里像天降神兵一样突然打出关键操作。",
-   "english": "A pun on '神兵天降' (divine troops descending from heaven), swapping in Bin's name to praise his clutch plays.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "你有绝境飞我有神bin天降",
-    "来一把神bin天降",
-    "神bin天降一锤四"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "use": {
-    "when": [
-     "秀了",
-     "名场面",
-     "要打团"
-    ],
-    "tone": "夸",
-    "how": "Bin 打出关键操作、像天降神兵一样突然进场时，刷「神bin天降」夸他。",
-    "template": "神XX天降",
-    "who": "选手",
-    "by": "deepseek/deepseek-flash",
-    "of": "d0c6ce09a5",
     "checked": true
    }
   },
@@ -4963,7 +4843,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "79e7f40413",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "空城计": {
    "meaning": "在LOL弹幕里指虚张声势、空手套白狼地骗过对手或观众，常用来嘲讽高杠杆、烂尾楼式的操作。",
@@ -4994,7 +4875,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "4791c83d29",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "空悲切": {
    "meaning": "在输掉比赛或表现不佳时刷的感叹，带点自嘲和无奈，意思是白忙一场、徒留遗憾",
@@ -5026,7 +4908,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "1e4178b357",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "笑嘻了": {
    "meaning": "看到好笑的事忍不住笑出声，弹幕里常用来表示嘲笑或看乐子。",
@@ -5059,7 +4942,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "f33b555d1d",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "纳尼": {
    "meaning": "表示惊讶、疑问或诧异，相当于「什么？」「怎么会？」",
@@ -5091,37 +4975,90 @@
     "by": "deepseek/deepseek-flash",
     "of": "8589b0290b",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
-  "绝境李相赫": {
-   "meaning": "指选手李相赫（Faker）在队伍陷入绝境时往往能爆发出超常发挥、带队翻盘，弹幕用来调侃或期待这种「绝境模式」被触发。",
-   "english": "Faker's clutch mode when his team is on the brink of elimination.",
+  "绝境豹女": {
+   "meaning": "「绝境XX」指在比赛陷入绝境时，由 XX（选手、英雄或战队）挺身而出、力挽狂澜；XX 里放选手外号（如李相赫、飞、李哥、尺）、英雄（如豹女、加里奥、金克斯）或战队（如 ig），常用来夸赞或期待这种救场表现。",
+   "english": "A phrase meaning \"XX in a desperate situation\" — used to praise or expect a player, champion, or team to step up and sav",
+   "meme_when": "比赛陷入劣势、需要有人救场时刷是当梗用；单纯描述某个英雄或选手在绝境中的表现时也接近字面意思，分不太开。",
    "games": [
     "lol"
    ],
-   "added": "2026-11-08",
+   "added": "2026-12-16",
    "examples": [
-    "触发绝境李相赫了",
-    "绝境李相赫，开！开开！开开开！",
-    "绝境李相赫，开挂了吧"
+    "尺子也要绝境飞神了",
+    "三慕丝准备经典绝境豹女了",
+    "二阶段！绝境飞登场！"
    ],
    "sources": [
-    "https://live.bilibili.com/6"
+    "https://live.bilibili.com/6",
+    "https://www.bilibili.com/video/BV1TgWp6MEHJ"
    ],
-   "use": {
-    "when": [
-     "翻盘",
-     "要输了",
-     "秀了"
-    ],
-    "tone": "起哄",
-    "how": "李相赫所在队伍陷入绝境、眼看要输时，刷“绝境李相赫”期待他爆发翻盘",
-    "template": "绝境XX",
-    "who": "选手",
-    "by": "deepseek/deepseek-flash",
-    "of": "4199eb39fe",
-    "checked": true
-   }
+   "variants": [
+    "绝境飞要来了",
+    "绝境飞来了",
+    "绝境ig",
+    "绝境厄锤",
+    "绝境豹一豹",
+    "绝境faker",
+    "绝境加里奥",
+    "绝境金克斯",
+    "绝境厄斐琉斯",
+    "绝境尺",
+    "绝境李哥",
+    "绝境霞",
+    "绝境塞拉斯",
+    "绝境李相赫来了",
+    "绝境飞吓哭了",
+    "绝境ez",
+    "绝境看多兰",
+    "绝境豹一把",
+    "绝境豹女来",
+    "绝境贾克斯",
+    "绝境金克丝",
+    "绝境faker要来了",
+    "绝境vn",
+    "绝境塞拉斯来了",
+    "绝境宋义进",
+    "绝境机器人",
+    "绝境涅槃"
+   ],
+   "skeletons": [
+    "绝境XX"
+   ],
+   "slot": "词",
+   "fills": [
+    "豹女",
+    "飞要来",
+    "飞来",
+    "ig",
+    "厄锤",
+    "豹一豹",
+    "faker",
+    "加里奥",
+    "金克斯",
+    "厄斐琉斯",
+    "尺",
+    "李哥",
+    "霞",
+    "塞拉斯",
+    "李相赫来",
+    "飞吓哭",
+    "ez",
+    "看多兰",
+    "豹一把",
+    "豹女来",
+    "贾克斯",
+    "金克丝",
+    "faker要来",
+    "vn",
+    "塞拉斯来",
+    "宋义进",
+    "机器人",
+    "涅槃"
+   ],
+   "plain_share": 0.0
   },
   "绝境飞": {
    "meaning": "指在绝境中由「飞」挺身而出、力挽狂澜的表现，常用来夸赞或期待这种救场操作；「飞」一般用来指代 faker（faker 同音「飞科」），可参考「飞飞飞」的用法。",
@@ -5133,13 +5070,19 @@
    "examples": [
     "那波绝境飞真吓人",
     "绝境飞加油啊",
-    "又是亮表情 又是绝境飞 爷春回"
+    "又是亮表情 又是绝境飞 爷春回",
+    "触发绝境李相赫了",
+    "绝境李相赫，开！开开！开开开！",
+    "绝境李相赫，开挂了吧"
    ],
    "sources": [
     "https://live.bilibili.com/6"
    ],
    "notes": [
     "参考“飞飞飞” ，faker同音飞科，所以“飞”一般用来指代faker"
+   ],
+   "variants": [
+    "绝境李相赫"
    ],
    "use": {
     "when": [
@@ -5247,7 +5190,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "20dd8d4040",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "耶律": {
    "meaning": "耶律同音“野驴”，咒骂某选手是野驴，这里是oner的其中一个黑称",
@@ -5312,6 +5256,24 @@
     "checked": true
    }
   },
+  "胶黏": {
+   "meaning": "指比赛打得拖沓、双方互相拉扯僵持，一局拖很久；也用来形容选手或队伍陷入这种胶着状态。",
+   "english": "A drawn-out, sticky, stalemate-like game; to be stuck in a long, grinding match.",
+   "meme_when": "比赛长时间僵持、一局拖到40分钟以上时刷是玩梗；单独说「胶黏」时也多半是形容比赛胶着。",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "太胶黏了 把把40分钟以上",
+    "IG胶黏一点吧",
+    "chovy已经胶黏了"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "plain_share": 0.07
+  },
   "脖子捂汗": {
    "meaning": "tes曾经的战前宣言“搏至无憾”的变体，改成了同音字“脖子捂汗”调侃现在已经被打的满头大汗了。 “类似的还有”泊至武汉“，一样是同音字但是取字面的意思用来嘲讽tes马上要回家了",
    "english": "",
@@ -5363,18 +5325,37 @@
     "AL全员脸色对了",
     "脸色对了，bin哥",
     "脸色对不对了",
-    "大米脸色对了"
+    "大米脸色对了",
+    "kiin表情对了",
+    "表情对了，打出阴影就好了",
+    "大师表情对了",
+    "knight打笑了超威脸色对了",
+    "兄弟们稳了，我看超威脸色对了",
+    "超威脸色对了"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV17XxP6CE7n",
     "https://www.bilibili.com/video/BV19wnQ6sExk",
-    "https://www.bilibili.com/video/BV1wNHw6PEdQ"
+    "https://www.bilibili.com/video/BV1wNHw6PEdQ",
+    "https://live.bilibili.com/6"
    ],
    "notes": [
     "一般在选手面色沉重情况不对的时候使用，作为反讽"
    ],
    "variants": [
-    "脸色不对了"
+    "脸色不对了",
+    "表情不对了",
+    "多兰表情对了",
+    "兰子表情不对了",
+    "表情对了",
+    "超威脸色对了",
+    "超威脸色不对了",
+    "chovy脸色不对了",
+    "chovy脸色对了",
+    "超威不对了",
+    "大超脸色不对了",
+    "大超脸色对了",
+    "bgm对了"
    ],
    "use": {
     "when": [
@@ -5422,7 +5403,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "093fc22eb0",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "落鸟坡": {
    "meaning": "指比赛中某处位置或某种失误/翻车场面，常用来调侃在那里出事或送掉的情况。",
@@ -5529,45 +5511,6 @@
     "checked": true
    }
   },
-  "表情对了": {
-   "meaning": "调侃选手神情符合预期，多用于选手表情严肃、凝重或情况不妙时，反讽地说「表情对了」。",
-   "english": "A sarcastic remark that a player's facial expression is \"right\" — usually when they look grim or things are going badly.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-15",
-   "examples": [
-    "kiin表情对了",
-    "表情对了，打出阴影就好了",
-    "大师表情对了"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "source": {
-    "phrase": "脸色对了",
-    "how": "guess"
-   },
-   "variants": [
-    "表情不对了",
-    "多兰表情对了",
-    "兰子表情不对了"
-   ],
-   "use": {
-    "when": [
-     "打得烂",
-     "要输了",
-     "离谱"
-    ],
-    "tone": "反讽",
-    "how": "选手表情凝重、局势不妙或被打崩时，刷「表情对了」反讽他神情符合预期",
-    "template": "XX表情对了",
-    "who": "选手",
-    "by": "deepseek/deepseek-flash",
-    "of": "ba1e906b49",
-    "checked": true
-   }
-  },
   "警钟长鸣": {
    "meaning": "提醒自己和队友保持警惕、别松懈、稳住心态的刷屏口号，常和「稳住」「加油」连用。",
    "english": "A rallying cry to stay alert and not get complacent.",
@@ -5603,7 +5546,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "036fcb706e",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "让一把": {
    "meaning": "在比赛里请求或调侃对方故意输掉一局（放水、送一局），常带玩笑语气。",
@@ -5625,6 +5569,9 @@
     "先让一把",
     "让一把逗逗你"
    ],
+   "apart": [
+    "豹一把"
+   ],
    "use": {
     "when": [
      "要打团",
@@ -5637,7 +5584,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "ec6088bf3a",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "读书": {
    "meaning": "指代的是游戏中出”杀人书“的行为",
@@ -5670,7 +5618,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "d9c1632e29",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "豹一把": {
    "meaning": "指在比赛里选一把奈德丽（豹女）来玩，常带「不留遗憾」的意味，类似「选一把豹女」；也用来调侃或期待选手拿豹女。",
@@ -5682,10 +5631,19 @@
    "examples": [
     "下局豹一把",
     "豹一把得了",
-    "让一把豹一把薇恩一把"
+    "让一把豹一把薇恩一把",
+    "扛住，下把三叔就该豹一豹了",
+    "三叔准备豹一豹了😎",
+    "豹一豹啊，豹一豹"
    ],
    "sources": [
     "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "豹一豹"
+   ],
+   "apart": [
+    "让一把"
    ],
    "use": {
     "when": [
@@ -5699,40 +5657,6 @@
     "who": "",
     "by": "deepseek/deepseek-flash",
     "of": "dc1e4078c8",
-    "checked": true
-   }
-  },
-  "豹一豹": {
-   "meaning": "鼓励选手拿出豹女（奈德丽）这个英雄拼一把、不留遗憾的说法。",
-   "english": "A call to pick Nidalee and go all out, leaving no regrets.",
-   "games": [
-    "lol"
-   ],
-   "added": "2026-11-08",
-   "examples": [
-    "扛住，下把三叔就该豹一豹了",
-    "三叔准备豹一豹了😎",
-    "豹一豹啊，豹一豹"
-   ],
-   "sources": [
-    "https://live.bilibili.com/6"
-   ],
-   "source": {
-    "phrase": "豹一把",
-    "how": "guess"
-   },
-   "use": {
-    "when": [
-     "BP",
-     "加油",
-     "预测"
-    ],
-    "tone": "起哄",
-    "how": "在BP阶段或赛前，刷选手外号加“豹一豹”，起哄让他选豹女拼一把",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "b25156a19e",
     "checked": true
    }
   },
@@ -5771,7 +5695,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "66ba66b19b",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "走远了": {
    "meaning": "局势要输了、没戏了；比赛中指这局或这轮要输、冠军拿不到了。",
@@ -5807,43 +5732,30 @@
     "by": "deepseek/deepseek-flash",
     "of": "105be3ae97",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
-  "赶紧退役": {
-   "meaning": "弹幕里用来骂选手打得差、要求其退出职业赛场的说法，常被刷成口号，也带有反讽调侃的意味。",
-   "english": "A taunt telling a player to retire because they played badly.",
+  "超出": {
+   "meaning": "「X出」梗的变体，把「出」读作 chu，与「畜生」的「畜」同音，用来咒骂某选手玩得像个畜生，即表现不佳或人品很差；「超出」就是骂一个叫「超」的选手（或外号带「超」的人）打得差。",
+   "english": "A variant of the 'X出' meme: '出' is pronounced chu, homophonous with '畜' in '畜生' (beast), used to curse a player for play",
+   "meme_when": "「超出」作为骂选手的梗时是「X出」句式；但 lines 里「超出预期」「超出我的预期」等是普通字面意思，不算梗。",
    "games": [
-    "valorant"
+    "lol"
    ],
-   "added": "2026-11-15",
+   "added": "2026-12-16",
    "examples": [
-    "无人在意，赶紧退役",
-    "赶紧退役，一群沟槽",
-    "千言万语 赶紧退役"
+    "又是你超出",
+    "超出好送我好爱",
+    "超出好送"
    ],
    "sources": [
-    "https://www.bilibili.com/video/BV1dM4b6CEbc",
-    "https://www.bilibili.com/video/BV1Nj8t6cEWy",
-    "https://www.bilibili.com/video/BV1ie8t6UEzH"
+    "https://live.bilibili.com/6"
    ],
    "source": {
-    "phrase": "退役",
-    "how": "learned"
+    "phrase": "wei出",
+    "how": "guess"
    },
-   "use": {
-    "when": [
-     "打得烂",
-     "输了",
-     "离谱"
-    ],
-    "tone": "嘲讽",
-    "how": "选手打得差、失误送人头或输掉比赛时，刷“赶紧退役”嘲讽他，要求他退出赛场。",
-    "template": "",
-    "who": "",
-    "by": "deepseek/deepseek-flash",
-    "of": "27c739e663",
-    "checked": true
-   }
+   "plain_share": 0.81
   },
   "超威同意了": {
    "meaning": "在这个梗里同意是认输的意思。这个梗的全程是YY想要夺冠得问问XX同不同意，但是XX每次都同意了。后续简化为XX同意了",
@@ -6031,7 +5943,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "d89a39d74f",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "还在ig": {
    "meaning": "调侃对方还念念不忘、还在提 IG（战队），常带嘲讽或黏着不放的意味。",
@@ -6047,6 +5960,9 @@
    ],
    "sources": [
     "https://live.bilibili.com/6"
+   ],
+   "apart": [
+    "还在洗"
    ],
    "use": {
     "when": [
@@ -6077,6 +5993,9 @@
    ],
    "sources": [
     "https://live.bilibili.com/6"
+   ],
+   "apart": [
+    "还在ig"
    ],
    "use": {
     "when": [
@@ -6197,7 +6116,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "e245f93630",
     "checked": true
-   }
+   },
+   "family": "怎么翻的"
   },
   "这能翻": {
    "meaning": "对比赛中出现意外翻盘（或差点翻盘）的感叹，常带反问语气，表示难以置信",
@@ -6260,11 +6180,12 @@
     "by": "deepseek/deepseek-flash",
     "of": "516eedc5b9",
     "checked": true
-   }
+   },
+   "family": "这能翻"
   },
   "退役": {
    "meaning": "在弹幕里用来骂选手打得差，要求其退出职业赛场；也常被反讽或刷成口号",
-   "english": "",
+   "english": "A taunt telling a player to retire because they played badly.",
    "games": [
     "valorant"
    ],
@@ -6272,12 +6193,19 @@
    "examples": [
     "哥哥真该退役了最蛆的一个",
     "对得起我们吗！RNM！退役！！！",
-    "现在确实聚焦了  感谢退役"
+    "现在确实聚焦了  感谢退役",
+    "无人在意，赶紧退役",
+    "赶紧退役，一群沟槽",
+    "千言万语 赶紧退役"
    ],
    "sources": [
     "https://www.bilibili.com/video/BV199h969EbR",
     "https://www.bilibili.com/video/BV1Nj8t6cEWy",
-    "https://www.bilibili.com/video/BV1ie8t6UEzH"
+    "https://www.bilibili.com/video/BV1ie8t6UEzH",
+    "https://www.bilibili.com/video/BV1dM4b6CEbc"
+   ],
+   "variants": [
+    "赶紧退役"
    ],
    "use": {
     "when": [
@@ -6292,7 +6220,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "54eb0296b2",
     "checked": true
-   }
+   },
+   "family": "千言万语"
   },
   "逗逗你的呀": {
    "meaning": "在比赛语境里用来调侃某队或某人先输一局、之后才认真打，意思是前面只是随便玩玩、逗你一下，并非真打不过。",
@@ -6397,7 +6326,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "8276e63a40",
     "checked": true
-   }
+   },
+   "family": "阿一古"
   },
   "阿一古": {
    "meaning": "韩语感叹词「아이고」的音译，表示哎呀、唉，常用来表达无奈、感叹或吐槽",
@@ -6467,7 +6397,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "4cf2aca838",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "难道说": {
    "meaning": "比赛里用来表达期待或猜测的口头禅，常接一个假设，比如「难道说今年……」「难道说真让AL赢了」，带点调侃和悬念。",
@@ -6497,7 +6428,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "6799bdab54",
     "checked": true
-   }
+   },
+   "wordlike": true
   },
   "雪原双子": {
    "meaning": "指两个关系好、互相帮忙的玩家（常是双排搭档），像「双子」一样绑定出现，带调侃和玩梗意味。",
@@ -6528,6 +6460,25 @@
     "of": "3c2af81d9c",
     "checked": true
    }
+  },
+  "霞a人会痛不": {
+   "meaning": "",
+   "english": "",
+   "games": [
+    "lol"
+   ],
+   "added": "2026-12-16",
+   "examples": [
+    "霞a人会痛不"
+   ],
+   "sources": [
+    "https://live.bilibili.com/6"
+   ],
+   "variants": [
+    "霞a人会痛吗",
+    "霞a人痛不",
+    "霞a人痛不痛"
+   ]
   },
   "飞神": {
    "meaning": "对选手 Faker（李相赫）的尊称/外号，带调侃和吹捧意味，常用来夸他关键发挥或玩梗。",
@@ -6590,7 +6541,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "a39fe3067b",
     "checked": true
-   }
+   },
+   "family": "绝境飞"
   },
   "马桶赛区": {
    "meaning": "对 VCT CN（中国赛区）的贬称，用来嘲讽赛区及其队伍、观众水平差",
@@ -6680,7 +6632,8 @@
     "by": "deepseek/deepseek-flash",
     "of": "73e9dfa462",
     "checked": true
-   }
+   },
+   "wordlike": true
   }
  },
  "rejected": {
@@ -6692,9 +6645,51 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "XX加油": {
+   "reason": "the whole pattern: not a meme (regroup)",
+   "date": "2026-12-16",
+   "phrases": [
+    "ag加油",
+    "al加油",
+    "big加油",
+    "bin加油",
+    "blg加油",
+    "chovy加油",
+    "edg加油",
+    "faker加油",
+    "geng加油",
+    "gen加油",
+    "gg加油",
+    "ig加油",
+    "lck加油",
+    "lgd加油",
+    "lg加油",
+    "lpl加油",
+    "rng加油",
+    "t1加油",
+    "tes加油",
+    "theshy加油",
+    "uzi加油",
+    "we加油",
+    "超威加油"
+   ]
+  },
+  "XX加油加油": {
+   "reason": "the whole pattern: not a meme (regroup)",
+   "date": "2026-12-16",
+   "phrases": [
+    "blg加油加油",
+    "ig加油加油",
+    "t1加油加油"
+   ]
+  },
   "ag加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "allofuknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "al加油": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6715,6 +6710,10 @@
   "bin哥加油": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
+  },
+  "blgknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "blg加油": {
    "reason": "not a meme (report 2026-11-09)",
@@ -6743,6 +6742,10 @@
   "edg加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "fakerknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "faker加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6808,6 +6811,14 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "nowuknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
+  "nowyouknowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "rng加油": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -6868,6 +6879,10 @@
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
   },
+  "不急稳住": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "不恭喜": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6900,6 +6915,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "以我之名knowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "你们知道吗": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6928,6 +6947,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "别急稳住": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "别拿狐狸": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -6943,6 +6966,18 @@
   "剑姬": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
+  },
+  "加油XX": {
+   "reason": "the whole pattern: not a meme (regroup)",
+   "date": "2026-12-16",
+   "phrases": [
+    "加油bin",
+    "加油blg",
+    "加油gen",
+    "加油geng",
+    "加油ig",
+    "加油t1"
+   ]
   },
   "加油bin": {
    "reason": "not a meme (report 2026-11-15)",
@@ -6980,6 +7015,15 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "加油啊XX": {
+   "reason": "the whole pattern: not a meme (regroup)",
+   "date": "2026-12-16",
+   "phrases": [
+    "加油啊blg",
+    "加油啊ig",
+    "加油啊t1"
+   ]
+  },
   "加油啊blg": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7011,6 +7055,10 @@
   "哦对了": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "哽咽了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "四面八方": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7076,6 +7124,10 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "奈斯": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "好抬": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7115,6 +7167,10 @@
   "开大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "开就开": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "强行顶吗": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7236,6 +7292,14 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "武神": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
+  "武神bin": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "比分": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
@@ -7260,13 +7324,25 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "知我之名knowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "确实打不过": {
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "神牛": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "稳住": {
    "reason": "not a meme (report 2026-11-08)",
    "date": "2026-11-08"
+  },
+  "稳住不要急": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "稳住加油": {
    "reason": "not a meme (report 2026-11-15)",
@@ -7352,6 +7428,10 @@
    "reason": "not a meme (report 2026-11-09)",
    "date": "2026-11-09"
   },
+  "这是真的knowmyname了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "送会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7372,6 +7452,14 @@
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
   },
+  "雷鸟赢了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
+  "雷鸟赢麻了": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
+  },
   "領會員": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
@@ -7391,6 +7479,10 @@
   "领大会员": {
    "reason": "not a meme (report 2026-11-15)",
    "date": "2026-11-15"
+  },
+  "风起今朝knowmyname": {
+   "reason": "not a meme (report 2026-12-16)",
+   "date": "2026-12-16"
   },
   "飞科加油": {
    "reason": "not a meme (report 2026-11-15)",

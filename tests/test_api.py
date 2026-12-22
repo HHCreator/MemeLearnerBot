@@ -160,6 +160,52 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual((meme["source"], meme["variants"], meme["meaning"]),
                          (None, ["阿一古啊", "哎一古", "大喊阿一古"], "아이고 的音译"))
 
+    def test_a_meme_keeps_when_it_is_the_meme_and_how_often_only_its_words(self):
+        meme = store.accept("合影", meaning="一方被团灭", when="团战打完才刷是梗；赛后真的合影不是",
+                            plain_share=0.5)
+        self.assertEqual((meme["meme_when"], meme["plain_share"], meme["wordlike"]),
+                         ("团战打完才刷是梗；赛后真的合影不是", 0.5, True))
+        self.assertEqual(list(store.load()["memes"]["合影"]),
+                         ["meaning", "english", "meme_when", "games", "added", "examples",
+                          "sources", "plain_share"])
+        # Accepted again without them, it keeps them; with them, they are replaced
+        self.assertEqual(store.accept("合影", examples=["五个人合影"])["plain_share"], 0.5)
+        meme = store.accept("合影", when="团灭时刷", plain_share=0.1)
+        self.assertEqual((meme["meme_when"], meme["plain_share"], meme["wordlike"]),
+                         ("团灭时刷", 0.1, False))
+        # Folded into another meme, they come along when that one has none
+        store.accept("大合影", meaning="同上")
+        meme = store.accept("大合影", variants=["合影"])
+        self.assertEqual((meme["meme_when"], meme["plain_share"]), ("团灭时刷", 0.1))
+        # What you said wins over the judge's plain_share; without either it isn't one
+        self.assertTrue(store.is_wordlike({"plain_share": store.WORDLIKE_SHARE}))
+        self.assertFalse(store.is_wordlike({"plain_share": 0.9, "wordlike": False}))
+        self.assertTrue(store.is_wordlike({"plain_share": 0.1, "wordlike": True}))
+        self.assertFalse(store.is_wordlike({}))
+        self.assertEqual((memelearner.lookup("阿一古"), store.accept("阿一古")["meme_when"]),
+                         (None, ""))
+
+    def test_a_template_learned_keeps_its_skeleton_and_what_went_in_it(self):
+        store.accept("桌子翻了", variants=["椅子翻了"], skeletons=["XX翻了"], slot="词",
+                     fills=["桌子", "椅子"])
+        entry = store.load()["memes"]["桌子翻了"]
+        self.assertEqual((entry["skeletons"], entry["slot"], entry["fills"]),
+                         (["XX翻了"], "词", ["桌子", "椅子"]))
+        # Learned again: what is new is added, and its slot stays as it was
+        store.accept("桌子翻了", skeletons=["XX翻了", "XX又翻了"], slot="谁", fills=["水杯"])
+        entry = store.load()["memes"]["桌子翻了"]
+        self.assertEqual((entry["skeletons"], entry["slot"], entry["fills"]),
+                         (["XX翻了", "XX又翻了"], "词", ["桌子", "椅子", "水杯"]))
+        # Folded into another meme, they come along
+        store.accept("掀桌", variants=["桌子翻了"])
+        entry = store.load()["memes"]["掀桌"]
+        self.assertEqual((entry["skeletons"], entry["slot"], entry["fills"]),
+                         (["XX翻了", "XX又翻了"], "词", ["桌子", "椅子", "水杯"]))
+        self.assertEqual([m["phrase"] for m in memelearner.find("水杯又翻了")], ["掀桌"])
+        # Without a skeleton, none of them
+        store.accept("阿一古")
+        self.assertNotIn("slot", store.load()["memes"]["阿一古"])
+
     def test_find_prefers_longer_memes_and_whole_words(self):
         for phrase in ["绷不住了", "不住", "yyds", "下饭"]:
             memelearner.accept(phrase)
@@ -210,6 +256,27 @@ class EntryPointTest(unittest.TestCase):
             except SystemExit as stop:
                 code = stop.code
         return code, printed.getvalue()
+
+    def test_the_command_line_shows_templates_with_their_fills_and_copypasta(self):
+        LONG = "每一把都当最后一把，然后就也不要怕输，冲就完了，兄弟们我们一起加油"
+        example = {"text": "我们是冠军！", "video": "BV1lol", "kind": "danmu", "sent": "2026-12-14"}
+        surf._save_json(surf.CANDIDATES_FILE, {"candidates": [
+            {"phrase": "我们是XX", "kind": "template", "game": "lol", "status": "new",
+             "people": 21, "alone": 1.0, "videos": 4, "rise": None, "score": 63.0,
+             "fills": [{"fill": fill, "phrase": f"我们是{fill}", "people": people,
+                        "known": False} for fill, people in
+                       (("冠军", 9), ("区", 6), ("路边", 6), ("马桶", 3), ("大区", 2))],
+             "variants": [], "pattern": "我们是XX", "names": [], "examples": [example]},
+            {"phrase": LONG, "kind": "copypasta", "game": "lol", "status": "new", "people": 7,
+             "alone": None, "videos": 2, "rise": None, "score": 14.0,
+             "variants": [{"phrase": LONG[:-1], "people": 2}], "pattern": LONG, "names": [],
+             "examples": [example]}]})
+        code, printed = self.run_cli("candidates")
+        self.assertEqual(code, 0)
+        template, copypasta = printed.splitlines()
+        self.assertIn("template 我们是XX  (21 people, 100% on its own, 4 videos, fills 冠军 9, "
+                      "区 6, 路边 6, 马桶 3 ...)", template)
+        self.assertIn(f"copypasta {LONG[:30]}...  (7 people, 2 videos, 2 versions)", copypasta)
 
     def test_the_command_line_learns_and_prints_json_for_other_programs(self):
         self.write_messages()

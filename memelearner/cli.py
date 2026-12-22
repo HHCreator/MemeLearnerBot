@@ -1,6 +1,7 @@
 """The command line: py -m memelearner COMMAND, or memelearner COMMAND once pip-installed.
 
-    py -m memelearner learn                    read Bilibili, then list the phrases people send
+    py -m memelearner learn                    read Bilibili, then list the phrases, sentence
+                                               templates and copypasta people send
     py -m memelearner judge                    a model tells memes from names
     py -m memelearner explain                  read videos that explain the memes it found
     py -m memelearner compare qwen3:14b deepseek/deepseek-flash   several models side by side
@@ -18,6 +19,7 @@
     py -m memelearner report                   the report in your browser: mark, decide, then 完成
     py -m memelearner live-report              live-phrases, judge and explain, then the report
     py -m memelearner uses                     a model writes when and how each meme is said
+    py -m memelearner regroup                  put the old memes together by their skeletons
     py -m memelearner say "TheShy 一级被抓送了两个"   a few danmu lines with the memes that fit
     py -m memelearner say                      the page: say what's going on, rate the lines
     py -m memelearner live-say https://live.bilibili.com/6   say lines by itself as a room goes on
@@ -49,6 +51,10 @@ def _print_json(value):
     print(json.dumps(value, ensure_ascii=False, indent=1))
 
 
+FOUND = {"whole": "the whole line", "pattern": "on its template", "inside": "in the line",
+         "copypasta": "a copy of it", "context": "may be: an everyday word, or a new fill"}
+
+
 def _show_meme(meme):
     games = ", ".join(meme["games"]) or "-"
     meaning = " / ".join(part for part in (meme["meaning"], meme["english"]) if part)
@@ -60,7 +66,17 @@ def _show_meme(meme):
 def _show_candidate(c):
     how = c["status"] if c["status"] != "rising" else f"rising x{c['rise']}"
     alone = f", {round(c['alone'] * 100)}% on its own" if c.get("alone") is not None else ""
-    also = "".join(f", also {v['phrase']}" for v in (c.get("variants") or [])[:2])
+    kind, phrase = c.get("kind"), c["phrase"]
+    if kind == "template":  # a sentence with a space: what goes in it, and how many say each
+        fills = c.get("fills") or []
+        also = ", fills " + ", ".join(f"{f['fill']} {f['people']}" for f in fills[:4]) + (
+            " ..." if len(fills) > 4 else "")
+        phrase = f"template {phrase}"
+    elif kind == "copypasta":  # a long text many people copy, a little changed
+        also = f", {len(c['variants']) + 1} versions" if c.get("variants") else ""
+        phrase = f"copypasta {phrase[:30]}{'...' if len(phrase) > 30 else ''}"
+    else:
+        also = "".join(f", also {v['phrase']}" for v in (c.get("variants") or [])[:2])
     example = c["examples"][0]["text"] if c["examples"] else ""
     verdict = c.get("judge") or {}
     said = {"meme": f"  -> a meme: {verdict.get('meaning', '')}",
@@ -74,7 +90,7 @@ def _show_candidate(c):
     if said and verdict.get("model") and verdict["model"] != judging.MODEL:
         said += f"  (judged by {verdict['model']})"  # like the offline model, standing in
     pattern = f" 「{c['pattern']}」" if c.get("pattern") not in (None, c["phrase"]) else ""
-    print(f"  {c['game']:<9} {how:<12} {c['phrase']}{pattern}  ({c['people']} people{alone}, "
+    print(f"  {c['game']:<9} {how:<12} {phrase}{pattern}  ({c['people']} people{alone}, "
           f"{c['videos']} videos{also})  e.g. {example[:40]}{said}")
 
 
@@ -126,8 +142,10 @@ def _learn(args):
         print(f"{game}: {s['videos']} videos, {s['recent']} lines from the last {args.days} "
               f"days, {s['before']} from before" + (
                   "" if s["baseline"] else " (too few to compare with: all are a first look)"))
-    print(f"\n{len(found)} phrases people send on their own (at least {args.people} people, "
-          f"in at least {surf.MIN_VIDEOS} videos):")
+    kinds = [c.get("kind") for c in found]
+    print(f"\n{kinds.count(None)} phrases people send on their own (at least {args.people} "
+          f"people, in at least {surf.MIN_VIDEOS} videos), {kinds.count('template')} sentence "
+          f"templates and {kinds.count('copypasta')} copypasta:")
     for c in found:
         _show_candidate(c)
     print(f"\nSaved them with example lines to {surf.CANDIDATES_FILE}")
@@ -238,13 +256,19 @@ def _lookup(args):
 
 
 def _find(args):
-    found = find(args.text)
+    from . import skeletons
+    found = find(args.text, args.unsure)
     if args.json:
         return _print_json(found)
     if not found:
-        print("No learned memes in it.")
+        print("No learned memes in it." + ("" if args.unsure else
+                                          " (--unsure: also the ones that may be)"))
     for meme in found:
         _show_meme(meme)
+        match = meme["match"]
+        fills = f", XX = {' / '.join(match['fills'])}" if match["fills"] else ""
+        print(f"      {skeletons.HOW[match['how']]} ({FOUND[match['how']]}): "
+              f"{match['skeleton']}{fills}")
 
 
 def _live(args):
@@ -348,6 +372,42 @@ def _uses(args):
     if result:
         print(f"Of {result['memes']} memes, {result['uses']} have a use, and you checked "
               f"{result['checked']}.")
+
+
+def _regroup(args):
+    """What the bot proposes for the old memes (a model asked first), then the page."""
+    from . import regroup
+    try:
+        found = regroup.propose()
+    except (OSError, ValueError) as error:  # memes.json can't be read
+        sys.exit(f"Couldn't read the memes: {error}")
+    about = "这次没问模型：提议是 bot 按理由猜的，日常词没问。"
+    if not args.no_model:
+        try:
+            with judging.awake():  # a few seconds a question: Windows mustn't sleep meanwhile
+                asked = regroup.ask(found, args.model)
+        except ModelUnavailable as error:
+            print(f"Couldn't ask a model: {error}. The page shows the bot's own proposals.")
+        else:
+            print(regroup.asked(asked))
+            about = ""
+    rows = regroup.rows(found)
+    if about and any(row["by"] for row in rows):
+        about = "这次没问模型：有模型名字的提议是它以前给的，别的是 bot 按理由猜的。"
+    if args.json:
+        _print_json(rows)
+        return
+    if not any(row["choices"] for row in rows):
+        print("Nothing to propose: the memes are as they should be, as far as the bot can tell.")
+        return
+    print()
+    try:
+        page = regroup.RegroupPage(rows, args.port, about)
+    except OSError as error:
+        sys.exit(f"Couldn't open the page on port {args.port}: {error}")
+    result = page.run(not args.no_browser)
+    if result:
+        print(regroup.summary(result))
 
 
 def _say(args):
@@ -764,6 +824,17 @@ def parser():
                     f"{judging.LOCAL_MODEL} when it can't be reached)")
     said.set_defaults(run=_uses)
 
+    together = sub.add_parser("regroup", help="put the old memes together by their skeletons: "
+                              "the bot proposes which are one meme, branches, too wide or "
+                              "everyday words, and a page opens to choose")
+    together.add_argument("--no-model", action="store_true",
+                          help="ask no model: the page shows the bot's own proposals")
+    together.add_argument("--json", action="store_true",
+                          help="print the proposals as JSON instead of opening the page")
+    _report_options(together, "the model that proposes how the memes go together (default "
+                    f"%(default)s; {judging.LOCAL_MODEL} when it can't be reached)")
+    together.set_defaults(run=_regroup)
+
     speak = sub.add_parser("say", help="a few danmu lines with the learned memes that fit what "
                            "is going on in a match; without it, the page to say and rate them")
     speak.add_argument("situation", nargs="*", metavar="WHAT",
@@ -861,6 +932,9 @@ def parser():
 
     scan = sub.add_parser("find", help="the learned memes in a text")
     scan.add_argument("text")
+    scan.add_argument("--unsure", action="store_true",
+                      help="also an everyday word that is a meme, in a longer line, and a "
+                           "template filled with what it doesn't take: they may be the meme")
     scan.add_argument("--json", action="store_true", help="print JSON")
     scan.set_defaults(run=_find)
     return commands

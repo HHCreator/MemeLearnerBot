@@ -13,7 +13,8 @@ test) with a Mark, then a Decision and My meaning, all empty until you fill them
 it, its variants (chovy同意了, 三叔不同意: variants.py) with how many sent each, and who the
 names in them are (超威 = Chovy, by data/nicknames.txt); click a variant that isn't this
 meme to keep it out. A meme that is a new variant of a learned one (ruler同意了, once
-超威同意了 is learned) says which, and one made from another meme says where it comes from
+超威同意了 is learned; 水杯翻了 on a template learned with other words in XX, 「XX翻了」)
+says which, and one made from another meme says where it comes from
 (我们是路边: 我们是冠军), and whether a video, a web page, a line or a learned meme says so or
 the model only guessed. Under the meaning, where it comes from (解释来源): the video or web
 page that explains it (with a link), a line explaining it, the learned meme it is, or the
@@ -28,7 +29,9 @@ empty again.
 
 - Add learns the meme (store.accept()), as one entry with its variants, with the judge's
   meaning and where it comes from (a source the model only guessed only when you marked
-  its answer Correct or Half correct; none when you marked it Wrong). With My meaning, the
+  its answer Correct or Half correct; none when you marked it Wrong), when it is the meme
+  and how often its words are only words (plain_share), and as examples only lines that
+  use it as the meme, by the judge's labels (judging.meme_uses()). With My meaning, the
   model merges the two into one whole meaning in which yours wins (meanings.py). A meaning
   you marked Wrong isn't used, nor one that is only a guess unless you marked it Correct or
   Half correct. When My meaning says where the meme comes from (”阿一古“的变体), that is
@@ -38,6 +41,15 @@ empty again.
 - Not a meme turns it down with its variants (store.reject()): the bot doesn't list them
   again, and My meaning is kept as the reason, which the judge is shown for phrases like
   it (judging.learned_like()).
+- A template (「我们是XX」, surf.py) is one row too, its lines under it as what they put in
+  XX; click off the ones that aren't this meme. Add learns it as one meme, under the line
+  most people send of the ones left, the others its variants, with the template as its
+  skeleton and what they put in XX as its fills ("skeletons", "slot", "fills": skeletons.py;
+  the slot takes 谁, anyone the bot knows by name, when names are half its people, else
+  词, only the words it was seen with), and the lines clicked off in its "apart". Not a
+  meme turns the whole template down (store.reject_pattern()): no line on it is listed
+  again; with lines clicked off, only the others are turned down, one by one. Copypasta is
+  learned and turned down with its other versions as its variants.
 - Not sure yet, or no decision, leaves it for the next report.
 - The Marks score the model as on the first scorecard: Correct 1, Half correct ½, Correct,
   no meaning ½, No point 0, Wrong −1; I don't know isn't counted. Each answer counts once.
@@ -57,7 +69,7 @@ import time
 import urllib.parse
 import webbrowser
 
-from . import explainers, judging, meanings, store, surf, variants
+from . import explainers, judging, meanings, skeletons, store, surf, variants
 
 MARKS = ("Correct", "Half correct", "Correct, no meaning", "No point", "Wrong", "I don't know")
 POINTS = {"Correct": 1, "Half correct": 0.5, "Correct, no meaning": 0.5, "No point": 0,
@@ -152,7 +164,8 @@ def _together(found, same):
     phrase found in more than one game (笑嘻了 in LoL's danmu and in Valorant's), a phrase
     that another candidate has as a variant, the new variants of one learned meme (多兰好兄弟
     and 兰子好兄弟 of 好兄弟; same: judging.same_memes()), and phrases variants.groups() puts
-    together (别狐狸 and 不要狐狸). Each group in found's order."""
+    together (别狐狸 and 不要狐狸). A template only goes with itself, found in another game:
+    the lines on it may be other memes too. Each group in found's order."""
     leader = list(range(len(found)))
 
     def lead(i):
@@ -170,11 +183,15 @@ def _together(found, same):
     for i, c in enumerate(found):
         phrase = store.normal(c["phrase"])
         join(i, by_phrase.setdefault(phrase, i))
+        if c.get("kind") == "template":
+            continue  # one template is one row (in every game), its lines in it
         people[c["phrase"]] = people.get(c["phrase"], 0) + (c.get("people") or 0)
         learned = (same.get(f"{c['game']}:{c['phrase']}") or [None])[0]
         if learned:
             join(i, by_learned.setdefault(learned, i))
     for i, c in enumerate(found):
+        if c.get("kind") == "template":
+            continue
         for variant in c.get("variants") or []:
             other = by_phrase.get(store.normal(variant["phrase"]))
             if other is not None:
@@ -196,7 +213,7 @@ def _merge(row, others):
     """One row for a meme found as more than one candidate: row, the one that shows it (the
     likeliest, as rows() orders them), with the others' games, phrases and variants as its
     variants (each once, the most people first), and the people of the same phrase in
-    another game added to its own."""
+    another game added to its own (a template's: its fills too)."""
     if not others:
         row["games"] = [row["game"]]
         return row
@@ -212,6 +229,12 @@ def _merge(row, others):
             seen.add(store.normal(variant["phrase"]))
             listed.append(variant)
     row["variants"] = sorted(listed, key=lambda v: -v["people"])
+    settled = {store.normal(s["phrase"]) for s in row["settled"]}
+    for o in others:
+        for fill in o["settled"]:
+            if store.normal(fill["phrase"]) not in settled:
+                settled.add(store.normal(fill["phrase"]))
+                row["settled"].append(fill)
     named = {store.normal(n["name"]) for n in row["names"]}
     for o in others:
         for name in o["names"]:
@@ -230,50 +253,64 @@ def rows(last=None):
     down yet, the likeliest memes first (_group()), and the most people first within a
     group. A meme found as more than one candidate (_together(): in two games, or as two
     ways of writing it) is one row, shown as its likeliest candidate, the others its
-    variants. A row is {"key": "game:phrase", "phrase": the way most people write it, "pattern":
-    the meme's, a name in it as XX (XX同意了), "game", "games": the games it was found in,
-    "members": the keys of the other candidates in it, "people", "variants": [{"phrase",
-    "people"}], its other ways of writing it (variants.py), "names": [{"name", "player"}],
+    variants. A template learned or turned down as a whole since isn't one. A row is {"key":
+    "game:phrase", "phrase": the way most people write it, "pattern": the meme's, a name in
+    it as XX (XX同意了), "shape": "template" (a sentence template, its phrase and pattern
+    我们是XX), "copypasta" or "" (a phrase: surf.py), "game", "games": the games it was found
+    in, "members": the keys of the other candidates in it, "people", "variants": [{"phrase",
+    "people"}], its other ways of writing it (variants.py; a template's lines on it, each with
+    the "fill" it puts in XX; copypasta's other versions), "settled": [{"fill", "phrase",
+    "people", "learned": the learned meme it is, or "" when you turned it down}], a template's
+    lines learned or turned down before, "names": [{"name", "player"}],
     the names in them and who they are by the nickname table (judging.names_in()),
     "learned": {"phrase", "meaning", "english"} of the learned meme it is a new variant of,
-    or None, "examples": up to store.EXAMPLES lines that use it, "sources": the links of
-    their videos, "verdict", "kind", "meaning", "english", "why", "guess", "source" (where
-    it comes from: {"phrase", "how"} or None): the judge's (judging.judge()), "test": the
+    or None, "examples": up to store.EXAMPLES lines that use it (as the meme, by the judge's
+    labels: judging.meme_uses()), "sources": the links of their videos, "verdict", "kind",
+    "meaning", "english", "why", "guess", "source" (where it comes from: {"phrase", "how"} or
+    None), "when", "plain_share", "wordlike": the judge's (judging.judge()), "test": the
     blind test it failed, or None, "model": which model judged it ("" when none did yet),
     "answer": which answer a Mark is on, "group", "told": where its meaning comes from
     (_told()), "unexplained": True when explain looked it up and found nothing that explains
     it}."""
     last = surf._load_json(surf.CANDIDATES_FILE, {}) if last is None else last
     done = store.phrases()
-    found = [c for c in last.get("candidates") or [] if store.normal(c["phrase"]) not in done]
-    memes = store.load()["memes"]
-    same = judging.same_memes(found, {"memes": memes}) if found else {}
-    wanted = {(c["game"], c["phrase"]) for c in found}
-    used = judging.uses(wanted) if wanted else {}
-    shown = judging.usage_lines(wanted, found=used)  # the lines the judge saw, in its order
+    data = store.load()
+    memes, owner = data["memes"], store.owners(data["memes"])
+    # nor a template learned since (a meme's skeleton), or turned down whole
+    settled = set(data["rejected"]) | {store._pattern(skeleton) for entry in memes.values()
+                                       for skeleton in entry.get("skeletons") or []}
+    found = [c for c in last.get("candidates") or [] if store.normal(c["phrase"]) not in done
+             and not (c.get("kind") == "template" and store._pattern(c["phrase"]) in settled)]
+    same = judging.same_memes(found, data) if found else {}
+    used = judging.uses_of(found) if found else {}
+    shown = judging.usage_lines(set(used), found=used)  # the lines the judge saw, in its order
     urls = {video: entry.get("url") for video, entry in (last.get("videos") or {}).items()}
     looked = explainers.load()["phrases"]
     made = []
     for c in found:
         where = (c["game"], c["phrase"])
-        videos = {}  # line, as usage_lines() writes it: the video it is from
-        for _, _, video, text in used.get(where) or []:
-            videos.setdefault(" ".join(text.split())[:judging.LINE_LENGTH], video)
+        videos = judging.line_videos(used.get(where) or [])  # line: the video it is from
         lines = [(line, videos.get(line)) for line in shown.get(where) or []] or [
             (e.get("text", ""), e.get("video")) for e in c.get("examples") or []]
-        examples = _examples(lines, c["phrase"])
+        verdict = c.get("judge") or {}
+        examples = _examples(judging.meme_uses(verdict, lines, c), c["phrase"])
         sources = []
         for _, video in examples:
             if urls.get(video) and urls[video] not in sources:
                 sources.append(urls[video])
-        verdict = c.get("judge") or {}
         key = f"{c['game']}:{c['phrase']}"
         learned = (same.get(key) or [None])[0]
+        fill_of = {store.normal(f["phrase"]): f["fill"] for f in c.get("fills") or []}
         made.append({
             "key": key, "phrase": c["phrase"], "pattern": c.get("pattern") or c["phrase"],
-            "game": c["game"], "people": c.get("people") or 0,
-            "variants": [{"phrase": v["phrase"], "people": v.get("people") or 0}
+            "shape": c.get("kind") or "", "game": c["game"], "people": c.get("people") or 0,
+            "variants": [dict({"phrase": v["phrase"], "people": v.get("people") or 0},
+                              **({"fill": fill_of[store.normal(v["phrase"])]}
+                                 if store.normal(v["phrase"]) in fill_of else {}))
                          for v in c.get("variants") or [] if store.normal(v["phrase"]) not in done],
+            "settled": [{"fill": f["fill"], "phrase": f["phrase"], "people": f.get("people") or 0,
+                         "learned": owner.get(store.normal(f["phrase"]), "")}
+                        for f in c.get("fills") or [] if store.normal(f["phrase"]) in done],
             "names": judging.names_in(c),
             "learned": {"phrase": learned, "meaning": memes[learned].get("meaning", ""),
                         "english": memes[learned].get("english", "")} if learned else None,
@@ -282,7 +319,8 @@ def rows(last=None):
             "sources": sources, "verdict": verdict.get("verdict", ""),
             "kind": verdict.get("kind", ""), "meaning": verdict.get("meaning", ""),
             "english": verdict.get("english", ""), "why": verdict.get("why", ""),
-            "guess": bool(verdict.get("guess")),
+            "guess": bool(verdict.get("guess")), "when": verdict.get("when") or "",
+            "plain_share": verdict.get("plain_share"), "wordlike": bool(verdict.get("wordlike")),
             "test": verdict.get("test") if verdict.get("verdict") == "watching" else None,
             "model": verdict.get("model", ""), "answer": _answer(verdict) if verdict else "",
             "group": _group(verdict), "told": _told(verdict, learned),
@@ -380,9 +418,18 @@ def _base(row, mark):
     as far as your Mark lets the bot use them."""
     if row.get("learned"):
         return row["learned"]["meaning"], row["learned"]["english"]
-    if mark == "Wrong" or row["guess"] and mark not in TAKE_GUESS:
+    if not _judged(row, mark):
         return "", ""
     return row["meaning"], row["english"]
+
+
+def _judged(row, mark):
+    """Whether the bot learns a row with the judge's answer (its meaning, when it is the meme
+    and how often only its words): not for a new variant of a learned meme, nor when you
+    marked it Wrong, nor when its meaning is only a guess and you didn't mark it Correct or
+    Half correct."""
+    return not row.get("learned") and mark != "Wrong" and \
+        not (row["guess"] and mark not in TAKE_GUESS)
 
 
 def _source(row, mark):
@@ -431,9 +478,26 @@ def _untangle(rows, sources, memes):
         sources[key] = None
 
 
-def _meme_of(row):
-    """The meme a row is learned as: the learned meme it is a new variant of, or itself."""
-    return row["learned"]["phrase"] if row.get("learned") else row["phrase"]
+def _meme_of(row, kept=None):
+    """The meme a row is learned as: the learned meme it is a new variant of, a template's
+    line that most people send of the ones you kept on it (kept: its variants you didn't
+    click off, default all; "" when none is left), or itself."""
+    if row.get("learned"):
+        return row["learned"]["phrase"]
+    if row.get("shape") == "template":
+        kept = _variants(row) if kept is None else kept
+        return kept[0] if kept else ""
+    return row["phrase"]
+
+
+def _slot(fills, memes):
+    """What a template's slot takes, by the fills you kept ([(fill, people)]): 谁 when names
+    the bot knows, or words in letters (blg, t1), are half its people or more, else 词: only
+    the words it was seen with (skeletons.py)."""
+    names = skeletons.learned_names(memes)
+    named = sum(people for fill, people in fills if surf.LETTERS.fullmatch(fill) or
+                skeletons.squeezed(skeletons.prepare(fill)[0]) in names)
+    return skeletons.WHO if 2 * named >= sum(people for _, people in fills) else skeletons.WORD
 
 
 def finish(rows, model=None):
@@ -445,8 +509,12 @@ def finish(rows, model=None):
     "judge" (the judge's meaning), "learned" (the meaning it was learned with before) or ""
     (no meaning), "model": the model that merged, "missing": names and quoted words of your
     note the meaning leaves out, "variants": the variants it got, "learned": whether it was
-    learned before, "source": where it comes from, as kept (_source())}], "rejected": [{"phrase", "reason", "variants": turned down with it}],
-    "left": [{"phrase", "decision"}], "score": {model: {"points", "answers": the answers
+    learned before, "source": where it comes from, as kept (_source()), "template": the
+    template it was learned on (我们是XX), or ""}], "rejected": [{"phrase", "reason",
+    "variants": turned down with it, and for a template "pattern": True when it was turned
+    down whole (its phrase then as "rejected" holds it: XX翻了), False when only the lines
+    you didn't click off were}], "left": [{"phrase", "decision"}], "score": {model:
+    {"points", "answers": the answers
     counted, "marks": {mark: how many}}}}. Raises judging.ModelUnavailable, learning
     nothing, when your notes need a model to merge them and none can be asked."""
     state = _load()
@@ -455,30 +523,47 @@ def finish(rows, model=None):
     note = lambda row: " ".join(picked[row["key"]]["note"].split())
     base = lambda row: _base(row, picked[row["key"]]["mark"])
     kept = lambda row: [p for p in _variants(row) if p not in picked[row["key"]]["apart"]]
-    adds = [row for row in rows if decided(row) == "Add"]
-    turned = [row for row in rows if decided(row) == "Not a meme"]
-    items = [dict(zip(("meaning", "english"), base(row)), phrase=_meme_of(row), note=note(row))
+    head = lambda row: _meme_of(row, kept(row))
+    template = lambda row: row.get("shape") == "template"
+    # a template with all its lines clicked off has nothing to learn or turn down: it is left
+    adds = [row for row in rows if decided(row) == "Add" and head(row)]
+    turned = [row for row in rows if decided(row) == "Not a meme" and
+              (kept(row) or not template(row))]
+    items = [dict(zip(("meaning", "english"), base(row)), phrase=head(row), note=note(row))
              for row in adds if note(row)]
     merged = {result["phrase"]: result for result in meanings.merge_all(items, model)} \
         if items else {}  # first, so nothing is learned when no model can merge
     memes = store.load()["memes"]
-    known = list(dict.fromkeys(list(store.owners(memes)) + [row["phrase"] for row in rows]))
+    known = list(dict.fromkeys(list(store.owners(memes)) + [
+        phrase for row in rows for phrase in (_variants(row) if template(row) else [row["phrase"]])]))
     sources = {row["key"]: _note_source(row, note(row), known) or
                _source(row, picked[row["key"]]["mark"]) for row in adds}
     _untangle(adds, sources, memes)
     added = []
     for row in adds:
         meaning, english = base(row)
-        result = merged.get(store.normal(_meme_of(row)))
+        result = merged.get(store.normal(head(row)))
         if result:
             meaning, english = result["meaning"], result["english"]
-        joining = ([row["phrase"]] if row.get("learned") else []) + kept(row)
-        meme = store.accept(_meme_of(row), meaning, english,
+        shape = {}
+        if template(row):  # its lines are the meme's ways of writing it, on its skeleton
+            joining = kept(row)[1:]
+            fills = [(v["fill"], v["people"]) for v in row["variants"]
+                     if v["phrase"] in kept(row) and v.get("fill")]
+            shape = {"skeletons": [row["pattern"]], "slot": _slot(fills, memes),
+                     "fills": [fill for fill, _ in fills]}
+        else:
+            joining = ([row["phrase"]] if row.get("learned") else []) + kept(row)
+        judged = _judged(row, picked[row["key"]]["mark"]) and row["kind"] == "meme"
+        meme = store.accept(head(row), meaning, english,
                             games=row.get("games") or [row["game"]],
                             examples=row["examples"], sources=row["sources"], note=note(row),
                             variants=joining, apart=picked[row["key"]]["apart"],
-                            source=sources[row["key"]])
+                            source=sources[row["key"]],
+                            when=row.get("when", "") if judged else "",
+                            plain_share=row.get("plain_share") if judged else None, **shape)
         added.append({"phrase": meme["phrase"], "meaning": meaning,
+                      "template": row["pattern"] if template(row) else "",
                       "from": ("merged" if result["model"] else "note") if result else
                       (("learned" if row.get("learned") else "judge") if meaning else ""),
                       "model": result["model"] if result else "",
@@ -488,9 +573,15 @@ def finish(rows, model=None):
     rejected = []
     for row in turned:
         reason = note(row) or f"not a meme (report {time.strftime('%Y-%m-%d')})"
-        for phrase in [row["phrase"]] + kept(row):
+        if template(row) and not picked[row["key"]]["apart"]:  # the whole template
+            pattern = store.reject_pattern(row["pattern"], kept(row), reason)
+            rejected.append({"phrase": pattern, "reason": reason, "variants": kept(row),
+                             "pattern": True})
+            continue
+        for phrase in ([] if template(row) else [row["phrase"]]) + kept(row):
             store.reject(phrase, reason)
-        rejected.append({"phrase": row["phrase"], "reason": reason, "variants": kept(row)})
+        rejected.append({"phrase": row["phrase"], "reason": reason, "variants": kept(row),
+                         **({"pattern": False} if template(row) else {})})
     gone = {row["key"] for row in adds + turned}
     left = [{"phrase": row["phrase"], "decision": decided(row)}
             for row in rows if row["key"] not in gone]
@@ -527,6 +618,8 @@ def summary(result):
              "": "no meaning yet: add one with py -m memelearner accept PHRASE --note ..."}
     for a in added:
         lines.append(f"  + {a['phrase']}: {a['meaning'] or '-'} ({whose[a['from']]})")
+        if a.get("template"):
+            lines.append(f"    on its template {a['template']}")
         if a.get("variants"):
             lines.append(f"    {'new variants' if a.get('learned') else 'variants'}: "
                          f"{', '.join(a['variants'])}")
@@ -535,9 +628,12 @@ def summary(result):
         if a["missing"]:
             lines.append(f"    check it: it leaves out {', '.join(a['missing'])} of your note")
     for r in rejected:
-        lines.append(f"  - {r['phrase']} ({r['reason']})")
+        whole = " (the whole template: no line on it is listed again)" if r.get("pattern") else ""
+        lines.append(f"  - {r['phrase']}{whole} ({r['reason']})")
         if r.get("variants"):
-            lines.append(f"    with its variants: {', '.join(r['variants'])}")
+            told = "only its lines" if r.get("pattern") is False else \
+                "with its lines" if r.get("pattern") else "with its variants"
+            lines.append(f"    {told}: {', '.join(r['variants'])}")
     for model, counted in result["score"].items():
         marks = ", ".join(f"{mark} {n}" for mark, n in counted["marks"].items())
         lines.append(f"{model}: {counted['points']:g} points for {counted['answers']} "
@@ -559,10 +655,12 @@ def page(rows, picked, token, line=""):
     data = {"token": token, "about": line, "model": model, "name": _short(model),
             "marks": MARKS, "decisions": DECISIONS, "shown": SHOWN, "order": ORDER,
             "picked": picked, "games": judging.GAMES,
-            "rows": [{k: row.get(k) for k in ("key", "phrase", "pattern", "people", "variants",
-                                              "names", "learned", "games", "examples", "kind",
-                                              "meaning", "why", "guess", "source", "test",
-                                              "model", "told", "unexplained")}
+            "rows": [{k: row.get(k) for k in ("key", "phrase", "pattern", "shape", "people",
+                                              "variants", "settled", "names", "learned",
+                                              "games", "examples", "kind", "meaning", "why",
+                                              "guess", "source", "test", "model", "told",
+                                              "unexplained", "when", "plain_share",
+                                              "wordlike")}
                      for row in rows]}
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")  # never ends the tag
     return PAGE.replace("__DATA__", text)
@@ -763,6 +861,7 @@ tbody tr:last-child td { border-bottom: 0; }
 td.phrase { font-size: 16px; font-weight: 600; word-break: break-all; min-width: 6em; }
 td.phrase .written { font-size: 14px; font-weight: 400; }
 td.phrase .flag { display: block; font-size: 13px; font-weight: 400; }
+td.phrase .long { font-size: 14px; min-width: 12em; }
 tr.group td { border-bottom: 0; padding-bottom: 2px; }
 tr.variants td { padding-top: 0; font-size: 14px; color: var(--muted); }
 tr.variants .what { margin-right: 6px; }
@@ -770,7 +869,8 @@ button.variant { font: inherit; font-weight: 400; color: var(--text); background
   border: 1px solid var(--line); border-radius: 999px; padding: 0 9px; margin: 2px 6px 2px 0; }
 button.variant .n { color: var(--muted); margin-left: 5px; font-variant-numeric: tabular-nums; }
 button.variant[aria-pressed="true"] { color: var(--no); border-color: var(--no); text-decoration: line-through; }
-tr.variants .names { margin-top: 3px; }
+tr.variants.long button.variant { border-radius: 8px; text-align: left; }
+tr.variants .names, tr.variants .settled { margin-top: 3px; }
 td.answer .source, td.answer .told { margin-top: 4px; }
 td.answer .told a { color: inherit; }
 td.people { text-align: right; font-variant-numeric: tabular-nums; }
@@ -830,6 +930,8 @@ const HOW = {video: "查到的：视频里说的", page: "查到的：网页里�
              guess: "猜的"};  // how the source is known
 const TOLD = {explanation: "观众弹幕里的解释", learned: "已学的梗", tested: "模型猜的，盲测通过",
               guess: "模型猜的"};  // where a meaning comes from, besides videos and pages
+const WHAT = {template: "放进 XX 的（不是这个梗的点一下）：", copypasta: "别的版本（不是这段的点一下）：",
+              "": "变体（不是这个梗的点一下）："};  // what the buttons under a row are
 const WHOSE = {merged: "和你的补充合成的", note: "你的原话", judge: "模型的意思",
                learned: "原来学的意思",
                "": "还没有意思：之后用 py -m memelearner accept 它 --note \"...\" 补上"};
@@ -891,6 +993,9 @@ function said(row) {
     if (row.guess) text.append(" · ", el("span", {class: "flag"}, "guess"));
     if (row.test) text.append(" · ", el("span", {class: "flag"},
       `failed its test (${row.test.fits} of ${row.test.lines} lines)`));
+    if (row.wordlike) text.append(" · ", el("span", {class: "flag"},
+      `也是普通的词：句子里 ${Math.round(row.plain_share * 100)}% 是字面意思`));
+    if (row.when) text.append(el("div", {class: "source"}, "什么时候是梗：" + row.when));
   } else if (row.why) {
     text.append(": " + row.why);
   }
@@ -936,7 +1041,14 @@ function noteBox(row) {
 
 function meme(row) {  // the pattern, the way most write it, and the learned meme it is
   const cell = el("td", {class: "phrase"});
-  if (row.pattern && row.pattern !== row.phrase) {
+  if (row.shape === "template") {
+    cell.append("「" + row.pattern + "」", el("span", {class: "flag"}, "句式：XX 里放不同的词，放进去的在下面"));
+    const learned = [...new Set((row.settled || []).filter(fill => fill.learned).map(fill => "「" + fill.learned + "」"))];
+    if (learned.length) cell.append(el("span", {class: "flag"}, "里面有已学的梗" + learned.join("、") +
+      "：Add 学成另一个梗；是同一个梗的话，之后用「合并旧梗」并起来"));
+  } else if (row.shape === "copypasta") {
+    cell.append(el("div", {class: "long"}, row.phrase), el("span", {class: "flag"}, "长文案：很多人复制的一段话"));
+  } else if (row.pattern && row.pattern !== row.phrase) {
     cell.append(el("div", {}, "「" + row.pattern + "」"), el("div", {class: "written"}, row.phrase));
   } else {
     cell.append(row.phrase);
@@ -952,11 +1064,11 @@ function variants(row) {  // its variants, each one a button that keeps it out, 
   const cell = el("td", {colspan: "6"});
   const apart = new Set(picked[row.key].apart || []);
   if (row.variants.length) {
-    cell.append(el("span", {class: "what"}, "变体（不是这个梗的点一下）："));
+    cell.append(el("span", {class: "what"}, WHAT[row.shape] || WHAT[""]));
     for (const variant of row.variants) {
       const button = el("button", {type: "button", class: "variant", "aria-pressed": String(apart.has(variant.phrase)),
-                                   title: "点一下：不是这个梗 / 是"},
-                        variant.phrase, el("span", {class: "n"}, String(variant.people)));
+                                   title: (variant.fill ? variant.phrase + "：" : "") + "点一下：不是这个梗 / 是"},
+                        variant.fill || variant.phrase, el("span", {class: "n"}, String(variant.people)));
       button.addEventListener("click", () => {
         if (apart.has(variant.phrase)) apart.delete(variant.phrase); else apart.add(variant.phrase);
         button.setAttribute("aria-pressed", String(apart.has(variant.phrase)));
@@ -964,6 +1076,10 @@ function variants(row) {  // its variants, each one a button that keeps it out, 
       });
       cell.append(button);
     }
+  }
+  if ((row.settled || []).length) {  // a template's lines learned or turned down before
+    cell.append(el("div", {class: "settled"}, "以前定过的：" + row.settled.map(fill =>
+      fill.fill + (fill.learned ? `（已学的梗「${fill.learned}」）` : "（拒过）")).join("、")));
   }
   if (row.names.length) {  // by player: Chovy = 超威、chovy、大超
     const players = new Map(), unknown = [];
@@ -987,7 +1103,7 @@ for (const row of DATA.rows) {
     dropdown(DATA.marks, picked[row.key].mark, "Mark: " + row.phrase, row.key, "mark"), said(row));
   const note = noteBox(row);
   notes.push(note);
-  const more = row.variants.length || row.names.length;
+  const more = row.variants.length || row.names.length || (row.settled || []).length;
   const tr = el("tr", {"data-decision": picked[row.key].decision || "", class: more ? "group" : ""},
     meme(row), el("td", {class: "people"}, String(row.people)), lines,
     answer, el("td", {}, dropdown(DATA.decisions, picked[row.key].decision, "Decision: " + row.phrase,
@@ -995,12 +1111,14 @@ for (const row of DATA.rows) {
     el("td", {}, note));
   rowOf[row.key] = tr;
   body.append(tr);
-  if (more) body.append(el("tr", {class: "variants"}, variants(row)));
+  if (more) body.append(el("tr", {class: row.shape === "copypasta" ? "variants long" : "variants"}, variants(row)));
 }
 document.getElementById("model").textContent = DATA.name || "Model";
 document.getElementById("lead").textContent = (DATA.about ? DATA.about + "。" : "") +
   `${DATA.rows.length} 个梗，最像梗的在前。一行一个梗：上面是句式（XX 是放人名的地方）和发得最多的说法，` +
   "下面是它的变体（换了人名或外号、加了「不」、省了几个字的写法），有不是这个梗的就点一下它。" +
+  "句式（「我们是XX」：XX 里放不同的词）也是一行，下面一排是放进 XX 的，不对的点掉；Add 把它学成一个梗，" +
+  "Not a meme 就整个句式以后都不列（有点掉的，就只拒没点掉的那几句）。长文案是一行，下面是别的版本。" +
   "给模型的回答选 Mark，给每个梗选 Decision；模型的意思不对或者不全，就在 My meaning 里写你的补充。" +
   "每次选和写都会马上存下来。全部弄完点下面的「完成」：Add 的 bot 连变体一起学会（你的补充和模型的意思" +
   "合成一句，你标了 Wrong 的意思不用；已学的梗的新变体加进那个梗），Not a meme 的连变体以后不再列出" +
@@ -1035,11 +1153,14 @@ function results(result) {
   section.replaceChildren();
   list(`学会了 ${result.added.length} 个梗`, result.added.map(a => [
     el("b", {}, a.phrase), "：" + (a.meaning || "—") + "（" + WHOSE[a.from] + "）" +
+    (a.template ? " 句式「" + a.template + "」" : "") +
     (a.variants.length ? (a.learned ? " 加了变体 " : " 变体 ") + a.variants.join("、") : "") +
     (a.source ? ` 来源「${a.source.phrase}」（${HOW[a.source.how] || HOW.guess}）` : "") +
     (a.missing.length ? " 请检查：没写进你补充里的 " + a.missing.join("、") : "")]));
   list(`不再列出 ${result.rejected.length} 个`, result.rejected.map(r => [el("b", {}, r.phrase), "：" + r.reason +
-    (r.variants.length ? "（还有变体 " + r.variants.join("、") + "）" : "")]));
+    (r.pattern === true ? "（整个句式，以后套上它的都不列）" : r.pattern === false
+      ? "（只拒了没点掉的 " + r.variants.join("、") + "）"
+      : r.variants.length ? "（还有变体 " + r.variants.join("、") + "）" : "")]));
   list(`留到下次 ${result.left.length} 个`, []);
   const scores = Object.entries(result.score).map(([model, s]) => [
     el("b", {}, model.split("/").pop()), `：${s.points} 分，算了 ${s.answers} 个回答（` +

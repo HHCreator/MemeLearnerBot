@@ -175,6 +175,37 @@ class UsesTest(unittest.TestCase):
                 self.assertRaisesRegex(uses.TableError, "has no occasions"):
             self.write()
 
+    def test_when_it_is_the_meme_and_its_own_skeleton_go_into_its_use(self):
+        self.write()
+        data = store.load()  # the judge said when it is the meme; a template learned whole
+        data["memes"]["阿一古"]["meme_when"] = "看到离谱的操作时刷是梗；真的在说韩语不是"
+        data["memes"]["桌子翻了"] = {
+            "meaning": "比赛太离谱，气得掀桌子", "games": ["lol"], "added": "2026-12-14",
+            "variants": ["椅子翻了"], "skeletons": ["XX翻了"], "slot": "词",
+            "fills": ["桌子", "椅子"], "plain_share": 0.4, "examples": ["桌子翻了"]}
+        store.save(data)
+        self.model.answers["桌子翻了"] = {"when": ["离谱"], "tone": "惊叹",
+                                       "how": "离谱的时候刷，说气得掀桌子", "template": "",
+                                       "who": "选手"}
+        self.assertEqual(sorted(self.write()["written"]), ["桌子翻了", "阿一古"])  # 阿一古: again
+        ayigu = next(q for *_, q in reversed(self.model.asked) if q["phrase"] == "阿一古")
+        self.assertEqual((ayigu["meme_when"], ayigu["wordlike"]),
+                         ("看到离谱的操作时刷是梗；真的在说韩语不是", False))
+        self.assertNotIn("skeleton", ayigu)
+        table = next(q for *_, q in reversed(self.model.asked) if q["phrase"] == "桌子翻了")
+        self.assertEqual((table["skeleton"], table["fills"], table["wordlike"]),
+                         ("XX翻了", ["桌子", "椅子"], True))
+        # Its skeleton is its template, whatever the model wrote; a word slot takes 别的
+        use = self.use("桌子翻了")
+        self.assertEqual((use["template"], use["who"]), ("XX翻了", "别的"))
+        self.assertIn("有 meme_when 的，when 和 how 要照它挑", self.model.asked[-1][1])
+        # A meme without them: what its use is written from is as before
+        self.assertEqual(uses._of(MEMES["wei出"]), uses._of(dict(MEMES["wei出"], meme_when="")))
+        self.assertNotEqual(uses._of(MEMES["wei出"]),
+                            uses._of(dict(MEMES["wei出"], meme_when="骂的时候")))
+        self.assertEqual(uses._who({"slot": "谁"}, "战队"), "战队")
+        self.assertEqual(uses._who({"slot": "谁"}, "别的"), "选手")
+
     def test_an_online_model_that_cant_be_reached_has_the_local_one_write_instead(self):
         with mock.patch.object(judging, "MODEL", "deepseek/deepseek-flash"), \
                 mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": ""}):

@@ -743,7 +743,10 @@ class ExplainTest(Folder):
                 ("guessed", 60, {"verdict": "untested", "meaning": "m", "guess": True}),
                 ("told", 50, {"verdict": "untested", "meaning": "m", "guess": False}),
                 ("unknown", 40, {"verdict": "untested", "meaning": ""}),
-                ("a name", 99, {"verdict": "not a meme", "kind": "name"}))]})
+                ("a name", 99, {"verdict": "not a meme", "kind": "name"}))] + [
+            {"phrase": "人类XX", "game": "lol", "score": 95, "kind": "template",
+             "variants": [{"phrase": "人类必胜", "fill": "必胜"}],
+             "judge": {"verdict": "untested", "meaning": ""}}]})
         wanted = explainers._wanted(None, None, 10, False, explainers.load())
         self.assertEqual([c["phrase"] for c in wanted],
                          ["guessed", "unknown", "watched", "unjudged", "tested", "told"])
