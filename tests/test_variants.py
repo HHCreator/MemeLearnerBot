@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from memelearner import variants
 from tests.test_surf import use_table
@@ -240,6 +241,23 @@ class VariantTest(unittest.TestCase):
         with open(self.table, "w", encoding="utf-8") as f:
             f.write("Chovy = 超威\nCanyon = 三叔\n")
         self.assertTrue(variants.same_meme("超威同意了", "三叔不同意"))
+
+    def test_the_tables_are_checked_for_changes_once_per_phrase_not_per_pair(self):
+        # On Windows each check of a file costs about 30 microseconds: Hao's 20 new videos
+        # gave pairs enough for 66 million checks, and the finder ran for over half an hour
+        with open(variants.SAME_FILE, "w", encoding="utf-8") as f:
+            f.write("41翻 = 41上\n")
+        phrases = dict(EXAMPLES, **{p: 1 for p in AGREED + DIFFERENT})
+        real, checked = os.stat, []
+
+        def stat(path, *args, **kwargs):
+            checked.append(path)
+            return real(path, *args, **kwargs)
+
+        with mock.patch.object(os, "stat", stat):
+            found = variants.groups(phrases)
+        self.assertEqual(found[0]["pattern"], "XX同意了")
+        self.assertLessEqual(len(checked), 3 * len(phrases))  # 666 pairs; it was 1,830
 
 
 if __name__ == "__main__":

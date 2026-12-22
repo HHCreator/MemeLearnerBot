@@ -170,8 +170,10 @@ files on every run, put them in the `MEMELEARNER_KNOWN` environment variable, se
 
 Wikipedia is slow to pick up memes, and live chat only covers the room you listen to, so
 the bot reads Bilibili by itself. For each game it finds the busiest videos posted in the
-last 7 days, reads their danmu and hot comments, and lists the phrases that many people
-send on their own. It only reads, like a visitor who isn't logged in: it never posts, likes or
+last 7 days, reads their danmu, hot comments and the replies under the comments that have the
+most (楼中楼: long sentences that don't fit a danmu are written there; a visitor only gets
+the first page of each, about 100 comments and replies a video), and lists the phrases that
+many people send on their own. It only reads, like a visitor who isn't logged in: it never posts, likes or
 replies, it waits 5 to 7 seconds between requests (ask faster and Bilibili stops answering
 for an hour), and it keeps what it read in `memelearner/.cache/surf/` with every sender
 replaced by a short hash, and each danmu with the second of the video it shows at (what was
@@ -215,7 +217,9 @@ listed, and the lines on a template are listed with it (its `fills`), not on the
 Copypasta is a long text, 13 characters or more, that at least 5 people send word for word
 or a little changed (翻过这座山，他们就会听到你的故事; 斩断昔日旧枷锁 and 抛开昔日旧枷锁), in
 at least 2 videos, with its most sent version sent by 2 people or more (lines that only
-look alike, like a date and a time, aren't copied). On the Worlds weeks of danmu (879,067
+look alike, like a date and a time, aren't copied); or that 2 people write in comments, in
+any video and not word for word, since long sentences are copied and changed there (就怕ig来个大的……
+and 就怕tes来个大的……), up to 5 a game. On the Worlds weeks of danmu (879,067
 lines from LoL and Valorant videos and live rooms) the bot listed 4 LoL templates (「刚来XX」:
 刚来几比几了, 刚来哪边是好的, 刚来谁是好人 ...), 3 Valorant ones (「惊天XX」) and 10 LoL
 copypasta (每一把都当最后一把，然后就也不要怕输: 77 people, 8 videos), next to the phrases, in

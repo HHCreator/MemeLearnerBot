@@ -274,6 +274,9 @@ class JudgeTest(unittest.TestCase):
         asked = self.model.explained[long]
         self.assertEqual((asked["shape"], asked["lines"]), ("长文案", [long + "！"]))  # copies: one
         self.assertIn("一字不差，或者改了几个字", asked["how"])
+        self.assertNotIn("评论", asked["how"])
+        self.assertIn("其中 2 个人是在评论或楼中楼里写的", judging._how(
+            {"kind": "copypasta", "people": 2, "videos": 1, "commenters": 2}))
         self.assertEqual(verdicts[long]["when"], "")
         self.assertEqual(verdicts["阿一古"]["when"], "")  # a phrase: no shape, no fills
         self.assertNotIn("shape", self.model.explained["阿一古"])

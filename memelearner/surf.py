@@ -112,7 +112,9 @@ BASELINE_DAYS = (90, 30)  # older videos (posted 90 to 30 days ago) show what's 
 BASELINE_SHARE = 1  # ... as many of them as recent ones (only the first time)
 MIN_BEFORE_MESSAGES = 2000  # fewer earlier messages than this and older videos are read
 MAX_PARTS = 3  # parts (分P) of a video whose danmu are read; match videos have one per game
-COMMENT_PAGES = 3  # pages of hot comments read under each video (20 per page)
+COMMENT_PAGES = 3  # pages of hot comments read under each video (20 per page; a visitor gets 1)
+COMMENT_THREADS = 5  # comments under each video whose replies (楼中楼) are read, the ones with
+# the most: about 18 replies each for a visitor. Each only once (videos.json "threads")
 MIN_PEOPLE = 3  # different people who must send a phrase on its own before it counts
 MIN_VIDEOS = 2  # videos it must be sent in, so one video's own catchphrase doesn't count
 MIN_ALONE = 0.5  # the share of the people using a phrase who must send it on its own
@@ -159,10 +161,15 @@ COPY_SHARED = 0.45  # the share of their 3-character pieces two versions must sh
 COPY_ALIKE = 0.6  # ... or how alike two piles' most sent versions must be (difflib) to join
 COPY_BANDS, COPY_ROWS = 6, 2  # how versions that may be alike are found (MinHash and LSH)
 TOP_COPYPASTA = 10  # copypasta kept for each game
+COMMENT_COPY_PEOPLE = 2  # ... or people who write it in comments, in any videos and not word
+# for word: a visitor reads about 100 comments and replies a video, long sentences are copied
+# and changed there (2026-12-22: 「就怕ig来个大的……」 and 「就怕tes来个大的……」), and two
+# people's long lines alike are rare (3 piles in 948 comment lines)
+TOP_COMMENT_COPYPASTA = 5  # copypasta kept for each game only by that, besides TOP_COPYPASTA
 VERSIONS = 30  # versions kept with a copypasta
 DAY = 86400
 
-EMOTE = re.compile(r"\[[^\[\]\s]{1,12}\]")  # [doge] [笑哭]: emotes in comments
+EMOTE = re.compile(r"\[[^\[\]\s]{1,30}\]")  # [doge] [笑哭] [RNG·2022LPL出征_优秀]: emotes
 REPLY = re.compile(r"^回复\s*@[^:：\s]+\s*[:：]")  # "回复 @someone :" at the start of a reply
 MENTION = re.compile(r"@[^\s@:：,，。!！?？]+")  # @someone: a user name, not a meme
 LINK = re.compile(r"https?://\S+|www\.\S+|bv[0-9a-z]{10}|av\d+")
@@ -293,12 +300,15 @@ def find_videos(game, source, videos, now, days, count, search=None):
 
 
 def read_video(video, game, videos):
-    """Read a video's danmu and hot comments; append the new ones to its file in surf/.
+    """Read a video's danmu, hot comments and the replies under the busiest comments
+    (楼中楼); append the new ones to its file in surf/.
 
-    Returns (new danmu, new comments). The danmu list only holds the newest danmu, so
-    reading a video again later adds the ones sent since. Each danmu keeps the second of
-    the video it is at ("at", and "part" when the video has more than one); danmu read
-    before the bot kept it get it then, when they are still in the list.
+    Returns (new danmu, new comments and replies). The danmu list only holds the newest
+    danmu, so reading a video again later adds the ones sent since. Each danmu keeps the
+    second of the video it is at ("at", and "part" when the video has more than one); danmu
+    read before the bot kept it get it then, when they are still in the list. The comments
+    whose replies were read are kept in the video's "threads" (videos.json), so a later read
+    doesn't ask for them again.
     """
     info = bilibili.video_info(video["bvid"])
     path = messages_path(video["bvid"])
@@ -319,10 +329,12 @@ def read_video(video, game, videos):
             if len(parts) > 1:
                 message["part"] = number  # the second ("at") is the second of this part
             found.append(message)
+    threads = set((videos.get(video["bvid"]) or {}).get("threads") or [])
     try:
-        found += bilibili.comments(info["aid"], COMMENT_PAGES)
+        found += bilibili.comments(info["aid"], COMMENT_PAGES, COMMENT_THREADS, skip=threads)
     except (bilibili.Error, bilibili.Captcha):
         pass  # comments closed, hidden or behind a captcha: the danmu are still worth keeping
+    threads |= {message["id"] for message in found if message.get("thread")}
     new, filled = [], False
     for message in found:
         had = seen.get(message["id"])
@@ -347,6 +359,8 @@ def read_video(video, game, videos):
                  url=f"https://www.bilibili.com/video/{video['bvid']}",
                  baseline=video.get("baseline", False))
     entry["read"].append(time.strftime("%Y-%m-%d %H:%M"))
+    if threads:
+        entry["threads"] = sorted(threads)
     return (sum(m["kind"] == "danmu" for m in new), sum(m["kind"] == "comment" for m in new))
 
 
@@ -639,7 +653,8 @@ def find_candidates(messages, days=DAYS, now=None, min_people=MIN_PEOPLE,
     A template's phrase and pattern is the line with its space as XX (我们是XX), its
     variants are the lines on it, and "fills" [{"fill": "冠军", "phrase": "我们是冠军",
     "people": 9, "known": False}] what people put in the space. Copypasta's phrase is the
-    version most people send, its variants the other versions, and its "alone" is None.
+    version most people send, its variants the other versions, its "alone" is None, and
+    "commenters" counts the people who wrote it in comments.
     An example's "at" is the second of the video (in its part "part", when it has more).
     """
     now = time.time() if now is None else now
@@ -689,10 +704,13 @@ def _game_candidates(game, lines, min_people, min_videos, min_before, known, top
                 entry = long.get(text)
                 if entry is None:
                     entry = long[text] = {"recent": set(), "before": set(), "videos": set(),
+                                          "commenters": set(),
                                           "forms": collections.defaultdict(set),
                                           "examples": collections.defaultdict(dict)}
                 entry["recent" if line.recent else "before"].add(line.who)
                 entry["videos"].add(line.bvid)
+                if line.message.get("kind") == "comment":
+                    entry["commenters"].add(line.who)
                 entry["forms"][line.message["text"].strip()].add(line.who)
                 _keep(entry["examples"], line)
         if line.key is None:
@@ -907,24 +925,32 @@ def _copypasta_rows(game, long, known, min_videos, freshness, rounded):
     """The copypasta in the long lines of one game ({text: entry}), as candidates, the best
     TOP_COPYPASTA: long lines that COPY_PEOPLE people or more send, word for word or nearly
     (_piles()), in min_videos videos or more, the most sent version by COPY_SAME people or
-    more (lines that only look alike, like a date and a time, aren't copied). One that is
-    learned or turned down already isn't listed."""
+    more (lines that only look alike, like a date and a time, aren't copied); and the best
+    TOP_COMMENT_COPYPASTA of the rest that COMMENT_COPY_PEOPLE people write in comments. One
+    that is learned or turned down already isn't listed."""
     texts = {text: entry["recent"] | entry["before"] for text, entry in long.items()}
-    candidates = []
+    candidates, commented = [], []
     for pile in _piles(texts):
         senders = set().union(*(texts[text] for text in pile))
         videos = set().union(*(long[text]["videos"] for text in pile))
-        if len(senders) < COPY_PEOPLE or len(videos) < min_videos or \
-                len(texts[pile[0]]) < COPY_SAME or any(text in known for text in pile):
+        if any(text in known for text in pile):
+            continue
+        commenters = set().union(*(long[text]["commenters"] for text in pile))
+        if len(senders) >= COPY_PEOPLE and len(videos) >= min_videos and \
+                len(texts[pile[0]]) >= COPY_SAME:
+            listed = candidates
+        elif len(commenters) >= COMMENT_COPY_PEOPLE:
+            listed = commented
+        else:
             continue
         entry = {"recent": set().union(*(long[text]["recent"] for text in pile)),
                  "before": set().union(*(long[text]["before"] for text in pile))}
         status, rise = freshness(entry)
-        candidates.append({
+        listed.append({
             "phrase": _written(long[pile[0]]), "kind": "copypasta", "game": game,
             "status": status, "people": len(senders), "people_recent": len(entry["recent"]),
             "people_before": len(entry["before"]), "alone": None, "videos": len(videos),
-            "rise": rounded(rise),
+            "commenters": len(commenters), "rise": rounded(rise),
             "score": round(len(senders) * (1 + math.log2(len(videos))), 1),
             "variants": [{"phrase": _written(long[text]), "people": len(texts[text])}
                          for text in pile[1:]][:VERSIONS],
@@ -932,7 +958,8 @@ def _copypasta_rows(game, long, known, min_videos, freshness, rounded):
             "examples": _each_one([long[text]["examples"] for text in pile]),
         })
     candidates.sort(key=lambda c: -c["score"])
-    return candidates[:TOP_COPYPASTA]
+    commented.sort(key=lambda c: -c["score"])
+    return candidates[:TOP_COPYPASTA] + commented[:TOP_COMMENT_COPYPASTA]
 
 
 def _each_one(pools):
@@ -1111,9 +1138,11 @@ def _learned_templates():
                 found.add(_bare(store.normal(skeleton.written.replace("YY", SLOT)).replace(
                     SLOT.lower(), SLOT)))
     names = skeletons.learned_names(memes)
+    table = nicknames._read()["keys"]  # once: the templates ask about every piece of a line
 
     def is_name(piece):
-        return nicknames.is_name(piece) or skeletons.squeezed(piece) in names
+        return bool(store.normal(piece)) and nicknames.key(piece) in table or \
+            skeletons.squeezed(piece) in names
 
     for phrase, entry in memes.items():
         for written in [phrase] + list(entry.get("variants") or []):

@@ -11,6 +11,7 @@ is used. The bot sees what anyone sees on a video page without logging in.
     video_info(bvid)                       a video's title, ids, parts and counts
     danmu(cid)                             the danmu (弹幕) on one part of a video
     comments(aid)                          the hot comments under a video, with their replies
+                                           (threads=: and the replies under the busiest, 楼中楼)
     video_detail(bvid)                     a video's page: info, description, tags, subtitles,
                                            related videos and the collection (合集) it is
                                            in, in one request
@@ -23,7 +24,9 @@ The last four are for the videos that explain memes (explainers.py).
 danmu() and comments() return messages as dicts: {"id", "kind", "who", "text", "sent"}, where
 "who" is a short hash of the sender (enough to count different people; the real id is never
 kept) and "sent" is the unix time the message was sent. A danmu also has "at": the second of
-the video it shows at, which tells what was happening when it was sent.
+the video it shows at, which tells what was happening when it was sent. A comment that is a
+reply has "root", the id of the comment it is under, and "parent" when it answers another
+reply; @someone in a comment is written @某人.
 
 Bilibili's web API expects what a browser sends, so every request carries:
 
@@ -405,51 +408,114 @@ def danmu(cid):
     return parse_danmu(body.decode("utf-8", "replace"))
 
 
-def _comment_messages(replies):
-    """Messages for a page of comments and the replies Bilibili shows under each one."""
-    messages = []
-    for reply in replies or []:
-        for item in [reply] + list(reply.get("replies") or []):
-            text = (item.get("content") or {}).get("message", "")
-            if text.strip():
-                messages.append({"id": f"c{item.get('rpid')}", "kind": "comment",
-                                 "who": user_hash(mid_hash(item.get("mid"))), "text": text,
-                                 "sent": item.get("ctime", 0), "likes": item.get("like", 0)})
-    return messages
+REPLY_TO = re.compile(r"^\s*回复\s*@[^:：]{1,40}?\s*[:：]\s*")  # "回复 @someone :"
+SHOWN_REPLIES = 3  # replies Bilibili shows under a comment in the comment list
 
 
-def comments(aid, pages=3):
-    """The hot comments under a video (most liked first), with the replies shown under them.
+def _comment_text(content):
+    """A comment's text without the "回复 @someone :" a reply to a reply starts with, and with
+    each @someone written @某人: user names are no memes, and the bot keeps no one's id."""
+    text = REPLY_TO.sub("", content.get("message", ""))
+    names = set(content.get("at_name_to_mid") or {})
+    names |= {member.get("uname", "") for member in content.get("members") or []}
+    for name in sorted(filter(None, names), key=len, reverse=True):
+        text = text.replace("@" + name, "@某人")
+    return text
 
-    Visitors who aren't logged in only get the first few pages, which hold the most liked
-    comments anyway. Uses the signed endpoint the page uses now, and the older one if that
-    fails.
+
+def _comment_message(item):
+    """The bot's message for a comment or a reply. A reply also has "root", the comment it
+    is under, and "parent" when it answers another reply."""
+    message = {"id": f"c{item.get('rpid')}", "kind": "comment",
+               "who": user_hash(mid_hash(item.get("mid"))),
+               "text": _comment_text(item.get("content") or {}),
+               "sent": item.get("ctime", 0), "likes": item.get("like", 0)}
+    root, parent = item.get("root"), item.get("parent")
+    if root:
+        message["root"] = f"c{root}"
+        if parent and parent != root:
+            message["parent"] = f"c{parent}"
+    return message
+
+
+def comments(aid, pages=3, threads=0, skip=()):
+    """The hot comments under a video (most liked first), with the replies Bilibili shows
+    under them, and with threads the replies (楼中楼) under the threads comments that have
+    the most, except those in skip (their ids, like "c123": read before). A comment whose
+    replies were read has "thread": True.
+
+    A visitor who isn't logged in only gets the first page of each list (checked on Hao's PC
+    2026-12-22: about 9 of a match video's tens of thousands of comments, and the first 20
+    replies of a thread), so with threads this also reads the first page of the newest
+    comments and of the older hot list, which hold some the hot list doesn't. Uses the
+    signed list the page uses now, and the oldest one if nothing else answers.
     """
-    messages, offset = [], ""
+    found, counts = {}, {}  # {id: message} in the order read; {comment id: its replies}
+
+    def add(items):
+        for item in items or []:
+            for one in [item] + list(item.get("replies") or []):
+                message = _comment_message(one)
+                if message["text"].strip() and message["id"] not in found:
+                    found[message["id"]] = message
+            if not item.get("root"):
+                counts[f"c{item.get('rpid')}"] = item.get("rcount") or 0
+
+    def wbi_page(mode, offset=""):
+        return _request("/x/v2/reply/wbi/main",
+                        {"oid": aid, "type": 1, "mode": mode, "plat": 1,
+                         "pagination_str": json.dumps({"offset": offset},
+                                                      separators=(",", ":")),
+                         "web_location": 1315875}, signed=True) or {}
+
+    offset, answered = "", False
     try:
         for _ in range(pages):
-            data = _request("/x/v2/reply/wbi/main",
-                            {"oid": aid, "type": 1, "mode": 3, "plat": 1,
-                             "pagination_str": json.dumps({"offset": offset},
-                                                          separators=(",", ":")),
-                             "web_location": 1315875}, signed=True) or {}
-            messages += _comment_messages(data.get("replies"))
+            data = wbi_page(3, offset)  # mode 3: hot
+            answered = True
+            add(data.get("replies"))
             cursor = data.get("cursor") or {}
             offset = (cursor.get("pagination_reply") or {}).get("next_offset") or ""
             if cursor.get("is_end") or not offset:
                 break
-        return messages
     except (Error, Captcha):
-        if messages:
-            return messages
-    for page in range(1, pages + 1):  # sort=1: most liked first
-        data = _request("/x/v2/reply", {"oid": aid, "type": 1, "sort": 1, "pn": page,
-                                        "ps": 20}) or {}
-        found = _comment_messages(data.get("replies"))
-        if not found:
+        pass
+    blocked = False
+    if threads:
+        for page in (lambda: wbi_page(2),  # mode 2: newest
+                     lambda: _request("/x/v2/reply/main", {"oid": aid, "type": 1, "mode": 3,
+                                                           "next": 0, "ps": 20})):
+            try:
+                add((page() or {}).get("replies"))
+                answered = True
+            except (Error, Captcha):
+                pass
+            except Blocked:
+                if not found:
+                    raise
+                blocked = True  # keep what was read; the run's next request finds out again
+                break
+    if not answered:
+        for page in range(1, pages + 1):  # sort=1: most liked first
+            data = _request("/x/v2/reply", {"oid": aid, "type": 1, "sort": 1, "pn": page,
+                                            "ps": 20}) or {}
+            had = len(found)
+            add(data.get("replies"))
+            if len(found) == had:
+                break
+    busiest = sorted((count, -order, root) for order, (root, count) in enumerate(counts.items())
+                     if count > SHOWN_REPLIES and root not in skip and root in found)
+    for _, _, root in reversed(busiest[-threads:] if threads and not blocked else []):
+        try:
+            data = _request("/x/v2/reply/reply", {"oid": aid, "type": 1, "root": root[1:],
+                                                  "ps": 20, "pn": 1}) or {}
+        except (Error, Captcha):
+            continue
+        except Blocked:
             break
-        messages += found
-    return messages
+        add(data.get("replies"))
+        found[root]["thread"] = True
+    return list(found.values())
 
 
 # -- videos that explain memes (explainers.py) --------------------------------------------
