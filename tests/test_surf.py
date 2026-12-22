@@ -285,6 +285,7 @@ class PhraseTest(unittest.TestCase):
 
     def test_clean(self):
         self.assertEqual(surf.clean("回复 @某人 :绷不住了[doge]"), "绷不住了")
+        self.assertEqual(surf.clean("[RNG·2022LPL出征_优秀]那我也是"), "那我也是")  # a long sticker
         self.assertEqual(surf.clean("ＹＹＤＳ"), "yyds")
         self.assertEqual(surf.clean("哈哈哈哈哈哈哈"), "哈哈哈")
         self.assertEqual(surf.clean("看 https://b23.tv/abc @小明 好"), "看 好")

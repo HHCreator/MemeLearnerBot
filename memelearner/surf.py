@@ -169,7 +169,7 @@ TOP_COMMENT_COPYPASTA = 5  # copypasta kept for each game only by that, besides 
 VERSIONS = 30  # versions kept with a copypasta
 DAY = 86400
 
-EMOTE = re.compile(r"\[[^\[\]\s]{1,12}\]")  # [doge] [笑哭]: emotes in comments
+EMOTE = re.compile(r"\[[^\[\]\s]{1,30}\]")  # [doge] [笑哭] [RNG·2022LPL出征_优秀]: emotes
 REPLY = re.compile(r"^回复\s*@[^:：\s]+\s*[:：]")  # "回复 @someone :" at the start of a reply
 MENTION = re.compile(r"@[^\s@:：,，。!！?？]+")  # @someone: a user name, not a meme
 LINK = re.compile(r"https?://\S+|www\.\S+|bv[0-9a-z]{10}|av\d+")

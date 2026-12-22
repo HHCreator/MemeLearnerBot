@@ -86,7 +86,7 @@ COPY_MIN = surf.COPY_MIN  # characters from which a skeleton without slots is co
 COPY_SHARE = 0.8  # its characters a line must have in order to be a copy of it
 NAME_MIN = 2  # characters a name learned from skeletons has (兰 is in too many words)
 
-EMOTE = re.compile(r"\[[^\[\]\s]{1,12}\]")  # a Bilibili sticker in a line: [委屈], [doge]
+EMOTE = re.compile(r"\[[^\[\]\s]{1,30}\]")  # a sticker: [委屈], [doge], [BLG2026LPL出征表情包_享受]
 LATIN = re.compile(r"[0-9a-z]")
 LETTERS = re.compile(r"[0-9a-z]+")
 RUN = re.compile(r"([a-z])\1+")  # a letter written more than once in a row: chooooovy
