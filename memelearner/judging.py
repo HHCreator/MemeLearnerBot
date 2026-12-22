@@ -669,7 +669,10 @@ def _how(candidate):
             how += f"；用到这个句式的字的人里有 {round(candidate['alone'] * 100)}% 是整句发的"
         return how
     if shape == "copypasta":
-        return f"{people} 个人发过这段话（一字不差，或者改了几个字），在 {videos} 个视频里"
+        how = f"{people} 个人发过这段话（一字不差，或者改了几个字），在 {videos} 个视频里"
+        if candidate.get("commenters"):
+            how += f"；其中 {candidate['commenters']} 个人是在评论或楼中楼里写的"
+        return how
     how = f"{people} 个人单独发过，在 {videos} 个视频里"
     if candidate.get("alone") is not None:
         how += f"；用到它的人里有 {round(candidate['alone'] * 100)}% 是单独发的"

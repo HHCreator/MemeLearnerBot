@@ -30,6 +30,8 @@ class FakeBilibili:
         parsed = urllib.parse.urlsplit(url)
         self.calls.append((parsed.path, dict(urllib.parse.parse_qsl(parsed.query)), cookies))
         answer = self.answers[parsed.path]
+        if callable(answer):  # answers that depend on the query
+            answer = answer(dict(urllib.parse.parse_qsl(parsed.query)))
         if isinstance(answer, bytes):
             return answer, "deflate"
         return json.dumps(answer).encode("utf-8"), ""
@@ -105,6 +107,58 @@ class BilibiliTest(unittest.TestCase):
         self.assertIn("w_rid", query)  # the comment list is a signed request
         self.assertEqual(cookies["buvid3"], "BUVID3")
         self.assertEqual(cookies["bili_ticket"], "TICKET")
+
+    def test_comments_with_threads_read_every_list_and_the_busiest_replies(self):
+        def item(rpid, text, rcount=0, root=0, parent=0, replies=(), members=()):
+            return {"rpid": rpid, "mid": rpid * 10, "ctime": NOW, "like": 1, "rcount": rcount,
+                    "root": root, "parent": parent, "replies": list(replies),
+                    "content": {"message": text, "members": list(members)}}
+
+        def lists(query):
+            if query["mode"] == "3":  # hot: a busy comment and a quiet one
+                found = [item(1, "绷不住了", rcount=25, replies=[item(11, "确实", root=1, parent=1)]),
+                         item(2, "下路", rcount=2)]
+            else:  # newest: one more, and the busy one again
+                found = [item(3, "加油", rcount=10), item(1, "绷不住了", rcount=25)]
+            return {"code": 0, "data": {"cursor": {"is_end": True}, "replies": found}}
+
+        def thread(query):
+            if query["root"] == "3":
+                return {"code": 12022, "message": "已经被删除了"}
+            return {"code": 0, "data": {"page": {"count": 2}, "replies": [
+                item(41, "就怕ig来个大的", root=4, parent=4),
+                item(42, "回复 @王五 :就怕tes来个大的", root=4, parent=41)]}}
+
+        fake = self.fake({
+            "/x/v2/reply/wbi/main": lists,
+            "/x/v2/reply/main": {"code": 0, "data": {"cursor": {"is_end": True}, "replies": [
+                item(4, "@李四 你说得对", rcount=30, members=[{"uname": "李四"}])]}},
+            "/x/v2/reply/reply": thread})
+        found = bilibili.comments(456, threads=2, skip={"c1"})
+        self.assertEqual([m["id"] for m in found], ["c1", "c11", "c2", "c3", "c4", "c41", "c42"])
+        by_id = {m["id"]: m for m in found}
+        self.assertEqual(by_id["c4"]["text"], "@某人 你说得对")  # no user names are kept
+        self.assertEqual(by_id["c42"]["text"], "就怕tes来个大的")
+        self.assertEqual((by_id["c42"]["root"], by_id["c42"]["parent"]), ("c4", "c41"))
+        self.assertEqual(by_id["c41"]["root"], "c4")
+        self.assertNotIn("parent", by_id["c41"])  # it answers the comment itself
+        self.assertNotIn("root", by_id["c1"])
+        self.assertTrue(by_id["c4"].get("thread"))
+        self.assertNotIn("thread", by_id["c3"])  # deleted: no replies read
+        roots = [query["root"] for path, query, _ in fake.calls if path == "/x/v2/reply/reply"]
+        self.assertEqual(roots, ["4", "3"])  # the busiest first; c1 was read before, c2 is quiet
+
+    def test_the_oldest_comment_list_is_only_asked_when_no_list_answers(self):
+        fake = self.fake({"/x/v2/reply/wbi/main": {"code": 0, "data": {
+            "cursor": {"is_end": True}, "replies": []}}})
+        self.assertEqual(bilibili.comments(456), [])
+        self.assertNotIn("/x/v2/reply", [path for path, _, _ in fake.calls])
+        fake = self.fake({
+            "/x/v2/reply/wbi/main": {"code": 12002, "message": "评论区已关闭"},
+            "/x/v2/reply": lambda query: {"code": 0, "data": {"replies": [
+                {"rpid": 7, "mid": 1, "ctime": NOW, "content": {"message": "page " + query["pn"]}}
+            ] if query["pn"] == "1" else []}}})
+        self.assertEqual([m["text"] for m in bilibili.comments(456)], ["page 1"])
 
     def test_search_cleans_titles_reads_counts_and_keeps_the_time_range(self):
         self.fake({"/x/web-interface/wbi/search/type": {"code": 0, "data": {"result": [
@@ -513,6 +567,34 @@ class PhraseTest(unittest.TestCase):
             {"phrase": "每一把都当最后一把打，然后就也不要怕输", "people": 1}])
         self.assertEqual(len(copypasta["examples"]), 3)  # one of each version
 
+    def test_long_comments_two_people_copy_are_copypasta(self):
+        lines, n = [], [0]
+
+        def write(text, who, bvid="BV1a", kind="comment"):
+            n[0] += 1
+            lines.append(("lol", bvid, {"id": f"c{n[0]}", "kind": kind, "who": who,
+                                        "text": text, "sent": NOW - DAY}))
+
+        # two people in one video's comments, the second changing the team: a sentence copied
+        write("就怕ig来个大的，内战幻神把自家队伍送走，反手送给对面一个3:0横扫进决赛", "a")
+        write("就怕tes来个大的，内战幻神把自家队伍送走，然后反手送给对面一个3:0横扫进决赛", "b")
+        write("这把比赛真的是太精彩了，感谢两支队伍带来的精彩对决", "c")  # nobody copies it
+        write("这把比赛真的是太精彩了，感谢两支队伍带来的精彩对决", "c", "BV1b")  # one person
+        write("今晚的比赛谁赢了谁就是冠军，咱们走着瞧吧兄弟们", "d", kind="danmu")  # danmu, by
+        write("今晚的比赛谁赢了谁就是冠军，咱们走着瞧吧兄弟们", "e", kind="danmu")  # two only
+        found, _ = surf.find_candidates(lines, days=7, now=NOW, known=surf.known_phrases(),
+                                        english_words=set())
+        self.assertEqual([(c["phrase"], c.get("kind")) for c in found], [
+            ("就怕ig来个大的，内战幻神把自家队伍送走，反手送给对面一个3:0横扫进决赛", "copypasta")])
+        self.assertEqual((found[0]["people"], found[0]["videos"], found[0]["commenters"]),
+                         (2, 1, 2))
+        self.assertEqual([v["phrase"] for v in found[0]["variants"]],
+                         ["就怕tes来个大的，内战幻神把自家队伍送走，然后反手送给对面一个3:0横扫进决赛"])
+        with mock.patch.object(surf, "TOP_COMMENT_COPYPASTA", 0):
+            found, _ = surf.find_candidates(lines, days=7, now=NOW,
+                                            known=surf.known_phrases(), english_words=set())
+            self.assertEqual(found, [])
+
     def test_a_line_said_again_and_again_counts_once(self):
         key = surf.key_of
         self.assertEqual(key("BLG加油加油加油加油加油！"), "blg加油")
@@ -678,6 +760,30 @@ class ReadVideoTest(unittest.TestCase):
             self.assertEqual(len(list(surf.load_messages(videos))), 2)
             self.assertEqual(videos["BV1x"]["game"], "cs2")
             self.assertEqual(len(videos["BV1x"]["read"]), 2)
+
+    def test_the_replies_under_a_comment_are_read_once(self):
+        asked = []
+
+        def comments(aid, pages, threads, skip=()):
+            asked.append((threads, set(skip)))
+            return [{"id": "c1", "kind": "comment", "who": "a", "text": "t", "sent": NOW,
+                     **({} if skip else {"thread": True})},
+                    {"id": "c2", "kind": "comment", "who": "b", "text": "r", "sent": NOW,
+                     "root": "c1"}]
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(surf, "SURF_DIR", folder), \
+                mock.patch.object(bilibili, "video_info", return_value={
+                    "bvid": "BV1x", "aid": 1, "title": "t", "author": "a", "pubdate": NOW,
+                    "danmu": 0, "comments": 2, "parts": [10]}), \
+                mock.patch.object(bilibili, "danmu", return_value=[]), \
+                mock.patch.object(bilibili, "comments", side_effect=comments):
+            videos = {}
+            self.assertEqual(surf.read_video({"bvid": "BV1x"}, "lol", videos), (0, 2))
+            self.assertEqual(videos["BV1x"]["threads"], ["c1"])
+            self.assertEqual(surf.read_video({"bvid": "BV1x"}, "lol", videos), (0, 0))
+            self.assertEqual(asked, [(surf.COMMENT_THREADS, set()),
+                                     (surf.COMMENT_THREADS, {"c1"})])
+            self.assertEqual(videos["BV1x"]["threads"], ["c1"])
 
     def test_danmu_keep_their_part_and_old_ones_get_their_second(self):
         def danmu(at, more=0):
