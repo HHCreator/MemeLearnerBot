@@ -169,10 +169,12 @@ def _same(path=None):
     return _same_cache
 
 
-def _listed_together(a, b):
+def _listed_together(a, b, table=None):
     """Whether two shapes are one meme by data/same_memes.txt: on one line, or on two lines
-    that have a phrase in common (41翻 = 41上, then 41上 = 41中)."""
-    shapes = _same()["shapes"]
+    that have a phrase in common (41翻 = 41上, then 41上 = 41中). table: _same()["shapes"],
+    when the caller has it: checking whether the file changed takes two os.stat() calls,
+    slow on Windows, and groups() asks about millions of pairs."""
+    shapes = _same()["shapes"] if table is None else table
     return a in shapes and shapes.get(b) == shapes[a]
 
 
@@ -292,13 +294,14 @@ def _misheard(a, b):
     return len(differ) == 1 and SLOT not in differ[0] and sound_alike(*differ[0])
 
 
-def _same_shapes(a, b):
-    """same_meme() for two shapes, without names in Chinese that aren't in the table."""
+def _same_shapes(a, b, table=None):
+    """same_meme() for two shapes, without names in Chinese that aren't in the table (table:
+    as for _listed_together())."""
     if a == b:
         return _kept(a) >= 1  # not two names on their own (chooovy and ruler)
     if _turned(a) == _turned(b):
         return _kept(_turned(a)) >= 1
-    if _listed_together(a, b) or _reordered(a, b) or _misheard(a, b):
+    if _listed_together(a, b, table) or _reordered(a, b) or _misheard(a, b):
         return True
     return _leaves_out(a, b) or _leaves_out(_turned(a), _turned(b))
 
@@ -400,6 +403,7 @@ def groups(phrases):
     for phrase in order:
         turned = _turned(shapes[phrase])
         quick[phrase] = (_kept(turned), frozenset(turned) - {SLOT})
+    table = _same()["shapes"]  # once: on Hao's PC, 66 million checks of the files took an hour
     for i, a in enumerate(order):
         kept_a, chars_a = quick[a]
         for b in order[i + 1:]:
@@ -408,10 +412,10 @@ def groups(phrases):
                                                          chars_b <= chars_a)
             misheard = kept_a == kept_b and len(chars_a - chars_b) <= 1 and \
                 len(chars_b - chars_a) <= 1  # one character for another: _misheard()
-            listed = _listed_together(shapes[a], shapes[b])
+            listed = _listed_together(shapes[a], shapes[b], table)
             if not (maybe or misheard or listed):
                 continue
-            if _same_shapes(shapes[a], shapes[b]):
+            if _same_shapes(shapes[a], shapes[b], table):
                 join(a, b, listed)
 
     # Names in Chinese that aren't in the table: where two different names go already

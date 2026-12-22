@@ -1138,9 +1138,11 @@ def _learned_templates():
                 found.add(_bare(store.normal(skeleton.written.replace("YY", SLOT)).replace(
                     SLOT.lower(), SLOT)))
     names = skeletons.learned_names(memes)
+    table = nicknames._read()["keys"]  # once: the templates ask about every piece of a line
 
     def is_name(piece):
-        return nicknames.is_name(piece) or skeletons.squeezed(piece) in names
+        return bool(store.normal(piece)) and nicknames.key(piece) in table or \
+            skeletons.squeezed(piece) in names
 
     for phrase, entry in memes.items():
         for written in [phrase] + list(entry.get("variants") or []):
