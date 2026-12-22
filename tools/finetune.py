@@ -3,7 +3,7 @@ Qwen3.5 on the exam's lessons (py -m memelearner exam data: the exam's train par
 decisions as the answers), then into Ollama as memejudge-4b or memejudge-9b, so the exam
 scores it on its test part like any other model (py -m memelearner exam run --model ...).
 
-    python tools/finetune.py check --work DIR
+    python tools/finetune.py check --work DIR [--uv UV]
     python tools/finetune.py train --size 9b --lessons TRAIN.jsonl --work DIR
                              --llama-cpp DIR --convert-python PYTHON [--epochs 2] [--bits 16]
 
@@ -15,6 +15,14 @@ pins its own versions). Ollama's qwen3.5 of the same size gives the chat templat
 
 A lesson is asked exactly as the judge asks (the judge's instructions with your rules, then
 the question) with thinking off, as the judge asks it; the model learns only the answer.
+
+Triton: Unsloth's speed-ups and Qwen3.5's linear attention are Triton kernels, and Triton
+builds a small C helper the first time, with the TinyCC it brings (or with Microsoft's C
+compiler, CC). check makes sure that works before anything is downloaded for training: it
+pairs Triton with PyTorch as triton-windows' README has it (with --uv it installs the
+Triton that goes), runs a small kernel in a Python of its own so what the C compiler says
+lands in the log, and, if it fails, shows TinyCC's own words on small files and tries
+Microsoft's compiler when Visual Studio has one (then train builds with it too).
 
 Memory: LoRA on the model in 16 bits, as Unsloth advises for Qwen3.5 (in 4 bits it loses
 more than usual). The 4B model needs about 10 GB; the 9B one about 22 GB, more than a
@@ -58,6 +66,7 @@ MEMORY_HELP = (
     "The GPU ran out of memory. Close what else uses it (a game, or a model Ollama still "
     "holds: ollama ps, then ollama stop NAME) and run it again; or run it with --bits 8 "
     "(about half the memory).")
+COMPILER = "c-compiler.txt"  # in --work: the C compiler Triton works with, when not TinyCC
 
 
 # -- what it prints ---------------------------------------------------------------------------
@@ -254,11 +263,242 @@ def into_ollama(size, name, folder, gguf):
     return _stream(["ollama", "create", name, "-f", path], cwd=folder) == 0
 
 
+# -- Triton -----------------------------------------------------------------------------------
+
+# PyTorch's minor versions and the Triton minor version each works with, from triton-windows'
+# README ("Each PyTorch minor version is only guaranteed to work with a specific Triton minor
+# version"). Unsloth leaves triton-windows unpinned, so an install takes the newest Triton,
+# which can be a minor version ahead of the PyTorch Unsloth caps (2.14 with Triton 3.9).
+TRITON_FOR_TORCH = {"2.10": "3.6", "2.11": "3.6", "2.12": "3.7", "2.13": "3.7", "2.14": "3.8",
+                    "2.15": "3.9"}
+
+# The test of triton-windows' README: a kernel that adds two tensors on the GPU. The first
+# kernel makes Triton build its C helper (cuda_utils), which is where the compiler comes in.
+TRITON_TEST = '''import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def add_kernel(x_ptr, y_ptr, output_ptr, n_elements, BLOCK_SIZE: tl.constexpr):
+    offsets = tl.program_id(axis=0) * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+    mask = offsets < n_elements
+    x = tl.load(x_ptr + offsets, mask=mask)
+    y = tl.load(y_ptr + offsets, mask=mask)
+    tl.store(output_ptr + offsets, x + y, mask=mask)
+
+
+a = torch.rand(3, device="cuda")
+out = torch.empty_like(a)
+add_kernel[(1,)](a, a, out, a.numel(), BLOCK_SIZE=1024)
+torch.cuda.synchronize()
+assert torch.allclose(out, a + a), (out, a + a)
+print("Triton", triton.__version__, "built and ran a kernel on the GPU.")
+'''
+
+
+def minor(version):
+    """The minor version: "2.14.1+cu132" -> "2.14", "3.9.0.post30" -> "3.9"."""
+    return ".".join(re.findall(r"\d+", version)[:2])
+
+
+def triton_wanted(torch_version):
+    """The pip requirement for the Triton that goes with this PyTorch ("triton-windows>=3.8,
+    <3.9"), or "" for a PyTorch TRITON_FOR_TORCH doesn't know."""
+    wanted = TRITON_FOR_TORCH.get(minor(torch_version))
+    if not wanted:
+        return ""
+    major, number = wanted.split(".")
+    return f"triton-windows>={wanted},<{major}.{int(number) + 1}"
+
+
+def triton_mismatch(torch_version, triton_version):
+    """What is wrong with the pair, or "" (also for a PyTorch TRITON_FOR_TORCH doesn't know)."""
+    wanted = TRITON_FOR_TORCH.get(minor(torch_version))
+    if wanted and minor(triton_version) != wanted:
+        return (f"PyTorch {minor(torch_version)} goes with Triton {wanted}, and this one has "
+                f"Triton {triton_version}")
+    return ""
+
+
+def _installed(*names):
+    from importlib import metadata
+    for name in names:
+        try:
+            return metadata.version(name)
+        except metadata.PackageNotFoundError:
+            continue
+    return ""
+
+
+def _show(said, limit=400):
+    lines = said.rstrip().splitlines()
+    for line in lines[:limit]:
+        print("    " + line)
+    if len(lines) > limit:
+        print(f"    ... ({len(lines) - limit} more lines)")
+
+
+def triton_works(work, env=None):
+    """Run TRITON_TEST in a Python of its own, so what Triton's C compiler prints is caught
+    too (Triton runs it without catching its output). env: variables to add, as CC.
+    (worked, all it printed)."""
+    path = os.path.join(work, "triton-test.py")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(TRITON_TEST)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
+    try:
+        done = subprocess.run([sys.executable, path], cwd=work, env=env, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=900)
+    except subprocess.TimeoutExpired:
+        return False, "It didn't finish in 15 minutes."
+    return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+
+def tcc_steps(tcc, include, libs, python_lib, nvidia, folder):
+    """What shows where TinyCC goes wrong, step by step, each in folder with plain paths:
+    its version, a tiny program (built, then run), Python's headers in a DLL, and Triton's
+    driver.c the way Triton builds it (the flags of triton/runtime/build.py). include:
+    Python's headers; libs: folders with python3XX.lib; python_lib: "python313"; nvidia:
+    Triton's backends/nvidia folder. [(what, command)]."""
+    found = [f"-L{folder_}" for folder_ in libs]
+    return [
+        ("TinyCC's version", [tcc, "-v"]),
+        ("a tiny program", [tcc, "hello.c", "-o", "hello.exe"]),
+        ("the tiny program, run", [os.path.join(folder, "hello.exe")]),
+        ("Python's headers, in a DLL", [tcc, "py.c", "-std=c11", "-shared", "-o", "py.pyd",
+                                        f"-I{include}", *found, f"-l{python_lib}"]),
+        ("Triton's driver.c, as Triton builds it",
+         [tcc, os.path.join(nvidia, "driver.c"), "-O3", "-std=c11", "-shared", "-Wno-psabi",
+          "-o", "cuda_utils.pyd", "-fPIC", f"-I{os.path.join(nvidia, 'include')}",
+          f"-I{include}", f"-L{os.path.join(nvidia, 'lib')}",
+          f"-L{os.path.join(nvidia, 'lib', 'x64')}", *found, "-lcuda", f"-l{python_lib}"]),
+    ]
+
+
+HELLO_C = '#include <stdio.h>\nint main(void) { puts("hello from TinyCC"); return 0; }\n'
+PY_C = ("#define PY_SSIZE_T_CLEAN\n#include <Python.h>\n"
+        "int ok(void) { return Py_IsInitialized(); }\n")
+
+
+def compiler_report(work):
+    """Run TinyCC (the C compiler Triton brings) on small files in work/cc-test and print
+    all it says, to see which part fails: TinyCC itself, Python's headers, or Triton's file."""
+    import sysconfig
+    from importlib.util import find_spec
+    spec = find_spec("triton")
+    if spec is None or not spec.origin:
+        print("  Triton isn't installed in this Python.")
+        return
+    base = os.path.dirname(spec.origin)
+    tcc = os.path.join(base, "runtime", "tcc", "tcc.exe")
+    include = sysconfig.get_paths()["include"]
+    version = sysconfig.get_python_version().replace(".", "")
+    homes = dict.fromkeys([sys.exec_prefix, sys.base_exec_prefix, os.path.dirname(sys.executable)])
+    libs = [os.path.join(home, "libs") for home in homes
+            if os.path.exists(os.path.join(home, "libs", f"python{version}.lib"))]
+    print(f"  Python's headers: {include} (Python.h "
+          f"{'is there' if os.path.exists(os.path.join(include, 'Python.h')) else 'is MISSING'})")
+    print(f"  Python's libraries: {', '.join(libs) or f'no python{version}.lib found'}")
+    if not os.path.exists(tcc):
+        print(f"  TinyCC isn't at {tcc}.")
+        return
+    folder = os.path.join(work, "cc-test")
+    os.makedirs(folder, exist_ok=True)
+    for name, text in (("hello.c", HELLO_C), ("py.c", PY_C)):
+        with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    print(f"  TinyCC on small files, in {folder}:")
+    for what, command in tcc_steps(tcc, include, libs, f"python{version}",
+                                   os.path.join(base, "backends", "nvidia"), folder):
+        try:
+            done = subprocess.run(command, cwd=folder, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            print(f"  - {what}: couldn't run it: {error}")
+            continue
+        said = (done.stdout + done.stderr).strip()
+        print(f"  - {what}: exit code {done.returncode}" + ("" if said else ", nothing said"))
+        if said:
+            _show(said, 60)
+
+
+def msvc_compiler():
+    """Microsoft's C compiler (cl.exe) when Visual Studio or its Build Tools have one, found
+    the way Triton finds it; else None."""
+    try:
+        from triton.windows_utils import find_msvc_winsdk
+        found = find_msvc_winsdk()[0]
+    except Exception:  # an older Triton, or none: no way to look
+        return None
+    return found if found and os.path.exists(found) else None
+
+
+def triton_pairing(args):
+    """Is the Triton the one that goes with this PyTorch (TRITON_FOR_TORCH)? If not, with
+    --uv, install that one. "ok" (it is, or there's nothing to go by), "installed" (check
+    again, in a fresh Python: this one may hold the other Triton) or "failed"."""
+    import torch
+    triton_version = _installed("triton-windows", "triton")
+    if not triton_version:
+        print("Triton isn't installed: Unsloth needs it.")
+        return "failed"
+    trouble = triton_mismatch(torch.__version__, triton_version)
+    if not trouble:
+        return "ok"
+    wanted = triton_wanted(torch.__version__)
+    if not args.uv:
+        print(f"Warning: {trouble} (triton-windows' README); {wanted} would go with it.")
+        return "ok"
+    print(f"{trouble} (triton-windows' README): installing {wanted} ...")
+    if _stream([args.uv, "pip", "install", "--python", sys.executable, wanted]) != 0:
+        print(f"uv couldn't install {wanted} (above).")
+        return "failed"
+    return "installed"
+
+
+def triton_ready(args):
+    """Whether Triton builds and runs a kernel here (see the module's notes). When TinyCC
+    fails, shows what it says and tries Microsoft's C compiler if Visual Studio has one; the
+    compiler that works, if not TinyCC, is kept in COMPILER for train."""
+    import tempfile
+    chosen = os.path.join(args.work, COMPILER)
+    if os.path.exists(chosen):
+        os.remove(chosen)  # decided again below
+    print(f"Triton {_installed('triton-windows', 'triton')}; temporary files go to "
+          f"{tempfile.gettempdir()}")
+    print("Can Triton build and run a kernel on the GPU? Unsloth's speed-ups and Qwen3.5's "
+          "attention need it ...")
+    worked, said = triton_works(args.work)
+    _show(said)
+    if worked:
+        return True
+    print("It can't. What TinyCC, the C compiler Triton brings, says on small files:")
+    compiler_report(args.work)
+    cl = msvc_compiler()
+    if cl:
+        print(f"Trying Microsoft's C compiler from Visual Studio instead: {cl}")
+        worked, said = triton_works(args.work, {"CC": cl})
+        _show(said)
+        if worked:
+            with open(chosen, "w", encoding="utf-8") as f:
+                f.write(cl)
+            os.environ["CC"] = cl  # for Unsloth below, as train will do
+            print("That works: training will build with it too.")
+            return True
+    else:
+        print("Visual Studio's C compiler isn't installed either, so there is nothing else "
+              "to try here.")
+    print("Triton can't build its GPU helper (what the compiler said is above), and training "
+          "needs it, so it stops here, before downloading anything for training.")
+    return False
+
+
 # -- check ------------------------------------------------------------------------------------
 
 def check(args):
-    """Whether this Python can train: PyTorch sees the GPU and works on it in bf16,
-    Unsloth loads, and there is room on the drive. Its exit code."""
+    """Whether this Python can train: PyTorch sees the GPU and works on it in bf16, Triton
+    builds and runs a kernel, Unsloth loads, and there is room on the drive. Its exit code."""
     start_log(os.path.join(args.work, "check-log.txt"))
     print(f"Python {sys.version.split()[0]}")
     free = shutil.disk_usage(args.work).free / 2**30
@@ -274,6 +514,16 @@ def check(args):
           f"{card.major}.{card.minor}, bf16: {torch.cuda.is_bf16_supported()}")
     x = torch.randn(1024, 1024, device="cuda", dtype=torch.bfloat16)
     print(f"A sum on the GPU: {(x @ x).float().abs().mean().item():.3f} (any number is fine)")
+    pairing = triton_pairing(args)
+    if pairing == "failed":
+        return 1
+    if pairing == "installed":
+        print("Checking again with that Triton, in a fresh Python ...")
+        sys.stdout.flush()
+        return subprocess.call([sys.executable, os.path.abspath(__file__), "check",
+                                "--work", args.work])
+    if not triton_ready(args):
+        return 1
     try:
         import unsloth  # noqa: F401  (before transformers: it patches it)
         import transformers
@@ -366,6 +616,11 @@ def train(args):
     name = args.name or f"memejudge-{args.size}"
     print(f"{len(lessons)} lessons from {args.lessons}; teaching {BASES[args.size]} for "
           f"{args.epochs} epochs, into Ollama as {name}")
+    chosen = os.path.join(args.work, COMPILER)
+    if not os.environ.get("CC") and os.path.exists(chosen):
+        with open(chosen, encoding="utf-8") as f:
+            os.environ["CC"] = f.read().strip()  # before Triton builds anything
+        print(f"Triton builds with {os.environ['CC']} (check found TinyCC doesn't work here)")
     import torch
     model, tokenizer, text, template = _load(args)
     rows, left_out = tokenized(lessons, text, args.length, template)
@@ -418,6 +673,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
     checking = sub.add_parser("check", help="whether this Python can train on the GPU")
     checking.add_argument("--work", required=True, help="the folder it works in")
+    checking.add_argument("--uv", help="uv, to install the Triton that goes with PyTorch")
     teaching = sub.add_parser("train", help="teach a model the lessons, into Ollama")
     teaching.add_argument("--size", choices=sorted(BASES), required=True)
     teaching.add_argument("--lessons", required=True, help="train.jsonl from exam data")

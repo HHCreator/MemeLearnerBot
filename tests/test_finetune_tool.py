@@ -118,6 +118,34 @@ class FinetuneToolTest(unittest.TestCase):
         self.assertEqual([finetune.clock(s) for s in (40, 720, 7500)],
                          ["40 s", "12 min", "2 h 05 min"])
 
+    def test_triton_goes_with_pytorch_as_triton_windows_readme_has_it(self):
+        # Hao's first run: Unsloth capped PyTorch at 2.14 and the newest Triton came along
+        self.assertEqual(finetune.minor("2.14.1+cu132"), "2.14")
+        self.assertEqual(finetune.minor("3.9.0.post30"), "3.9")
+        self.assertIn("goes with Triton 3.8", finetune.triton_mismatch("2.14.1+cu132",
+                                                                      "3.9.0.post30"))
+        self.assertEqual(finetune.triton_mismatch("2.14.1+cu132", "3.8.0.post29"), "")
+        self.assertEqual(finetune.triton_wanted("2.14.1+cu132"), "triton-windows>=3.8,<3.9")
+        self.assertEqual(finetune.triton_wanted("2.15.0"), "triton-windows>=3.9,<3.10")
+        self.assertEqual(finetune.triton_mismatch("9.1.0", "3.9.0"), "")  # one it doesn't know
+        self.assertEqual(finetune.triton_wanted("9.1.0"), "")
+
+    def test_tinycc_is_tried_on_small_files_then_on_tritons_own_as_triton_builds_it(self):
+        steps = finetune.tcc_steps("T\\tcc.exe", "P\\Include", ["P\\libs"], "python313",
+                                   "T\\nvidia", "W\\cc-test")
+        self.assertEqual([what for what, _ in steps][:3], [
+            "TinyCC's version", "a tiny program", "the tiny program, run"])
+        self.assertEqual(steps[2][1], [os.path.join("W\\cc-test", "hello.exe")])
+        driver = steps[-1][1]
+        self.assertEqual(driver[:8], ["T\\tcc.exe", os.path.join("T\\nvidia", "driver.c"),
+                                      "-O3", "-std=c11", "-shared", "-Wno-psabi", "-o",
+                                      "cuda_utils.pyd"])
+        for flag in ("-IP\\Include", "-LP\\libs", "-lcuda", "-lpython313",
+                     "-I" + os.path.join("T\\nvidia", "include")):
+            self.assertIn(flag, driver)
+        self.assertIn("-lpython313", steps[3][1])
+        self.assertTrue(compile(finetune.TRITON_TEST, "triton-test.py", "exec"))
+
 
 if __name__ == "__main__":
     unittest.main()
