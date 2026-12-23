@@ -51,13 +51,13 @@ empty again.
   again; with lines clicked off, only the others are turned down, one by one. Copypasta is
   learned and turned down with its other versions as its variants.
 - Not sure yet, or no decision, leaves it for the next report.
-- The bot decides the rows it is sure of by itself (sure.py: only as far as it decided as
-  you did on TARGET of the exam's test phrases): they are apart, folded under the table,
-  each with what it decided. Leave one and 完成 learns it as the bot decided, marked as
-  the bot's ("by": "bot" in memes.json and in the decision log), or choose a Decision and
-  yours goes. A few rows it is sure of are spot checks: they are in the table like the
-  others, without what it would decide, and the log keeps that beside your decision. After
-  完成 it learns again, with your new decisions (sure.again()).
+- The bot decides the rows it is sure of by itself (sure.py: in each game only as far as
+  it decided as you did on TARGET of your decisions there): they are apart, folded under
+  the table, each with what it decided. Leave one and 完成 learns it as the bot decided,
+  marked as the bot's ("by": "bot" in memes.json and in the decision log), or choose a
+  Decision and yours goes. A few rows it is sure of are spot checks: they are in the table
+  like the others, without what it would decide, and the log keeps that beside your
+  decision. After 完成 it learns again, with your new decisions (sure.again()).
 - The Marks score the model as on the first scorecard: Correct 1, Half correct ½, Correct,
   no meaning ½, No point 0, Wrong −1; I don't know isn't counted. Each answer counts once.
 - Every row you decided or marked goes into the decision log (decisions.py), with what the
@@ -1247,7 +1247,7 @@ if (DATA.sure.decided) {
   document.getElementById("bots-title").textContent =
     `机器人自己定了的 ${theirs.length} 个（Add ${adds} · Not a meme ${theirs.length - adds}）：点开看，不对的改 Decision`;
   document.getElementById("bots-lead").textContent =
-    `机器人照你以前的决定学的，只在考试里和你定得一样的有 ${target}% 以上的那部分才自己定。` +
+    `机器人照你以前的决定学的，每个游戏分开查过，和你定得一样的有 ${target}% 以上的那部分才自己定。` +
     "不改就按它定的学，记成机器人定的（以后不拿来学）；你选了 Decision 的按你的。";
   document.getElementById("lead").textContent += ` 机器人自己定了 ${theirs.length} 个，折在表格下面。`;
 }
@@ -1321,15 +1321,16 @@ function learnedAgain(found) {  // what the bot learned again from your decision
   if (found.error) { list("机器人重新学", [["没学成：" + found.error]]); return; }
   const m = found.model, c = found.checks;
   if (!m.weights) {
-    list("机器人重新学", [[`你的决定还不够多（考试的训练部分有 ${m.train} 个），机器人先不自己定。`]]);
+    list("机器人重新学", [[`你的决定还不够多（${m.learned} 个），机器人先不自己定。`]]);
     return;
   }
   const part = (name, counted) => counted.n
-    ? `自己 ${name}：考试的测试部分里 ${counted.n} 个，${counted.right} 个和你定的一样`
-    : `自己 ${name}：还不够准（要在 ${target}% 以上），先不自己定`;
-  const items = [[`用你的 ${m.train} 个决定学，拿另外 ${m.test} 个（考试的测试部分）检查。`],
-                 [part("Add", m.add)], [part("Not a meme", m.not)],
-                 [`要问你的：${m.asked} / ${m.test}`]];
+    ? `自己 ${name} ${counted.n} 个，${counted.right} 个和你定的一样`
+    : `自己 ${name} 还不够准（要在 ${target}% 以上），先不自己定`;
+  const items = [[`用你的 ${m.learned} 个决定学，也用它们检查（每个都由没见过它的来考），每个游戏分开算：`]];
+  for (const [game, g] of Object.entries(m.games).sort((a, b) => b[1].checked - a[1].checked))
+    items.push([el("b", {}, DATA.games[game] || game), `，${g.checked} 个：${part("Add", g.add)}；` +
+                `${part("Not a meme", g.not)}；问你 ${g.asked} 个`]);
   if (c.checked) items.push([`抽查：${c.checked} 次对了 ${c.right} 次` + (c.paused ? "；最近错得多，先不自己定" : "")]);
   list("机器人重新学了", items);
 }

@@ -6,16 +6,18 @@ ones by itself and leaves you the rest (docs/DESIGN.md, section 3.14).
     py -m memelearner sure --from DIR  ... with the verdicts in other cache folders too
 
 It learns from your decisions (Add, Not a meme) what the judge's verdicts on them were: a
-small logistic regression on what a verdict says (facts(), features()), trained on the
-phrases of the exam's train part (exam.part_of()) from the verdicts in the cache folders
-and the decision log, as the exam pairs them (exam.verdicts(), the log's own answers first).
-On the exam's test part it then finds how far it may go (thresholds()): it adds a phrase
-when its chance of being an Add is high or more and its meaning was tested or explained
-(review._group() 0 or 1), turns one down when the chance is low or less, and asks you about
-the rest; each as far as it decides at least TARGET of the test part's phrases there as you
-did (counted with one right and one wrong more, so a few lucky ones aren't enough), with
-MIN_CHECKED of them or more. Templates, copypasta and phrases not judged yet always go to
-you.
+small logistic regression on what a verdict says (facts(), features()), from the verdicts in
+the cache folders and the decision log, as the exam pairs them (exam.verdicts(), the log's
+own answers first). How far it may go it finds on your decisions too, each one scored by
+what the others teach (checked()), and in each game apart, since the judge knows some games
+better than others: what it called everyday words was hardly ever a meme for you in LoL, and
+more often than not in the Valorant comments of 2026-12-22. There (thresholds()) it adds a
+phrase when its chance of being an Add is high or more and its meaning was tested or
+explained (review._group() 0 or 1), turns one down when the chance is low or less, and asks
+you about the rest; each as far as it decides at least TARGET of the game's phrases there as
+you did (counted with one right and one wrong more, so a few lucky ones aren't enough), with
+MIN_CHECKED of them or more. So in a game you have decided little in yet, it asks about
+everything. Templates, copypasta and phrases not judged yet always go to you.
 
 The report (review.py) shows the phrases it decides apart, folded, each with what it
 decided: you can change any; 完成 learns the others as it decided, marked as its own in
@@ -41,11 +43,11 @@ import time
 
 from . import decisions, judging, store, surf
 
-VERSION = 1  # sure.json's format
+VERSION = 2  # sure.json's format
 TARGET = 0.93  # the share of its decisions that must be yours (Hao's choice after the exam
-#                 of 2026-12-19: at 0.95 it decided only the 20% it turned down; at 0.93 its
-#                 adds come in too, about two thirds in all, 65 of 67 test phrases as he did)
-MIN_CHECKED = 20  # test phrases in a part it decides, for it to decide that part at all
+#                 of 2026-12-19: at 0.95 it turned phrases down but added none by itself)
+MIN_CHECKED = 20  # phrases of a game in a part it decides, for it to decide that part at all
+FOLDS = 10  # parts your decisions are in, each scored by what the others teach (checked())
 SPOT_SHARE = 0.10  # of the phrases it would decide, the share that go to you to check it
 RECENT = 40  # spot checks counted for whether it may decide
 MIN_SPOT = 10  # ... at least this many, before it stops for being wrong
@@ -170,10 +172,10 @@ def _smoothed(right, n):
 
 
 def thresholds(scored):
-    """How far it may decide, from the test part's [(chance of an Add, group, your
-    decision)]: {"high": adds at this chance or more (None: no adds), "low": turns down at
+    """How far it may decide in a game, from its [(chance of an Add, group, your decision)]
+    (checked()): {"high": adds at this chance or more (None: no adds), "low": turns down at
     this chance or less (None: none), "add": {"n", "right"}, "not": {"n", "right"}: the
-    test phrases in each part and how many are your decision there, "asked": the rest}."""
+    phrases in each part and how many are your decision there, "asked": the rest}."""
     found = {"high": None, "low": None, "add": {"n": 0, "right": 0},
              "not": {"n": 0, "right": 0}}
     may_add = sorted(((p, d) for p, g, d in scored if g <= 1), key=lambda item: -item[0])
@@ -225,28 +227,45 @@ def examples(folders=None, data=None, log=None):
     return [(key, fact, label) for key, (fact, label) in sorted(found.items())]
 
 
+def checked(found):
+    """{game: [(chance of an Add, facts(), your decision)]}: your decisions (examples()),
+    each scored by weights that never saw it: they are in FOLDS parts, by a hash of the
+    phrase (one found in two games is in one part), and each part is scored by what the
+    others teach."""
+    parts = [[] for _ in range(FOLDS)]
+    for key, fact, label in found:
+        game, _, phrase = key.partition(":")
+        digest = int(hashlib.sha1(phrase.encode("utf-8")).hexdigest()[:8], 16)
+        parts[digest % FOLDS].append((game, features(fact), fact, label))
+    scored = {}
+    for part in parts:
+        weights = train([(x, label) for other in parts if other is not part
+                         for _, x, _, label in other]) if part else None
+        for game, x, fact, label in part:
+            scored.setdefault(game, []).append((_chance(weights, x), fact,
+                                                ADD if label else NOT))
+    return scored
+
+
 def build(folders=None, data=None, log=None):
-    """Learn from your decisions in the exam's train part, find how far it may go on its
-    test part (thresholds()), and keep it all in sure.json. Returns it: {"version", "made",
-    "folders", "weights", "names", "train": how many it learned from, "test": how many it
-    was checked on, "high", "low", "add", "not", "asked"}; "weights" None when there are
-    too few decisions to learn from (it decides nothing then)."""
-    from . import exam
+    """Learn from your decisions, find how far it may go in each game (thresholds() of
+    checked()), and keep it all in sure.json. Returns it: {"version", "made", "folders",
+    "weights", "names", "learned": how many decisions it learned from, "games": {game:
+    thresholds()'s, with "checked": your decisions in it}}; "weights" None and no games when
+    there are too few decisions to learn from (it decides nothing then)."""
     folders = list(folders or [surf.SURF_DIR])
     found = examples(folders, data, log)
-    train_part = [(features(fact), label) for key, fact, label in found
-                  if exam.part_of(key) == "train"]
-    test_part = [(fact, label) for key, fact, label in found if exam.part_of(key) == "test"]
     model = {"version": VERSION, "made": time.strftime("%Y-%m-%d %H:%M:%S"),
              "folders": [os.path.abspath(folder) for folder in folders], "names": NAMES,
-             "train": len(train_part), "test": len(test_part), "weights": None}
-    if len({label for _, label in train_part}) < 2 or len(train_part) < MIN_CHECKED:
-        model.update(high=None, low=None, add={"n": 0, "right": 0},
-                     **{"not": {"n": 0, "right": 0}, "asked": len(test_part)})
-    else:
-        model["weights"] = weights = train(train_part)
-        model.update(thresholds([(_chance(weights, features(fact)), fact["group"],
-                                  ADD if label else NOT) for fact, label in test_part]))
+             "learned": len(found), "weights": None, "games": {}}
+    if len({label for _, _, label in found}) == 2 and len(found) >= MIN_CHECKED:
+        model["weights"] = train([(features(fact), label) for _, fact, label in found])
+        for game, scored in checked(found).items():
+            limits = thresholds([(p, fact["group"], decision) for p, fact, decision in scored
+                                 if not fact["shape"]])  # a template always goes to you
+            limits.update(checked=len(scored), asked=len(scored) - limits["add"]["n"] -
+                          limits["not"]["n"])
+            model["games"][game] = limits
     surf._save_json(sure_file(), model)
     return model
 
@@ -259,26 +278,28 @@ def load():
 
 def again():
     """Learn again with your new decisions, from the cache folders it learned from before
-    (that are still there). Returns build()'s answer."""
-    model = load() or {}
-    folders = [f for f in model.get("folders") or [] if os.path.isdir(f)] or [surf.SURF_DIR]
+    (that are still there; also those of a sure.json in an older format). Returns build()'s
+    answer."""
+    before = surf._load_json(sure_file(), {})
+    folders = [f for f in before.get("folders") or [] if os.path.isdir(f)] or [surf.SURF_DIR]
     return build(folders)
 
 
 # -- deciding ---------------------------------------------------------------------------------
 
-def decide(fact, model):
-    """(what it decides about a phrase, its chance of being an Add): "Add", "Not a meme", or
-    "" when it asks you (no model, a template or copypasta, a phrase not judged yet, or a
-    chance in between)."""
+def decide(fact, model, game):
+    """(what it decides about a phrase of a game, its chance of being an Add): "Add", "Not a
+    meme", or "" when it asks you (no model, a game it wasn't checked in, a template or
+    copypasta, a phrase not judged yet, or a chance in between)."""
     if not model or not model.get("weights"):
         return "", None
     p = _chance(model["weights"], features(fact))
+    limits = model["games"].get(game) or {}
     if fact["shape"] or fact["group"] > 4:  # 5: not judged (it never learned from one)
         return "", p
-    if model.get("high") is not None and p >= model["high"] and fact["group"] <= 1:
+    if limits.get("high") is not None and p >= limits["high"] and fact["group"] <= 1:
         return ADD, p
-    if model.get("low") is not None and p <= model["low"]:
+    if limits.get("low") is not None and p <= limits["low"]:
         return NOT, p
     return "", p
 
@@ -314,7 +335,7 @@ def mark(rows, model=None, log=None):
     counted = {"decided": 0, "spot": 0, "paused": checks["paused"]}
     for row in rows:
         row.pop("bot", None)
-        decision, p = decide(of_row(row), model)
+        decision, p = decide(of_row(row), model, row["key"].partition(":")[0])
         if decision:
             row["bot"] = {"decision": decision, "p": round(p, 3),
                           "spot": checks["paused"] or spot(row["key"], model)}
@@ -325,26 +346,27 @@ def mark(rows, model=None, log=None):
 def described(model, checks=None):
     """What build() found, in a few lines for people."""
     if not model or not model.get("weights"):
-        return [f"Too few decisions to learn from ({model['train'] if model else 0} in the "
-                f"exam's train part): the bot decides nothing by itself yet."]
-    lines = [f"Learned from {model['train']} of your decisions, checked on {model['test']} "
-             f"others (the exam's test part)."]
-    for part, name, how in (("add", "Add", f"a chance of {model['high']:.2f} or more, its "
-                             "meaning tested or explained" if model["high"] is not None
-                             else ""),
-                            ("not", "Not a meme", f"a chance of {model['low']:.2f} or less"
-                             if model["low"] is not None else "")):
-        counted = model[part]
-        if counted["n"]:
-            lines.append(f"  {name} by itself ({how}): {counted['n']} test phrases, "
-                         f"{counted['right']} of them as you decided "
-                         f"({100 * counted['right'] / counted['n']:.0f}%).")
-        else:
-            lines.append(f"  {name} by itself: none (it isn't right {TARGET:.0%} of the time "
-                         f"on {MIN_CHECKED} or more test phrases there yet).")
-    test = model["test"] or 1
-    lines.append(f"  It would ask you about {model['asked']} of {model['test']} "
-                 f"({100 * model['asked'] / test:.0f}%).")
+        return [f"Too few decisions to learn from ({model['learned'] if model else 0}): the "
+                f"bot decides nothing by itself yet."]
+    lines = [f"Learned from {model['learned']} of your decisions, and checked on them, each "
+             f"by what the others teach:"]
+    for game, limits in sorted(model["games"].items(), key=lambda item: -item[1]["checked"]):
+        lines.append(f"{game}, {limits['checked']} decisions:")
+        for part, name, how in (("add", "Add", f"a chance of {limits['high']:.2f} or more, "
+                                 "its meaning tested or explained"
+                                 if limits["high"] is not None else ""),
+                                ("not", "Not a meme", f"a chance of {limits['low']:.2f} or "
+                                 "less" if limits["low"] is not None else "")):
+            counted = limits[part]
+            if counted["n"]:
+                lines.append(f"  {name} by itself ({how}): {counted['n']}, {counted['right']} "
+                             f"of them as you decided "
+                             f"({100 * counted['right'] / counted['n']:.0f}%).")
+            else:
+                lines.append(f"  {name} by itself: none (it isn't right {TARGET:.0%} of the "
+                             f"time on {MIN_CHECKED} or more there yet).")
+        lines.append(f"  It would ask you about {limits['asked']} of {limits['checked']} "
+                     f"({100 * limits['asked'] / limits['checked']:.0f}%).")
     if checks and checks["checked"]:
         lines.append(f"Spot checks: {checks['right']} of {checks['checked']} right"
                      + (f"; the last {checks['recent']['checked']} too often wrong, so all it "

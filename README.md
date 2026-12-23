@@ -827,23 +827,24 @@ py -m memelearner sure              # which rows the bot may decide by itself, a
   them.
 - **The exam**: each phrase you decided, asked again the way the judge asks now, without
   your decision in the question (not shown the meme it is). A fixed 30% of the phrases are
-  its test part: the rules and the bot's own deciding are learned from the others only, and
-  scored on these. `exam run` asks a model twice, without the rules and with all of them
-  (`--skill none`, `checked` or `all` for one; `--part test` for the test part only: the
-  local models are slow). `--from DIR` takes verdicts from other cache folders too.
+  its test part: the rules are learned from the others only, and scored on these.
+  `exam run` asks a model twice, without the rules and with all of them (`--skill none`,
+  `checked` or `all` for one; `--part test` for the test part only: the local models are
+  slow). `--from DIR` takes verdicts from other cache folders too.
 - **The skill**: rules in Chinese, each with phrases you added and turned down, drafted from
   your decisions and notes (`memelearner/data/skill.json`, and `skill.md` to read). On the
   page you say ok, change or drop to each, and add your own; the judge goes only by the ones
   you said ok to or changed.
 - **The bot deciding**: a small model learned from your decisions (pure Python, nothing to
-  install) says how likely you are to add a phrase. On the exam's test part it finds how far
-  it may go: it adds (only a meme whose meaning passed its test or is explained) or turns
-  down by itself only where it decided as you did on 93% of 20 or more test phrases.
-  Templates, copypasta and phrases not judged yet always go to you. What it decides is
-  marked in memes.json (`"by": "bot"`, or `"bot_variants"` for new ways of writing a meme
-  you learned) and in the decision log, and is never learned from. When its recent spot
-  checks are too often wrong, it gives you all the rows again as spot checks until they are
-  right often enough.
+  install) says how likely you are to add a phrase. How far it may go is checked on your
+  decisions too, each one by what the others teach, and in each game apart: it adds (only a
+  meme whose meaning passed its test or is explained) or turns down by itself only where it
+  decided as you did on 93% of 20 or more phrases of that game, so in a game you have
+  decided little in yet, it asks you about everything. Templates, copypasta and phrases not
+  judged yet always go to you. What it decides is marked in memes.json (`"by": "bot"`, or
+  `"bot_variants"` for new ways of writing a meme you learned) and in the decision log, and
+  is never learned from. When its recent spot checks are too often wrong, it gives you all
+  the rows again as spot checks until they are right often enough.
 - **Tieba**: `tools/tieba_test.py` (not part of the bot, not installed with it) reads a
   little of four LoL and Valorant forums without logging in, with aiotieba, to see what can
   be read and how many learned memes are in it.

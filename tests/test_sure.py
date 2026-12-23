@@ -7,6 +7,7 @@ import io
 import json
 import time
 import unittest
+from unittest import mock
 
 from memelearner import cli, decisions, exam, review, store, sure, surf
 from tests import test_judge, test_review
@@ -21,15 +22,15 @@ def fact(**changes):
 
 
 def model(high=0.99, low=0.01, made="2026-12-19 00:00:00", weights=None):
-    """A model that adds a meme whose meaning passed its test and turns a name down."""
+    """A model that adds a LoL meme whose meaning passed its test and turns a name down."""
     if weights is None:
         weights = [0.0] * len(sure.NAMES)
         weights[sure.NAMES.index("group 0")] = 8.0
         weights[sure.NAMES.index("group 4")] = -8.0
     return {"version": sure.VERSION, "made": made, "folders": [surf.SURF_DIR],
-            "names": sure.NAMES, "train": 100, "test": 40, "weights": weights,
-            "high": high, "low": low, "add": {"n": 20, "right": 20},
-            "not": {"n": 20, "right": 20}, "asked": 0}
+            "names": sure.NAMES, "learned": 40, "weights": weights,
+            "games": {"lol": {"high": high, "low": low, "add": {"n": 20, "right": 20},
+                              "not": {"n": 20, "right": 20}, "asked": 0, "checked": 40}}}
 
 
 def made_where(keys, spots=()):
@@ -44,7 +45,8 @@ def made_where(keys, spots=()):
 def record(key, decision, said, by="you", bot=None):
     """A decision log record of a decision and what the judge said."""
     return {"version": decisions.VERSION, "done": "2026-12-19 00:00", "by": by, "key": key,
-            "game": "lol", "phrase": key.partition(":")[2], "said": said, "told": [],
+            "game": key.partition(":")[0], "phrase": key.partition(":")[2], "said": said,
+            "told": [],
             "people": 5, "decision": decision, "mark": "", "note": "", "bot": bot}
 
 
@@ -75,7 +77,7 @@ class LearningTest(unittest.TestCase):
         self.assertGreater(meme, 0.85)
         self.assertLess(name, 0.1)
 
-    def test_it_decides_only_as_far_as_it_was_right_on_enough_test_phrases(self):
+    def test_it_decides_only_as_far_as_it_was_right_on_enough_phrases(self):
         adds = [(0.99 - n / 1000, 0, exam.ADD) for n in range(40)]
         adds[5] = (adds[5][0], 0, exam.NOT)  # one of 40 wrong: (39 + 1) / 42 >= TARGET
         lows = [(0.01 + n / 1000, 4, exam.NOT) for n in range(19)]  # too few to go by
@@ -93,17 +95,19 @@ class LearningTest(unittest.TestCase):
         self.assertEqual((found["low"], found["not"]), (0.01, {"n": 20, "right": 20}))
 
     def test_it_asks_about_templates_copypasta_and_what_it_isnt_sure_of(self):
-        sure_of = model()
-        self.assertEqual(sure.decide(fact(), sure_of)[0], exam.ADD)
-        self.assertEqual(sure.decide(fact(shape="template"), sure_of)[0], "")
-        self.assertEqual(sure.decide(fact(shape="copypasta"), sure_of)[0], "")
+        def decide(fact, model=model(), game="lol"):
+            return sure.decide(fact, model, game)[0]
+        self.assertEqual(decide(fact()), exam.ADD)
+        self.assertEqual(decide(fact(shape="template")), "")
+        self.assertEqual(decide(fact(shape="copypasta")), "")
         unjudged = dict(sure.facts({}), group=5)
-        self.assertEqual(sure.decide(unjudged, dict(sure_of, low=0.99))[0], "")
-        self.assertEqual(sure.decide(sure.facts(NAME), sure_of)[0], exam.NOT)
-        self.assertEqual(sure.decide(sure.facts(dict(MEME, verdict="watching")), sure_of)[0], "")
-        self.assertEqual(sure.decide(fact(), dict(sure_of, high=None))[0], "")
-        self.assertEqual(sure.decide(fact(), None), ("", None))
-        self.assertEqual(sure.decide(fact(), dict(sure_of, weights=None)), ("", None))
+        self.assertEqual(decide(unjudged, model(low=0.99)), "")
+        self.assertEqual(decide(sure.facts(NAME)), exam.NOT)
+        self.assertEqual(decide(sure.facts(dict(MEME, verdict="watching"))), "")
+        self.assertEqual(decide(fact(), model(high=None)), "")
+        self.assertEqual(decide(fact(), game="dota2"), "")  # it wasn't checked in this one
+        self.assertEqual(sure.decide(fact(), None, "lol"), ("", None))
+        self.assertEqual(sure.decide(fact(), dict(model(), weights=None), "lol"), ("", None))
 
     def test_a_tenth_of_what_it_decides_goes_to_you_and_stays_so_until_it_learns_again(self):
         keys = [f"lol:梗{n}" for n in range(3000)]
@@ -134,11 +138,11 @@ class BuildTest(unittest.TestCase):
     def setUp(self):
         test_judge.JudgeTest.setUp(self)  # a folder of its own
 
-    def test_it_learns_from_your_decisions_and_is_checked_on_the_exams_test_part(self):
+    def test_it_learns_from_your_decisions_and_is_checked_on_them(self):
         log = []
-        for n in range(150):  # most memes added, most names turned down, a few the other way
+        for n in range(150):  # memes added, names turned down, and three names added
             meme = n % 2 == 0
-            decision = exam.ADD if meme == (n % 25 != 1) else exam.NOT
+            decision = exam.ADD if meme or n % 50 == 1 else exam.NOT
             log.append(record(f"lol:说法{n}", decision, MEME if meme else NAME))
         log.append(record("lol:说法0", exam.NOT, MEME, by="bot"))  # its own: not learned from
         empty = {"memes": {}, "rejected": {}}
@@ -146,23 +150,72 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(len(found), 150)
         self.assertEqual(dict((key, label) for key, _, label in found)["lol:说法0"], 1)
         built = sure.build(data=empty, log=log)
-        self.assertEqual(built["train"] + built["test"], 150)
-        self.assertEqual(built["test"], sum(exam.part_of(f"lol:说法{n}") == "test"
-                                            for n in range(150)))
-        self.assertIsNotNone(built["weights"])
-        self.assertEqual(sure.load()["made"], built["made"])
+        self.assertEqual((built["learned"], list(built["games"])), (150, ["lol"]))
+        lol = built["games"]["lol"]
+        self.assertEqual(lol["checked"], 150)
+        self.assertEqual(lol["checked"], lol["add"]["n"] + lol["not"]["n"] + lol["asked"])
+        self.assertEqual(lol["add"], {"n": 75, "right": 75})
+        for part in ("add", "not"):
+            if lol[part]["n"]:
+                self.assertGreaterEqual((lol[part]["right"] + 1) / (lol[part]["n"] + 2),
+                                        sure.TARGET)
+        self.assertEqual(sure.load(), built)
         lines = "\n".join(sure.described(built))
-        self.assertIn(f"Learned from {built['train']} of your decisions", lines)
-        if built["add"]["n"]:
-            self.assertGreaterEqual((built["add"]["right"] + 1) / (built["add"]["n"] + 2),
-                                    sure.TARGET)
+        self.assertIn("Learned from 150 of your decisions", lines)
+        self.assertIn("lol, 150 decisions:\n  Add by itself", lines)
+
+    def test_each_game_is_checked_apart(self):
+        # in LoL you turn names down; in Valorant half of them are memes to you, and in Dota
+        # you have decided only a few: it asks about names there, and about all of Dota
+        log = []
+        for n in range(60):
+            log.append(record(f"lol:梗{n}", exam.ADD, MEME))
+            log.append(record(f"lol:名字{n}", exam.NOT, NAME))
+        for n in range(30):
+            log.append(record(f"valorant:瓦梗{n}", exam.ADD, MEME))
+            log.append(record(f"valorant:瓦名{n}", exam.NOT if n % 2 else exam.ADD, NAME))
+        log += [record(f"dota2:刀梗{n}", exam.ADD, MEME) for n in range(5)]
+        built = sure.build(data={"memes": {}, "rejected": {}}, log=log)
+        self.assertEqual({game: limits["checked"] for game, limits in built["games"].items()},
+                         {"lol": 120, "valorant": 60, "dota2": 5})
+        meme, name = sure.facts(MEME, people=5), sure.facts(NAME, people=5)
+        self.assertEqual({(game, what): sure.decide(said, built, game)[0]
+                          for game in ("lol", "valorant", "dota2", "cs2")
+                          for what, said in (("meme", meme), ("name", name))},
+                         {("lol", "meme"): exam.ADD, ("lol", "name"): exam.NOT,
+                          ("valorant", "meme"): exam.ADD, ("valorant", "name"): "",
+                          ("dota2", "meme"): "", ("dota2", "name"): "",
+                          ("cs2", "meme"): "", ("cs2", "name"): ""})
+
+    def test_a_decision_is_checked_by_what_the_others_teach(self):
+        found = [(f"lol:名字{n}", sure.facts(NAME), 0) for n in range(40)] + \
+            [(f"lol:梗{n}", sure.facts(MEME), 1) for n in range(40)]
+        odd = sure.facts({"verdict": "watching", "kind": "unclear", "meaning": ""})
+        found += [("lol:这是哪条", odd, 1), ("valorant:这是哪条", odd, 1)]  # in two games
+        scored = sure.checked(found)
+        self.assertEqual({game: len(seen) for game, seen in scored.items()},
+                         {"lol": 81, "valorant": 1})
+        seen_it = sure._chance(sure.train([(sure.features(fact), label)
+                                           for _, fact, label in found]), sure.features(odd))
+        (chance, fact, decision), = scored["valorant"]
+        self.assertEqual((fact, decision), (odd, exam.ADD))
+        self.assertLess(chance, seen_it - 0.1)  # neither of the two taught it the other
+
+    def test_it_learns_again_from_the_folders_it_had_even_from_an_older_file(self):
+        surf._save_json(sure.sure_file(), {"version": 1, "weights": None,
+                                           "folders": [surf.SURF_DIR, "/no/such/folder"]})
+        self.assertIsNone(sure.load())
+        with mock.patch.object(sure, "build") as build:
+            sure.again()
+        build.assert_called_once_with([surf.SURF_DIR])
 
     def test_with_too_few_decisions_it_decides_nothing_and_says_so(self):
         built = sure.build(data={"memes": {}, "rejected": {}},
                            log=[record("lol:阿一古", exam.ADD, MEME)])
         self.assertIsNone(built["weights"])
         self.assertIn("decides nothing by itself yet", sure.described(built)[0])
-        self.assertEqual(sure.decide(fact(), built), ("", None))
+        self.assertEqual(built["games"], {})
+        self.assertEqual(sure.decide(fact(), built, "lol"), ("", None))
         with contextlib.redirect_stdout(io.StringIO()) as printed:
             cli.main(["sure"])
         self.assertIn("Too few decisions to learn from", printed.getvalue())
