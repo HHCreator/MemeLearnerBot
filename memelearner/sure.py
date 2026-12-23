@@ -8,14 +8,18 @@ ones by itself and leaves you the rest (docs/DESIGN.md, section 3.14).
 It learns from your decisions (Add, Not a meme) what the judge's verdicts on them were: a
 small logistic regression on what a verdict says (facts(), features()), from the verdicts in
 the cache folders and the decision log, as the exam pairs them (exam.verdicts(), the log's
-own answers first). How far it may go it finds on your decisions too, each one scored by
-what the others teach (checked()), and in each game apart, since the judge knows some games
-better than others: what it called everyday words was hardly ever a meme for you in LoL, and
-more often than not in the Valorant comments of 2026-12-22. There (thresholds()) it adds a
-phrase when its chance of being an Add is high or more and its meaning was tested or
-explained (review._group() 0 or 1), turns one down when the chance is low or less, and asks
-you about the rest; each as far as it decides at least TARGET of the game's phrases there as
-you did (counted with one right and one wrong more, so a few lucky ones aren't enough), with
+own answers first). It also reads the words the judge gave as its reason and the meaning it
+wrote: which pieces of them come with your Adds (调侃, 意味) and which with what you turn down
+(普通, 字面) says more than its verdict does (leanings(), learn()).
+
+How far it may go it finds on your decisions too, each one scored by what the others teach
+(checked()), and in each game apart, since the judge knows some games better than others:
+what it called everyday words was hardly ever a meme for you in LoL, and more often than not
+in the Valorant comments of 2026-12-22. There (thresholds()) it adds a phrase when its
+chance of being an Add is high or more and its meaning was tested or explained
+(review._group() 0 or 1), turns one down when the chance is low or less, and asks you about
+the rest; each as far as it decides at least TARGET of the game's phrases there as you did
+(counted with one right and one wrong more, so a few lucky ones aren't enough), with
 MIN_CHECKED of them or more. So in a game you have decided little in yet, it asks about
 everything. Templates, copypasta and phrases not judged yet always go to you.
 
@@ -36,6 +40,7 @@ Everything it learned is kept in surf/sure.json: build() writes it, the report r
 and 完成 has it learn again with your new decisions.
 """
 
+import collections
 import hashlib
 import math
 import os
@@ -43,7 +48,7 @@ import time
 
 from . import decisions, judging, store, surf
 
-VERSION = 2  # sure.json's format
+VERSION = 3  # sure.json's format
 TARGET = 0.93  # the share of its decisions that must be yours (Hao's choice after the exam
 #                 of 2026-12-19: at 0.95 it turned phrases down but added none by itself)
 MIN_CHECKED = 20  # phrases of a game in a part it decides, for it to decide that part at all
@@ -51,6 +56,8 @@ FOLDS = 10  # parts your decisions are in, each scored by what the others teach 
 SPOT_SHARE = 0.10  # of the phrases it would decide, the share that go to you to check it
 RECENT = 40  # spot checks counted for whether it may decide
 MIN_SPOT = 10  # ... at least this many, before it stops for being wrong
+SEEN = 3  # phrases whose verdicts a piece of the judge's words must be in, to go by it
+LEAN = 4.0  # how far the judge's words usually lean (leaning()): brings that to about 1
 RIDGE = 1.0  # how much the weights are held back (they are learned from a few hundred)
 STEPS = 25  # Newton steps at most
 ADD, NOT = "Add", "Not a meme"
@@ -58,7 +65,8 @@ BOT_REASON = "not a meme (decided by the bot, report {})"
 KINDS = judging.KINDS
 NAMES = (["bias"] + [f"group {n}" for n in range(5)] + [f"kind {k}" for k in KINDS[:4]] +
          ["guess", "meaning", "explained", "plain share", "everyday words", "people",
-          "a learned meme's variant", "learned like it", "turned down like it", "shape"])
+          "a learned meme's variant", "learned like it", "turned down like it",
+          "the judge's words", "shape"])
 
 
 def sure_file():
@@ -71,7 +79,8 @@ def facts(said, people=0, told=(), learned=False, asked=None, shape=""):
     """What the bot goes by about a phrase, the same from a verdict, a log record and a row
     of the report: {"group", "kind", "guess", "meaning", "explained", "plain_share",
     "wordlike", "people", "learned": a new variant of a learned meme, "like": learned memes
-    like it the judge was shown, "turned": phrases turned down like it, "shape"}."""
+    like it the judge was shown, "turned": phrases turned down like it, "shape", "words": the
+    reason the judge gave and the meaning it wrote}."""
     from . import review  # here: review.py marks its rows through this module
     asked = asked if isinstance(asked, dict) else {}
     like = said.get("learned") if isinstance(said.get("learned"), list) else asked.get("learned")
@@ -82,7 +91,8 @@ def facts(said, people=0, told=(), learned=False, asked=None, shape=""):
             "explained": any(how in ("video", "page", "explanation") for how in told or ()),
             "plain_share": said.get("plain_share") or 0, "wordlike": bool(said.get("wordlike")),
             "people": people or 0, "learned": bool(learned),
-            "like": len(like or []), "turned": len(turned or []), "shape": shape or ""}
+            "like": len(like or []), "turned": len(turned or []), "shape": shape or "",
+            "words": "\n".join(filter(None, (said.get("why"), said.get("meaning"))))}
 
 
 def of_verdict(verdict, candidate=None):
@@ -106,14 +116,28 @@ def of_row(row):
                  row.get("learned"), row.get("asked"), row.get("shape", ""))
 
 
-def features(fact):
-    """facts() as numbers, in the order of NAMES."""
+def pieces(words):
+    """The characters and the pairs of characters in the judge's words, each once."""
+    return {words[i:i + size] for size in (1, 2) for i in range(len(words) - size + 1)}
+
+
+def leaning(words, table):
+    """How far the judge's words lean to an Add (more than 0) or to Not a meme (less), by a
+    table of leanings(): 0 for no words, or none it knows."""
+    found = pieces(words)
+    return sum(table.get(piece, 0.0) for piece in found) / math.sqrt(len(found) + 1) / LEAN
+
+
+def features(fact, table):
+    """facts() as numbers, in the order of NAMES. table: leanings(), what the judge's words
+    lean to."""
     return ([1.0] + [float(fact["group"] == n) for n in range(5)] +
             [float(fact["kind"] == kind) for kind in KINDS[:4]] +
             [float(fact["guess"]), float(fact["meaning"]), float(fact["explained"]),
              float(fact["plain_share"]), float(fact["wordlike"]),
              math.log1p(fact["people"]) / 5, float(fact["learned"]),
-             min(fact["like"], 5) / 5, min(fact["turned"], 3) / 3, float(bool(fact["shape"]))])
+             min(fact["like"], 5) / 5, min(fact["turned"], 3) / 3,
+             leaning(fact["words"], table), float(bool(fact["shape"]))])
 
 
 # -- learning ---------------------------------------------------------------------------------
@@ -165,6 +189,51 @@ def train(examples):
         if max(abs(s) for s in step) < 1e-6:
             break
     return weights
+
+
+def leanings(found):
+    """What the judge's words lean to, from your decisions (examples()): {piece: the log of
+    how many times as often it is in the words about a phrase you added as in those about one
+    you turned down}, for the pieces() in the words about SEEN phrases or more. (Naive Bayes:
+    a table this small is learned well from a few hundred phrases, in no time.)"""
+    phrases, seen = [0, 0], (collections.Counter(), collections.Counter())  # turned down, added
+    for _, fact, label in found:
+        phrases[label] += 1
+        seen[label].update(pieces(fact["words"]))
+    turned_down, added = seen
+    return {piece: math.log((added[piece] + 1) / (phrases[1] + 2)) -
+            math.log((turned_down[piece] + 1) / (phrases[0] + 2))
+            for piece in added.keys() | turned_down.keys()
+            if added[piece] + turned_down[piece] >= SEEN}
+
+
+def _parts(found):
+    """Your decisions (examples()) in FOLDS parts, by a hash of the phrase: one found in two
+    games is in one part."""
+    parts = [[] for _ in range(FOLDS)]
+    for item in found:
+        phrase = item[0].partition(":")[2]
+        digest = int(hashlib.sha1(phrase.encode("utf-8")).hexdigest()[:8], 16)
+        parts[digest % FOLDS].append(item)
+    return parts
+
+
+def _but(parts, part):
+    """What is in the parts other than this one."""
+    return [item for other in parts if other is not part for item in other]
+
+
+def learn(found):
+    """What your decisions (examples()) teach: (the weights of features(), leanings()). While
+    the weights are learned, the words about each phrase are read by a table of the other
+    parts' phrases, as a new report's will be: read by a table that knows the phrase itself
+    they always lean to what you decided, and the weights would trust them too much."""
+    parts = _parts(found)
+    taught = []
+    for part in parts:
+        table = leanings(_but(parts, part)) if part else {}
+        taught += [(features(fact, table), label) for _, fact, label in part]
+    return train(taught), leanings(found)
 
 
 def _smoothed(right, n):
@@ -229,37 +298,31 @@ def examples(folders=None, data=None, log=None):
 
 def checked(found):
     """{game: [(chance of an Add, facts(), your decision)]}: your decisions (examples()),
-    each scored by weights that never saw it: they are in FOLDS parts, by a hash of the
-    phrase (one found in two games is in one part), and each part is scored by what the
-    others teach."""
-    parts = [[] for _ in range(FOLDS)]
-    for key, fact, label in found:
-        game, _, phrase = key.partition(":")
-        digest = int(hashlib.sha1(phrase.encode("utf-8")).hexdigest()[:8], 16)
-        parts[digest % FOLDS].append((game, features(fact), fact, label))
+    each scored by what the decisions in the other parts teach (_parts(), learn())."""
+    parts = _parts(found)
     scored = {}
     for part in parts:
-        weights = train([(x, label) for other in parts if other is not part
-                         for _, x, _, label in other]) if part else None
-        for game, x, fact, label in part:
-            scored.setdefault(game, []).append((_chance(weights, x), fact,
-                                                ADD if label else NOT))
+        weights, table = learn(_but(parts, part)) if part else (None, None)
+        for key, fact, label in part:
+            scored.setdefault(key.partition(":")[0], []).append(
+                (_chance(weights, features(fact, table)), fact, ADD if label else NOT))
     return scored
 
 
 def build(folders=None, data=None, log=None):
     """Learn from your decisions, find how far it may go in each game (thresholds() of
     checked()), and keep it all in sure.json. Returns it: {"version", "made", "folders",
-    "weights", "names", "learned": how many decisions it learned from, "games": {game:
-    thresholds()'s, with "checked": your decisions in it}}; "weights" None and no games when
-    there are too few decisions to learn from (it decides nothing then)."""
+    "weights", "names", "words": leanings(), "learned": how many decisions it learned from,
+    "games": {game: thresholds()'s, with "checked": your decisions in it}}; "weights" None
+    and no games when there are too few decisions to learn from (it decides nothing then)."""
     folders = list(folders or [surf.SURF_DIR])
     found = examples(folders, data, log)
     model = {"version": VERSION, "made": time.strftime("%Y-%m-%d %H:%M:%S"),
              "folders": [os.path.abspath(folder) for folder in folders], "names": NAMES,
-             "learned": len(found), "weights": None, "games": {}}
+             "learned": len(found), "weights": None, "words": {}, "games": {}}
     if len({label for _, _, label in found}) == 2 and len(found) >= MIN_CHECKED:
-        model["weights"] = train([(features(fact), label) for _, fact, label in found])
+        model["weights"], table = learn(found)
+        model["words"] = {piece: round(lean, 4) for piece, lean in sorted(table.items())}
         for game, scored in checked(found).items():
             limits = thresholds([(p, fact["group"], decision) for p, fact, decision in scored
                                  if not fact["shape"]])  # a template always goes to you
@@ -293,7 +356,7 @@ def decide(fact, model, game):
     copypasta, a phrase not judged yet, or a chance in between)."""
     if not model or not model.get("weights"):
         return "", None
-    p = _chance(model["weights"], features(fact))
+    p = _chance(model["weights"], features(fact, model["words"]))
     limits = model["games"].get(game) or {}
     if fact["shape"] or fact["group"] > 4:  # 5: not judged (it never learned from one)
         return "", p

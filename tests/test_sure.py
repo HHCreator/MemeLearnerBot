@@ -5,6 +5,7 @@ rows it decided. A fake model judges, as in test_review.py."""
 import contextlib
 import io
 import json
+import random
 import time
 import unittest
 from unittest import mock
@@ -28,7 +29,7 @@ def model(high=0.99, low=0.01, made="2026-12-19 00:00:00", weights=None):
         weights[sure.NAMES.index("group 0")] = 8.0
         weights[sure.NAMES.index("group 4")] = -8.0
     return {"version": sure.VERSION, "made": made, "folders": [surf.SURF_DIR],
-            "names": sure.NAMES, "learned": 40, "weights": weights,
+            "names": sure.NAMES, "learned": 40, "weights": weights, "words": {},
             "games": {"lol": {"high": high, "low": low, "add": {"n": 20, "right": 20},
                               "not": {"n": 20, "right": 20}, "asked": 0, "checked": 40}}}
 
@@ -56,26 +57,61 @@ NAME = {"verdict": "not a meme", "kind": "name", "meaning": "", "guess": False}
 
 class LearningTest(unittest.TestCase):
     def test_what_a_verdict_says_becomes_numbers_in_the_order_of_the_names(self):
-        x = sure.features(fact())
+        x = sure.features(fact(), {})
         self.assertEqual(len(x), len(sure.NAMES))
         named = dict(zip(sure.NAMES, x))
         self.assertEqual((named["bias"], named["group 0"], named["group 4"], named["kind meme"],
                           named["explained"], named["shape"]), (1, 1, 0, 1, 1, 0))
-        self.assertEqual(sure.features(fact(shape="template"))[-1], 1)
+        self.assertEqual(sure.features(fact(shape="template"), {})[-1], 1)
         self.assertEqual(fact(kind="name", verdict="not a meme")["group"], 0)  # as given
         self.assertEqual(sure.facts(NAME)["group"], 4)
         self.assertEqual(sure.facts(dict(MEME, verdict="untested", guess=True))["group"], 2)
 
     def test_it_learns_to_tell_your_adds_from_what_you_turned_down(self):
-        examples = [(sure.features(sure.facts(MEME)), 1)] * 40 + \
-            [(sure.features(sure.facts(NAME)), 0)] * 40 + \
-            [(sure.features(sure.facts(MEME)), 0)] * 2  # you turned two memes down too
+        examples = [(sure.features(sure.facts(MEME), {}), 1)] * 40 + \
+            [(sure.features(sure.facts(NAME), {}), 0)] * 40 + \
+            [(sure.features(sure.facts(MEME), {}), 0)] * 2  # you turned two memes down too
         weights = sure.train(examples)
         self.assertEqual(len(weights), len(sure.NAMES))
-        meme = sure._chance(weights, sure.features(sure.facts(MEME)))
-        name = sure._chance(weights, sure.features(sure.facts(NAME)))
+        meme = sure._chance(weights, sure.features(sure.facts(MEME), {}))
+        name = sure._chance(weights, sure.features(sure.facts(NAME), {}))
         self.assertGreater(meme, 0.85)
         self.assertLess(name, 0.1)
+
+    def test_it_reads_the_judges_words_for_what_you_add_and_turn_down(self):
+        # the judge calls them all memes; its reasons tell which ones you add
+        said = lambda why: sure.facts(dict(MEME, meaning="", why=why))
+        found = [(f"lol:梗{n}", said(f"第{n}个，带调侃意味"), 1) for n in range(30)] + \
+            [(f"lol:加油{n}", said(f"第{n}个，只是普通的加油"), 0) for n in range(30)]
+        weights, table = sure.learn(found)
+        chance = lambda why: sure._chance(weights, sure.features(said(why), table))
+        self.assertGreater(chance("大家在调侃他"), 0.8)
+        self.assertLess(chance("普通的口号"), 0.2)
+        self.assertGreater(table["调侃"], 0)
+        self.assertLess(table["普通"], 0)
+        self.assertEqual(sure.leaning("", table), 0)
+        self.assertEqual(sure.leaning("xyz", table), 0)
+        rare = [("lol:一", said("罕见"), 1), ("lol:二", said("罕见"), 1)]
+        self.assertNotIn("罕见", sure.leanings(found + rare))  # in fewer than SEEN phrases
+        self.assertIn("罕见", sure.leanings(found + rare + [("lol:三", said("罕见"), 0)]))
+        record_ = record("lol:阿一古", exam.ADD, dict(MEME, why="大家在调侃他"))
+        self.assertEqual(sure.of_record(record_)["words"], "大家在调侃他\na meme")
+
+    def test_words_that_say_nothing_about_your_decisions_arent_trusted(self):
+        # each reason has words of its own and some others share by chance: read by a table
+        # that knows the phrase they lean to your decision, by one that doesn't they don't
+        rnd = random.Random(1)
+        words = [chr(0x4e00 + n) for n in range(120)]
+        found = [(f"lol:说法{n}", sure.facts(dict(MEME, why="".join(rnd.sample(words, 12)))),
+                  rnd.randrange(2)) for n in range(200)]
+        table = sure.leanings(found)
+        knows = [(sure.leaning(fact["words"], table), label) for _, fact, label in found]
+        self.assertGreater(sum((lean > 0) == bool(label) for lean, label in knows), 140)
+        where = sure.NAMES.index("the judge's words")
+        naive = sure.train([(sure.features(fact, table), label) for _, fact, label in found])
+        weights, _ = sure.learn(found)
+        self.assertGreater(naive[where], 3)
+        self.assertLess(weights[where], 1)
 
     def test_it_decides_only_as_far_as_it_was_right_on_enough_phrases(self):
         adds = [(0.99 - n / 1000, 0, exam.ADD) for n in range(40)]
@@ -195,8 +231,8 @@ class BuildTest(unittest.TestCase):
         scored = sure.checked(found)
         self.assertEqual({game: len(seen) for game, seen in scored.items()},
                          {"lol": 81, "valorant": 1})
-        seen_it = sure._chance(sure.train([(sure.features(fact), label)
-                                           for _, fact, label in found]), sure.features(odd))
+        weights, table = sure.learn(found)
+        seen_it = sure._chance(weights, sure.features(odd, table))
         (chance, fact, decision), = scored["valorant"]
         self.assertEqual((fact, decision), (odd, exam.ADD))
         self.assertLess(chance, seen_it - 0.1)  # neither of the two taught it the other

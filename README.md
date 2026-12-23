@@ -791,9 +791,11 @@ empty again. Click **完成** when you're done. The bot then:
 
 Once it has learned from enough of your decisions, the bot decides the rows it is sure of
 by itself: they are apart, folded under the table (机器人自己定了的 N 个), each with what it
-decided and how likely it thinks you would decide the same. Leave one and 完成 learns it as
-the bot decided, marked as the bot's; choose a Decision and yours goes. A tenth of the rows
-it is sure of stay in the table as spot checks, without what it would decide.
+decided and how likely it thinks you would decide the same. It goes by what the model said
+about the phrase, also by the words of its reason: which of them come with what you add, and
+which with what you turn down. Leave one and 完成 learns it as the bot decided, marked as the
+bot's; choose a Decision and yours goes. A tenth of the rows it is sure of stay in the table
+as spot checks, without what it would decide.
 
 When no model can merge your notes (no internet and no Ollama), it learns nothing and says
 so; your choices stay saved, so click 完成 again later. The page is served by the bot on this
@@ -858,7 +860,9 @@ py -m memelearner sure              # which rows the bot may decide by itself, a
   A 9B model in 16 bits needs about 22 GB: on a 16 GB card Unsloth's Block Swap keeps the
   layers that don't fit in system memory. `finetune-test.bat` does it all on Windows. It
   rehearses every step with a small untrained model first (a few minutes), and a run that
-  stopped goes on from there the next time.
+  stopped goes on from there the next time. The first round (2026-12-23) learned to say
+  "meme" more often, not to tell memes apart better than deepseek-flash, so the bot doesn't
+  use these models.
 
 ## When and how memes are said
 
