@@ -23,6 +23,10 @@ pairs Triton with PyTorch as triton-windows' README has it (with --uv it install
 Triton that goes), runs a small kernel in a Python of its own so what the C compiler says
 lands in the log, and, if it fails, shows TinyCC's own words on small files and tries the
 other C compilers the PC has: Microsoft's, gcc, clang (train then builds with that one too).
+Python 3.13.4 from python.org's Windows installer came with the free-threaded Python's
+headers by mistake (gh-135151, put right in 3.13.5), so nothing in C builds against it:
+the helper is then built with a corrected copy of them (right_headers), and your Python
+stays as it is.
 
 Memory: LoRA on the model in 16 bits, as Unsloth advises for Qwen3.5 (in 4 bits it loses
 more than usual). The 4B model needs about 10 GB; the 9B one about 22 GB, more than a
@@ -67,7 +71,7 @@ MEMORY_HELP = (
     "holds: ollama ps, then ollama stop NAME) and run it again; or run it with --bits 8 "
     "(about half the memory).")
 COMPILER = "c-compiler.txt"  # in --work: the C compiler Triton works with, when not TinyCC
-TCC_VARIABLES = ("C_INCLUDE_PATH", "CPATH", "LIBRARY_PATH")  # folders TinyCC adds to its own
+HEADERS = "python-include"  # in --work: Python's C headers put right, when its own are wrong
 
 
 # -- what it prints ---------------------------------------------------------------------------
@@ -340,13 +344,63 @@ def _show(said, limit=400):
         print(f"    ... ({len(lines) - limit} more lines)")
 
 
-def triton_works(work, env=None):
+# The line of pyconfig.h that turns on the free-threaded Python's code, not commented out: in
+# the usual Python's headers it is only in python.org's Windows installer of 3.13.4, by mistake.
+FREE_THREADED = re.compile(r"^[ \t]*#[ \t]*define[ \t]+Py_GIL_DISABLED\b.*$", re.MULTILINE)
+
+
+def right_headers(work, include=None):
+    """A folder of Python's C headers that go with this Python: "" when its own do, else a
+    copy of them in work, put right (FREE_THREADED). With the wrong ones C code asks for
+    functions this Python doesn't have (_Py_DecRefShared), and no compiler can link it.
+    include: Python's headers (default: this Python's)."""
+    import sysconfig
+    include = include or sysconfig.get_paths()["include"]
+    config = os.path.join(include, "pyconfig.h")
+    if sysconfig.get_config_var("Py_GIL_DISABLED") or not os.path.exists(config):
+        return ""  # a free-threaded Python: they are right for it
+    with open(config, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    if not FREE_THREADED.search(text):
+        return ""
+    copy = os.path.join(work, HEADERS)
+    shutil.copytree(include, copy, dirs_exist_ok=True)
+    with open(os.path.join(copy, "pyconfig.h"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(FREE_THREADED.sub("", text))
+    return copy
+
+
+def mend_build(headers=""):
+    """Have Triton, in this Python, run its C compiler with these headers before the ones it
+    finds itself (right_headers()), and with plain paths: gcc can't read the \\\\?\\ ones
+    Triton gives. What it builds goes into Triton's cache, where it is found from then on."""
+    from triton.runtime import build
+    command_of = build._cc_cmd
+
+    def plain(path):
+        return path[4:] if path.startswith("\\\\?\\") and path[5:6] == ":" else path
+
+    def mended(cc, src, out, include_dirs, *rest):
+        found = ([headers] if headers else []) + list(include_dirs)
+        return command_of(cc, plain(src), plain(out), found, *rest)
+    build._cc_cmd = mended
+
+
+def triton_test(headers=""):
+    """TRITON_TEST with Triton's build mended (mend_build()), after torch is loaded: on
+    Windows PyTorch's DLLs are best loaded before others."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    return (f"import sys\n\nimport torch\n\nsys.path.insert(0, {tools!r})\nimport finetune\n\n"
+            f"finetune.mend_build({headers!r})\n\n{TRITON_TEST}")
+
+
+def triton_works(work, env=None, headers=""):
     """Run TRITON_TEST in a Python of its own, so what Triton's C compiler prints is caught
-    too (Triton runs it without catching its output). env: variables to add, as CC.
-    (worked, all it printed)."""
+    too (Triton runs it without catching its output). env: variables to add, as CC; headers:
+    right_headers()'s. (worked, all it printed)."""
     path = os.path.join(work, "triton-test.py")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(TRITON_TEST)
+        f.write(triton_test(headers))
     env = dict(os.environ, PYTHONIOENCODING="utf-8", **(env or {}))
     try:
         done = subprocess.run([sys.executable, path], cwd=work, env=env, capture_output=True,
@@ -354,13 +408,6 @@ def triton_works(work, env=None):
     except subprocess.TimeoutExpired:
         return False, "It didn't finish in 15 minutes."
     return done.returncode == 0, (done.stdout + done.stderr).strip()
-
-
-def forget_compiler_folders():
-    """Take TCC_VARIABLES out of the environment, for this Python and what it starts. Another
-    C compiler's setup (MinGW's, say) may have set them, and TinyCC searches those folders
-    before its own headers, so it would read headers it can't. {name: what it was}."""
-    return {name: os.environ.pop(name) for name in TCC_VARIABLES if name in os.environ}
 
 
 def other_compilers():
@@ -397,9 +444,10 @@ PY_C = ("#define PY_SSIZE_T_CLEAN\n#include <Python.h>\n"
         "int ok(void) { return Py_IsInitialized(); }\n")
 
 
-def compiler_report(work):
+def compiler_report(work, headers=""):
     """Run TinyCC (the C compiler Triton brings) on small files in work/cc-test and print
-    all it says, to see which part fails: TinyCC itself, Python's headers, or Triton's file."""
+    all it says, to see which part fails: TinyCC itself, Python's headers (headers:
+    right_headers()'s, used instead of its own), or Triton's file."""
     import sysconfig
     from importlib.util import find_spec
     spec = find_spec("triton")
@@ -408,7 +456,7 @@ def compiler_report(work):
         return
     base = os.path.dirname(spec.origin)
     tcc = os.path.join(base, "runtime", "tcc", "tcc.exe")
-    include = sysconfig.get_paths()["include"]
+    include = headers or sysconfig.get_paths()["include"]
     version = sysconfig.get_python_version().replace(".", "")
     homes = dict.fromkeys([sys.exec_prefix, sys.base_exec_prefix, os.path.dirname(sys.executable)])
     libs = [os.path.join(home, "libs") for home in homes
@@ -483,22 +531,24 @@ def triton_ready(args):
         os.remove(chosen)  # decided again below
     print(f"Triton {_installed('triton-windows', 'triton')}; temporary files go to "
           f"{tempfile.gettempdir()}")
-    for name, folders in forget_compiler_folders().items():
-        print(f"Left {name} out ({folders}): TinyCC would look there before its own headers.")
+    headers = right_headers(args.work)
+    if headers:
+        print(f"This Python's C headers are the free-threaded Python's, by mistake (python.org's "
+              f"installer of 3.13.4: gh-135151): building with a corrected copy, {headers}")
     print("Can Triton build and run a kernel on the GPU? Unsloth's speed-ups and Qwen3.5's "
           "attention need it ...")
-    worked, said = triton_works(args.work)
+    worked, said = triton_works(args.work, headers=headers)
     _show(said)
     if worked:
         return True
     print("It can't. What TinyCC, the C compiler Triton brings, says on small files:")
-    compiler_report(args.work)
+    compiler_report(args.work, headers)
     others = other_compilers()
     if not others:
         print("This PC has no other C compiler (Visual Studio's, gcc or clang) to try.")
     for whose, compiler in others:
         print(f"Trying another C compiler ({whose}): {compiler}")
-        worked, said = triton_works(args.work, {"CC": compiler})
+        worked, said = triton_works(args.work, {"CC": compiler}, headers)
         _show(said)
         if worked:
             with open(chosen, "w", encoding="utf-8") as f:
@@ -633,13 +683,14 @@ def train(args):
     name = args.name or f"memejudge-{args.size}"
     print(f"{len(lessons)} lessons from {args.lessons}; teaching {BASES[args.size]} for "
           f"{args.epochs} epochs, into Ollama as {name}")
-    forget_compiler_folders()  # as check did
-    chosen = os.path.join(args.work, COMPILER)
+    chosen, headers = os.path.join(args.work, COMPILER), right_headers(args.work)
     if not os.environ.get("CC") and os.path.exists(chosen):
         with open(chosen, encoding="utf-8") as f:
             os.environ["CC"] = f.read().strip()  # before Triton builds anything
         print(f"Triton builds with {os.environ['CC']} (check found TinyCC doesn't work here)")
     import torch
+    if headers or os.environ.get("CC"):
+        mend_build(headers)  # as check did; what it built should be in Triton's cache already
     model, tokenizer, text, template = _load(args)
     rows, left_out = tokenized(lessons, text, args.length, template)
     if not rows:

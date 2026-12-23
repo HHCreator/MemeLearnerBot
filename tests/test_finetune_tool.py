@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -147,16 +148,54 @@ class FinetuneToolTest(unittest.TestCase):
         self.assertIn("-lpython313", steps[3][1])
         self.assertTrue(compile(finetune.TRITON_TEST, "triton-test.py", "exec"))
 
-    def test_tinycc_doesnt_see_another_compilers_folders(self):
-        # TinyCC reads these before its own headers (tcc.c, set_environment)
-        with mock.patch.dict(os.environ, {"CPATH": "C:\\MinGW\\include", "KEPT": "yes"}):
-            os.environ.pop("C_INCLUDE_PATH", None)
-            os.environ.pop("LIBRARY_PATH", None)
-            self.assertEqual(finetune.forget_compiler_folders(),
-                             {"CPATH": "C:\\MinGW\\include"})
-            self.assertNotIn("CPATH", os.environ)
-            self.assertEqual(os.environ["KEPT"], "yes")
-            self.assertEqual(finetune.forget_compiler_folders(), {})
+    def headers(self, line):
+        """A folder of Python's headers whose pyconfig.h has this line."""
+        include = os.path.join(self.folder, "Include")
+        os.makedirs(os.path.join(include, "cpython"), exist_ok=True)
+        for name, said in (("Python.h", '#include "pyconfig.h"\n'), ("cpython/object.h", "\n"),
+                           ("pyconfig.h", f"#ifndef Py_GIL_DISABLED\n{line}\n#endif\n"
+                                          "#ifdef Py_GIL_DISABLED\n#endif\n")):
+            with open(os.path.join(include, name), "w", encoding="utf-8") as f:
+                f.write(said)
+        return include
+
+    def test_python_3134s_wrong_headers_are_put_right_in_a_copy(self):
+        # Hao's second run: python.org's 3.13.4 for Windows has the free-threaded Python's
+        # pyconfig.h (gh-135151), so TinyCC couldn't link Triton's helper (_Py_DecRefShared)
+        wrong = "#define Py_GIL_DISABLED 1"
+        include = self.headers(wrong)
+        with mock.patch("sysconfig.get_config_var", return_value=0):
+            copy = finetune.right_headers(self.folder, include)
+            self.assertEqual(copy, os.path.join(self.folder, finetune.HEADERS))
+            with open(os.path.join(copy, "pyconfig.h"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "#ifndef Py_GIL_DISABLED\n\n#endif\n"
+                                           "#ifdef Py_GIL_DISABLED\n#endif\n")
+            self.assertTrue(os.path.exists(os.path.join(copy, "cpython", "object.h")))
+            self.assertEqual(finetune.right_headers(self.folder, copy), "")  # it is right now
+            with open(os.path.join(include, "pyconfig.h"), encoding="utf-8") as f:
+                self.assertIn(wrong, f.read())  # Python's own stay as they are
+            # the headers every other Python has: the line is there, commented out
+            right = self.headers("/* #define Py_GIL_DISABLED 1 */")
+            self.assertEqual(finetune.right_headers(self.folder, right), "")
+            self.assertEqual(finetune.right_headers(self.folder, self.folder), "")  # none
+        with mock.patch("sysconfig.get_config_var", return_value=1):  # really free-threaded
+            self.assertEqual(finetune.right_headers(self.folder, self.headers(wrong)), "")
+
+    def test_triton_builds_with_those_headers_first_and_plain_paths(self):
+        build = types.SimpleNamespace(_cc_cmd=lambda *given: given)
+        fakes = {"triton": types.ModuleType("triton"),
+                 "triton.runtime": types.SimpleNamespace(build=build)}
+        given = ("tcc.exe", "\\\\?\\G:\\t\\driver.c", "\\\\?\\UNC\\pc\\x.pyd", ["nvidia"], ["libs"],
+                 ["cuda"], [], "c")
+        with mock.patch.dict("sys.modules", fakes):
+            finetune.mend_build("W\\python-include")
+        self.assertEqual(build._cc_cmd(*given),
+                         ("tcc.exe", "G:\\t\\driver.c", "\\\\?\\UNC\\pc\\x.pyd",
+                          ["W\\python-include", "nvidia"], ["libs"], ["cuda"], [], "c"))
+        script = finetune.triton_test("W\\python-include")
+        self.assertTrue(compile(script, "triton-test.py", "exec"))
+        self.assertLess(script.index("import torch"), script.index("import finetune"))
+        self.assertIn("finetune.mend_build('W\\\\python-include')", script)
 
     def test_it_tries_the_other_c_compilers_the_pc_has(self):
         with mock.patch.object(finetune, "msvc_compiler", return_value="V\\cl.exe"), \
