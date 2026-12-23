@@ -2,12 +2,15 @@
 how it lays a lesson out for the model, and the Modelfile it writes.
 No GPU, PyTorch, Unsloth or Ollama is needed: those parts run only on your PC."""
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import tempfile
 import types
 import unittest
+import urllib.error
 from unittest import mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -206,6 +209,143 @@ class FinetuneToolTest(unittest.TestCase):
         with mock.patch.object(finetune, "msvc_compiler", return_value=None), \
                 mock.patch.object(finetune.shutil, "which", return_value=None):
             self.assertEqual(finetune.other_compilers(), [])
+
+    def test_the_merged_model_gets_the_base_models_own_tokenizer_files(self):
+        # transformers 5 writes a tokenizer class that llama.cpp's converter doesn't know
+        base, merged = os.path.join(self.folder, "base"), os.path.join(self.folder, "merged")
+        for folder, name, said in ((base, "tokenizer_config.json", "Qwen2Tokenizer"),
+                                   (base, "vocab.json", "{}"), (base, "config.json", "base's"),
+                                   (merged, "tokenizer_config.json", "Qwen3_5Tokenizer"),
+                                   (merged, "config.json", "merged's")):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write(said)
+        self.assertEqual(finetune.own_tokenizer(base, merged),
+                         ["tokenizer_config.json", "vocab.json"])
+        for name, said in (("tokenizer_config.json", "Qwen2Tokenizer"),
+                           ("config.json", "merged's")):
+            with open(os.path.join(merged, name), encoding="utf-8") as f:
+                self.assertEqual(f.read(), said)
+
+    def run_train(self, lessons, works, base=None):
+        """train() with everything that needs a GPU, llama.cpp or Ollama played by stand-ins:
+        works says which of "teach", "gguf", "ollama" and "rehearse" go well. Returns its
+        exit code, what it did, and what it printed."""
+        did = []
+
+        def teach(args, base, lessons, folder, merged):
+            did.append("teach")
+            os.makedirs(merged, exist_ok=True)
+            return works.get("teach", True)
+
+        def convert(command, cwd=None, env=None):
+            did.append("gguf")
+            if works.get("gguf", True):
+                with open(command[command.index("--outfile") + 1], "w", encoding="utf-8"):
+                    pass
+            return 0 if works.get("gguf", True) else 1
+
+        def into_ollama(size, name, folder, gguf):
+            did.append("ollama")
+            return works.get("ollama", True)
+
+        def rehearse(args, lessons):
+            did.append("rehearse")
+            return works.get("rehearse", True)
+
+        printed = io.StringIO()
+        command = ["train", "--size", "4b", "--lessons", lessons, "--work", self.folder,
+                   "--llama-cpp", "llama.cpp", "--convert-python", "python"]
+        shown = types.SimpleNamespace(returncode=0)  # ollama show: the model is there
+        with mock.patch.multiple(finetune, start_log=lambda path: os.makedirs(
+                os.path.dirname(path), exist_ok=True), teach=teach, _stream=convert,
+                into_ollama=into_ollama, rehearse=rehearse,
+                try_model=lambda name, lesson, words=None: True), \
+                mock.patch.object(finetune.subprocess, "run", return_value=shown), \
+                contextlib.redirect_stdout(printed):
+            code = finetune.main(command + (["--base", base] if base else []))
+        return code, did, printed.getvalue()
+
+    def test_a_run_goes_on_from_where_the_last_one_stopped(self):
+        lessons = self.write([json.dumps(LESSON, ensure_ascii=False)])
+        merged = os.path.join(self.folder, "4b", "merged")
+        # a rehearsal that doesn't get through stops it before anything is taught
+        self.assertEqual(self.run_train(lessons, {"rehearse": False})[:2], (1, ["rehearse"]))
+        # the converter fails: the hours of teaching aren't lost
+        self.assertEqual(self.run_train(lessons, {"gguf": False})[:2],
+                         (1, ["rehearse", "teach", "gguf"]))
+        self.assertTrue(os.path.isdir(merged))
+        self.assertEqual(self.run_train(lessons, {"ollama": False})[:2], (1, ["gguf", "ollama"]))
+        self.assertFalse(os.path.exists(merged))
+        self.assertEqual(self.run_train(lessons, {})[:2], (0, ["ollama"]))
+        code, did, said = self.run_train(lessons, {})
+        self.assertEqual((code, did), (0, []))
+        self.assertIn("memejudge-4b is in Ollama already", said)
+        # other lessons are taught afresh; the rehearsal's small model isn't rehearsed
+        lessons = self.write([json.dumps(LESSON, ensure_ascii=False)] * 2)
+        self.assertEqual(self.run_train(lessons, {})[:2],
+                         (0, ["rehearse", "teach", "gguf", "ollama"]))
+        self.assertEqual(self.run_train(lessons, {}, base=self.folder)[:2],
+                         (0, ["teach", "gguf", "ollama"]))
+
+    def test_the_rehearsal_is_every_step_with_a_small_model_once_for_a_version(self):
+        args = types.SimpleNamespace(work=self.folder, size="9b", llama_cpp="llama.cpp",
+                                     convert_python="python", bits=16, length=8192)
+        lessons = [dict(LESSON, key=str(n), messages=LESSON["messages"][:2] + [
+            {"role": "assistant", "content": "x" * n}]) for n in range(1, 30)]
+        ran, codes = [], []
+
+        def stream(command, cwd=None, env=None):
+            ran.append(command[2:])
+            if "--lessons" in command:
+                taught = finetune.read_lessons(command[command.index("--lessons") + 1])
+                ran.append([lesson["key"] for lesson in taught])
+            return codes.pop(0)
+
+        def rehearse():
+            ran.clear()
+            with mock.patch.multiple(finetune, _stream=stream, _installed=lambda name: "1"), \
+                    mock.patch.object(finetune.subprocess, "run") as removed, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                return finetune.rehearse(args, lessons), removed.call_args_list
+
+        folder = os.path.join(self.folder, finetune.REHEARSAL)
+        codes[:] = [0, 1]
+        worked, removed = rehearse()
+        self.assertFalse(worked)
+        self.assertTrue(os.path.isdir(folder))  # kept, to see what went wrong
+        small = folder.replace(os.sep, "/") + "/Qwen3.5-9B"
+        self.assertEqual(ran[0], ["small", "--size", "9b", "--out", small])
+        self.assertEqual(ran[1][:7], ["train", "--size", "9b", "--base", small, "--name",
+                                      finetune.REHEARSAL_NAME])
+        self.assertEqual(ran[2], [str(n) for n in range(22, 30)])  # the longest: two steps
+        self.assertEqual(removed[0].args[0], ["ollama", "rm", finetune.REHEARSAL_NAME])
+        codes[:] = [0, 0]
+        self.assertTrue(rehearse()[0])
+        self.assertFalse(os.path.exists(folder))
+        self.assertTrue(rehearse()[0])
+        self.assertEqual(ran, [])  # it went well already with this tool and these versions
+        with mock.patch.object(finetune, "rehearsal_key", return_value="a newer Unsloth"):
+            codes[:] = [1]
+            self.assertFalse(rehearse()[0])
+
+    def test_the_first_question_only_asks_whether_ollama_can_run_the_model(self):
+        def answers(said, status=None):
+            def ask(path, body):
+                asked.append(body["options"])
+                if status:
+                    raise urllib.error.HTTPError(path, status, "", {}, io.BytesIO(said))
+                return {"message": {"content": said}}
+            asked = []
+            with mock.patch.object(finetune, "_ollama_json", side_effect=ask), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                return finetune.try_model("memejudge-4b", LESSON, words=16), asked
+
+        self.assertEqual(answers('{"kind": "meme"}'), (True, [dict(
+            finetune.JUDGE_OPTIONS, num_predict=16)]))
+        self.assertTrue(answers("{}")[0])  # a poor answer is for the exam to mark
+        self.assertTrue(answers(b"prediction aborted, token repeat limit reached", 500)[0])
+        self.assertFalse(answers(b"unable to load model", 500)[0])
 
 
 if __name__ == "__main__":

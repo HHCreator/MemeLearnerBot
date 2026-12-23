@@ -856,7 +856,9 @@ py -m memelearner sure              # which rows the bot may decide by itself, a
   GGUF file with llama.cpp's converter and puts it into Ollama as `memejudge-4b` or
   `memejudge-9b`, so `exam run --model memejudge-9b --part test` scores it like any model.
   A 9B model in 16 bits needs about 22 GB: on a 16 GB card Unsloth's Block Swap keeps the
-  layers that don't fit in system memory. `finetune-test.bat` does it all on Windows.
+  layers that don't fit in system memory. `finetune-test.bat` does it all on Windows. It
+  rehearses every step with a small untrained model first (a few minutes), and a run that
+  stopped goes on from there the next time.
 
 ## When and how memes are said
 

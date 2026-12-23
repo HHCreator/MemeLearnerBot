@@ -16,6 +16,12 @@ pins its own versions). Ollama's qwen3.5 of the same size gives the chat templat
 A lesson is asked exactly as the judge asks (the judge's instructions with your rules, then
 the question) with thinking off, as the judge asks it; the model learns only the answer.
 
+Before the first long training it rehearses (rehearse): every step once, from teaching to a
+question in Ollama, with an untrained model of the same width but 4 layers deep, so a step
+that doesn't work on this PC shows in minutes, not after hours. And a run goes on from
+where the last one stopped (taught.json): what was taught isn't taught again because the
+GGUF file or Ollama failed; a model already in Ollama with these lessons is left alone.
+
 Triton: Unsloth's speed-ups and Qwen3.5's linear attention are Triton kernels, and Triton
 builds a small C helper the first time, with the TinyCC it brings (or with Microsoft's C
 compiler, CC). check makes sure that works before anything is downloaded for training: it
@@ -37,11 +43,13 @@ system memory and each is brought to the GPU just before it is needed. Slower th
 model that fits, much faster than the spill. --bits 8 roughly halves the memory instead.
 
 Writes in DIR/<size>/: lora/ (what was learned: small), memejudge-<size>-q8_0.gguf (the
-model with it, for Ollama), Modelfile, and train-log.txt (all it printed).
+model with it, for Ollama), Modelfile, taught.json (how far it got, with which lessons) and
+train-log.txt (all it printed).
 """
 
 import argparse
 import gc
+import hashlib
 import json
 import os
 import re
@@ -72,6 +80,14 @@ MEMORY_HELP = (
     "(about half the memory).")
 COMPILER = "c-compiler.txt"  # in --work: the C compiler Triton works with, when not TinyCC
 HEADERS = "python-include"  # in --work: Python's C headers put right, when its own are wrong
+PROGRESS = "taught.json"  # in --work/<size>: how far it got, and with which lessons
+REHEARSAL = "rehearsal"  # in --work: the rehearsal's folder, gone again when all worked
+REHEARSED = "rehearsed.txt"  # in --work: the tool and versions the rehearsal went well with
+REHEARSAL_NAME = "memejudge-rehearsal"  # the rehearsal's model in Ollama, removed after it
+REHEARSAL_LAYERS = 4  # three of Qwen3.5's four layers are linear attention, the fourth full
+SMALL_FILES = ["*.json", "*.txt", "*.jinja"]  # a model's files on Hugging Face but its weights
+TOKENIZER_FILES = ["tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt",
+                   "special_tokens_map.json", "added_tokens.json", "chat_template.jinja"]
 
 
 # -- what it prints ---------------------------------------------------------------------------
@@ -121,10 +137,10 @@ def clock(seconds):
     return f"{seconds // 3600} h {seconds % 3600 // 60:02d} min"
 
 
-def _stream(command, cwd=None):
+def _stream(command, cwd=None, env=None):
     """Run a command, printing what it prints as it goes; its exit code."""
     print("> " + " ".join(f'"{part}"' if " " in part else part for part in command))
-    process = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE,
+    process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                errors="replace")
     for line in process.stdout:
@@ -225,11 +241,14 @@ def _ollama_json(path, body=None, timeout=600):
         return json.loads(response.read().decode("utf-8"))
 
 
-def try_model(name, lesson):
-    """Ask the new model one lesson's question the way the judge does; print the answer.
-    Whether it answered with JSON that has a kind."""
+def try_model(name, lesson, words=None):
+    """Ask the new model one lesson's question the way the judge does (words: at most that
+    many tokens of answer) and print the answer. Whether Ollama can run it: how good its
+    answers are is for the exam to say."""
     body = {"model": name, "messages": lesson["messages"][:2], "stream": False,
-            "format": "json", "think": False, "options": JUDGE_OPTIONS}
+            "format": "json", "think": False, "options": dict(JUDGE_OPTIONS)}
+    if words:
+        body["options"]["num_predict"] = words
     started = time.monotonic()
     reply = None
     while reply is None:
@@ -237,6 +256,9 @@ def try_model(name, lesson):
             reply = _ollama_json("/api/chat", body)
         except urllib.error.HTTPError as error:
             said = error.read().decode("utf-8", "replace")
+            if "repeat limit" in said:  # it ran, and went round in circles, as any may do once
+                print(f"{name} repeated itself on this one; the judge asks such a question again.")
+                return True
             if "think" not in said or "think" not in body:
                 print(f"Ollama couldn't run {name}: {said}")
                 return False
@@ -247,10 +269,7 @@ def try_model(name, lesson):
     text = (reply.get("message") or {}).get("content", "")
     print(f"{name} answered in {clock(time.monotonic() - started)}: {text[:300]}")
     print(f"(the lesson's answer: {lesson['messages'][2]['content'][:300]})")
-    try:
-        return "kind" in json.loads(text)
-    except ValueError:
-        return False
+    return True
 
 
 def into_ollama(size, name, folder, gguf):
@@ -609,10 +628,57 @@ def check(args):
 
 # -- train ------------------------------------------------------------------------------------
 
-def _load(args):
+def base_files(base):
+    """The folder with a model's small files (its config and tokenizer, not its weights),
+    from Hugging Face the first time; base may be a folder already."""
+    if os.path.isdir(base):
+        return base
+    from huggingface_hub import snapshot_download
+    return snapshot_download(base, allow_patterns=SMALL_FILES)
+
+
+def own_tokenizer(base, merged):
+    """Put the base model's own tokenizer files into the merged model's folder. Teaching
+    doesn't change the tokenizer, but transformers 5, which teaches, writes it with classes
+    of its own (Qwen3_5Tokenizer), and the older transformers that llama.cpp's converter
+    pins stops at those. The names of the files it put there."""
+    source, put = base_files(base), []
+    for name in TOKENIZER_FILES:
+        if os.path.isfile(os.path.join(source, name)):
+            shutil.copyfile(os.path.join(source, name), os.path.join(merged, name))
+            put.append(name)
+    return put
+
+
+def small_copy(base, folder):
+    """A model like base in folder, for the rehearsal: as wide, but REHEARSAL_LAYERS deep and
+    with random weights, and with base's tokenizer files."""
+    import torch
+    import transformers
+    source = base_files(base)
+    config = transformers.AutoConfig.from_pretrained(source)
+    text = getattr(config, "text_config", config)
+    text.num_hidden_layers = min(REHEARSAL_LAYERS, text.num_hidden_layers)
+    if getattr(text, "layer_types", None):
+        text.layer_types = text.layer_types[:text.num_hidden_layers]
+    if getattr(config, "vision_config", None):
+        config.vision_config.depth = 1  # not taught: only there
+    torch.manual_seed(3407)
+    model = transformers.AutoModelForImageTextToText.from_config(config, dtype=torch.bfloat16)
+    model.save_pretrained(folder)
+    for name in os.listdir(source):
+        path = os.path.join(source, name)
+        if os.path.isfile(path) and name.endswith((".json", ".txt", ".jinja")) \
+                and name not in ("config.json", "model.safetensors.index.json"):
+            shutil.copyfile(path, os.path.join(folder, name))
+    print(f"A small {base}: {text.num_hidden_layers} layers, "
+          f"{sum(p.numel() for p in model.parameters()) / 1e9:.1f} billion random weights")
+
+
+def _load(args, base):
     from unsloth import FastLanguageModel
     import torch
-    print(f"Loading {BASES[args.size]} in {args.bits} bits (downloaded the first time) ...")
+    print(f"Loading {base} in {args.bits} bits (downloaded the first time) ...")
     options = {"load_in_4bit": args.bits == 4, "load_in_16bit": args.bits == 16}
     if args.bits == 8:
         options["load_in_8bit"] = True  # Block Swap doesn't take 8 bits: all on the GPU
@@ -620,8 +686,7 @@ def _load(args):
         options["offload_layers"] = "auto"  # what doesn't fit: Block Swap, not Windows' spill
     try:
         model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=BASES[args.size], max_seq_length=args.length, full_finetuning=False,
-            **options)
+            model_name=base, max_seq_length=args.length, full_finetuning=False, **options)
     except torch.cuda.OutOfMemoryError:
         print(MEMORY_HELP)
         raise
@@ -673,29 +738,19 @@ def _trainer(model, text, rows, folder, args):
         callbacks=[Progress()])
 
 
-def train(args):
-    """Teach the model the lessons, then make the GGUF file and the Ollama model. Its exit
-    code."""
-    folder = os.path.join(args.work, args.size)
-    start_log(os.path.join(folder, "train-log.txt"))
+def teach(args, base, lessons, folder, merged):
+    """Teach base the lessons on the GPU: what it learned goes to lora/, the model with it to
+    merged/. Whether there was anything to teach."""
     started = time.monotonic()
-    lessons = read_lessons(args.lessons)
-    name = args.name or f"memejudge-{args.size}"
-    print(f"{len(lessons)} lessons from {args.lessons}; teaching {BASES[args.size]} for "
-          f"{args.epochs} epochs, into Ollama as {name}")
-    chosen, headers = os.path.join(args.work, COMPILER), right_headers(args.work)
-    if not os.environ.get("CC") and os.path.exists(chosen):
-        with open(chosen, encoding="utf-8") as f:
-            os.environ["CC"] = f.read().strip()  # before Triton builds anything
-        print(f"Triton builds with {os.environ['CC']} (check found TinyCC doesn't work here)")
+    headers = right_headers(args.work)
     import torch
     if headers or os.environ.get("CC"):
         mend_build(headers)  # as check did; what it built should be in Triton's cache already
-    model, tokenizer, text, template = _load(args)
+    model, tokenizer, text, template = _load(args, base)
     rows, left_out = tokenized(lessons, text, args.length, template)
     if not rows:
         print(f"Every lesson is longer than {args.length} tokens: give a larger --length.")
-        return 1
+        return False
     sizes = sorted(len(row["input_ids"]) for row in rows)
     print(f"Lessons of {sizes[0]} to {sizes[-1]} tokens (half under {sizes[len(sizes) // 2]})"
           + (f"; {left_out} longer than {args.length} left out" if left_out else ""))
@@ -709,30 +764,145 @@ def train(args):
         raise
     print(f"Taught in {clock(time.monotonic() - started)}; "
           f"{torch.cuda.max_memory_reserved() / 2**30:.1f} GB used at most")
-    lora, merged = os.path.join(folder, "lora"), os.path.join(folder, "merged")
+    lora = os.path.join(folder, "lora")
     model.save_pretrained(lora)
     tokenizer.save_pretrained(lora)
     print(f"What it learned: {lora}")
     print("Putting it into the model (16 bits) ...")
+    shutil.rmtree(merged, ignore_errors=True)  # an earlier run's, with other lessons
     model.save_pretrained_merged(merged, tokenizer, save_method="merged_16bit")
+    print(f"With the base model's own {', '.join(own_tokenizer(base, merged))}")
     del trainer, model
     gc.collect()
     torch.cuda.empty_cache()
-    gguf = f"{name}-q8_0.gguf"
-    print("Making the GGUF file for Ollama (8 bits) ...")
-    if _stream([args.convert_python, os.path.join(args.llama_cpp, "convert_hf_to_gguf.py"),
-                merged, "--outfile", os.path.join(folder, gguf), "--outtype", "q8_0"]) != 0:
-        print(f"llama.cpp's converter failed (above); the merged model is kept in {merged}")
-        return 1
-    shutil.rmtree(merged, ignore_errors=True)  # made again from lora/ and the base if wanted
+    return True
+
+
+def lessons_key(args, base):
+    """What a taught model depends on: the lessons, the base model and the settings."""
+    with open(args.lessons, "rb") as f:
+        lessons = hashlib.sha256(f.read()).hexdigest()
+    return [lessons, base, args.epochs, args.bits, args.length, RANK, RATE, BATCH]
+
+
+def got_to(folder, made, key):
+    """Keep how far this run got: made is "merged", "gguf" or "ollama"."""
+    with open(os.path.join(folder, PROGRESS), "w", encoding="utf-8") as f:
+        json.dump({"made": made, "key": key}, f)
+
+
+def reached(folder, key, name, merged, gguf):
+    """How far an earlier run got with the same lessons and settings: "ollama" (all done),
+    "gguf", "merged", or "" (teach it)."""
+    try:
+        with open(os.path.join(folder, PROGRESS), encoding="utf-8") as f:
+            kept = json.load(f)
+        made = kept["made"] if kept["key"] == key else ""
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+    if made == "ollama" and subprocess.run(["ollama", "show", name],
+                                           capture_output=True).returncode == 0:
+        return "ollama"
+    if made in ("ollama", "gguf") and os.path.isfile(gguf):
+        return "gguf"
+    return "merged" if made == "merged" and os.path.isdir(merged) else ""
+
+
+def rehearsal_key():
+    """What a rehearsal is good for: this tool as it is, and the versions it runs with."""
+    with open(os.path.abspath(__file__), "rb") as f:
+        tool = hashlib.sha256(f.read()).hexdigest()
+    names = ("torch", "unsloth", "unsloth-zoo", "transformers", "triton-windows")
+    return " ".join([tool, *(f"{name}={_installed(name)}" for name in names)])
+
+
+def rehearse(args, lessons):
+    """Whether every step works on this PC, tried with a small copy of the model and the
+    longest few lessons, each step in a Python of its own as train does it. Once for a
+    version of this tool and of what it runs with (REHEARSED)."""
+    done, key = os.path.join(args.work, REHEARSED), rehearsal_key()
+    if os.path.exists(done):
+        with open(done, encoding="utf-8") as f:
+            if f.read() == key:
+                return True
+    print("First a rehearsal: every step once, with a small untrained model of the same width "
+          "(a few minutes), so what doesn't work here shows now and not after hours ...")
+    folder, started = os.path.join(args.work, REHEARSAL), time.monotonic()
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, exist_ok=True)
+    few = sorted(lessons, key=lambda one: sum(len(m["content"]) for m in one["messages"]))
+    with open(os.path.join(folder, "lessons.jsonl"), "w", encoding="utf-8") as f:
+        for lesson in few[-2 * BATCH:]:  # two steps
+            f.write(json.dumps(lesson, ensure_ascii=False) + "\n")
+    # its name and forward slashes as on Hugging Face, for whatever looks at a model's name
+    small = "/".join([folder.replace(os.sep, "/"), os.path.basename(BASES[args.size])])
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    me = [sys.executable, os.path.abspath(__file__)]
+    worked = _stream([*me, "small", "--size", args.size, "--out", small], env=env) == 0 and \
+        _stream([*me, "train", "--size", args.size, "--base", small, "--name", REHEARSAL_NAME,
+                 "--lessons", f.name, "--work", folder, "--llama-cpp", args.llama_cpp,
+                 "--convert-python", args.convert_python, "--epochs", "1",
+                 "--bits", str(args.bits), "--length", str(args.length)], env=env) == 0
+    subprocess.run(["ollama", "rm", REHEARSAL_NAME], capture_output=True)
+    if not worked:
+        print(f"The rehearsal didn't get through (above, after "
+              f"{clock(time.monotonic() - started)}), so the long training didn't start.")
+        return False
+    shutil.rmtree(folder, ignore_errors=True)
+    with open(done, "w", encoding="utf-8") as f:
+        f.write(key)
+    print(f"The rehearsal went well ({clock(time.monotonic() - started)}): now the real one.")
+    return True
+
+
+def train(args):
+    """Teach the model the lessons, then make the GGUF file and the Ollama model, from where
+    an earlier run with the same lessons stopped. Its exit code."""
+    folder, base = os.path.join(args.work, args.size), args.base or BASES[args.size]
+    start_log(os.path.join(folder, "train-log.txt"))
+    started = time.monotonic()
+    chosen = os.path.join(args.work, COMPILER)
+    if not os.environ.get("CC") and os.path.exists(chosen):
+        with open(chosen, encoding="utf-8") as f:
+            os.environ["CC"] = f.read().strip()  # before Triton builds anything
+        print(f"Triton builds with {os.environ['CC']} (check found TinyCC doesn't work here)")
+    lessons = read_lessons(args.lessons)
+    name = args.name or f"memejudge-{args.size}"
+    merged, gguf = os.path.join(folder, "merged"), os.path.join(folder, f"{name}-q8_0.gguf")
+    key = lessons_key(args, base)
+    made = reached(folder, key, name, merged, gguf)
+    if made == "ollama":
+        print(f"{name} is in Ollama already, taught these {len(lessons)} lessons "
+              f"(to teach it again, delete {os.path.join(folder, PROGRESS)}).")
+        return 0
+    if made:
+        print(f"An earlier run taught {name} these {len(lessons)} lessons: going on from there.")
+    else:
+        if not args.base and not rehearse(args, lessons):
+            return 1
+        print(f"{len(lessons)} lessons from {args.lessons}; teaching {base} for "
+              f"{args.epochs} epochs, into Ollama as {name}")
+        if not teach(args, base, lessons, folder, merged):
+            return 1
+        got_to(folder, "merged", key)
+    if made != "gguf":
+        print("Making the GGUF file for Ollama (8 bits) ...")
+        # --no-mtp: without the layer that guesses tokens ahead, which wasn't taught
+        if _stream([args.convert_python, os.path.join(args.llama_cpp, "convert_hf_to_gguf.py"),
+                    merged, "--outfile", gguf, "--outtype", "q8_0", "--no-mtp"]) != 0:
+            print(f"llama.cpp's converter failed (above); the merged model is kept in {merged}")
+            return 1
+        got_to(folder, "gguf", key)
+        shutil.rmtree(merged, ignore_errors=True)  # made again from lora/ and the base if wanted
     print(f"Into Ollama as {name} ...")
-    if not into_ollama(args.size, name, folder, gguf):
+    if not into_ollama(args.size, name, folder, os.path.basename(gguf)):
         print(f"ollama create failed (above). An Ollama older than the GGUF's model may not "
-              f"load it: update Ollama, then run this again. The file: {os.path.join(folder, gguf)}")
+              f"load it: update Ollama, then run this again. The file: {gguf}")
         return 1
-    if not try_model(name, lessons[0]):
-        print(f"{name} is in Ollama but didn't answer with the judge's JSON (above).")
+    if not try_model(name, lessons[0], words=16 if args.base else None):
+        print(f"{name} is in Ollama but doesn't run there (above).")
         return 1
+    got_to(folder, "ollama", key)
     print(f"Done in {clock(time.monotonic() - started)}: {name} is in Ollama.")
     return 0
 
@@ -751,12 +921,20 @@ def main(argv=None):
     teaching.add_argument("--convert-python", required=True,
                           help="the Python llama.cpp's converter runs in")
     teaching.add_argument("--name", help="the Ollama model (default memejudge-<size>)")
+    teaching.add_argument("--base", help="a folder with the model to teach (the rehearsal's "
+                                         "small one), not the one from Hugging Face")
     teaching.add_argument("--epochs", type=float, default=EPOCHS)
     teaching.add_argument("--bits", type=int, choices=(16, 8, 4), default=16,
                           help="the base model's bits while learning (default 16)")
     teaching.add_argument("--length", type=int, default=LENGTH,
                           help="the most tokens a lesson may have")
+    small = sub.add_parser("small", help="make the rehearsal's small model")
+    small.add_argument("--size", choices=sorted(BASES), required=True)
+    small.add_argument("--out", required=True, help="the folder it goes to")
     args = parser.parse_args(argv)
+    if args.action == "small":
+        small_copy(BASES[args.size], args.out)
+        return 0
     os.makedirs(args.work, exist_ok=True)
     return check(args) if args.action == "check" else train(args)
 
