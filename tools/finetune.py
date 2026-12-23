@@ -22,6 +22,12 @@ that doesn't work on this PC shows in minutes, not after hours. And a run goes o
 where the last one stopped (taught.json): what was taught isn't taught again because the
 GGUF file or Ollama failed; a model already in Ollama with these lessons is left alone.
 
+Teaching runs in a Python of its own (teach), so that its memory is free again before what
+was learned is put into the model. That is done from file to file (merge), one weight at a
+time. Unsloth's own way does it in the Python that just taught, with the model still
+loaded, and for the 9B model that was more than Windows would give on a PC with 32 GB of
+memory ("The paging file is too small for this operation to complete").
+
 Triton: Unsloth's speed-ups and Qwen3.5's linear attention are Triton kernels, and Triton
 builds a small C helper the first time, with the TinyCC it brings (or with Microsoft's C
 compiler, CC). check makes sure that works before anything is downloaded for training: it
@@ -48,7 +54,6 @@ train-log.txt (all it printed).
 """
 
 import argparse
-import gc
 import hashlib
 import json
 import os
@@ -87,8 +92,7 @@ REHEARSED = "rehearsed.txt"  # in --work: the tool and versions the rehearsal we
 REHEARSAL_NAME = "memejudge-rehearsal"  # the rehearsal's model in Ollama, removed after it
 REHEARSAL_LAYERS = 4  # three of Qwen3.5's four layers are linear attention, the fourth full
 SMALL_FILES = ["*.json", "*.txt", "*.jinja"]  # a model's files on Hugging Face but its weights
-TOKENIZER_FILES = ["tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt",
-                   "special_tokens_map.json", "added_tokens.json", "chat_template.jinja"]
+LEARNED = "adapter_model.safetensors"  # in lora/: what was learned
 
 
 # -- what it prints ---------------------------------------------------------------------------
@@ -647,26 +651,17 @@ def check(args):
 
 # -- train ------------------------------------------------------------------------------------
 
-def base_files(base):
-    """The folder with a model's small files (its config and tokenizer, not its weights),
-    from Hugging Face the first time; base may be a folder already."""
+def base_files(base, weights=False):
+    """The folder with a model's small files (its config and tokenizer), from Hugging Face the
+    first time; base may be a folder already. weights: with its weights, as this PC has them
+    since the model was taught on them."""
     if os.path.isdir(base):
         return base
     from huggingface_hub import snapshot_download
+    if weights:
+        return snapshot_download(base, allow_patterns=[*SMALL_FILES, "*.safetensors"],
+                                 local_files_only=True)
     return snapshot_download(base, allow_patterns=SMALL_FILES)
-
-
-def own_tokenizer(base, merged):
-    """Put the base model's own tokenizer files into the merged model's folder. Teaching
-    doesn't change the tokenizer, but transformers 5, which teaches, writes it with classes
-    of its own (Qwen3_5Tokenizer), and the older transformers that llama.cpp's converter
-    pins stops at those. The names of the files it put there."""
-    source, put = base_files(base), []
-    for name in TOKENIZER_FILES:
-        if os.path.isfile(os.path.join(source, name)):
-            shutil.copyfile(os.path.join(source, name), os.path.join(merged, name))
-            put.append(name)
-    return put
 
 
 def small_copy(base, folder):
@@ -690,6 +685,16 @@ def small_copy(base, folder):
         if os.path.isfile(path) and name.endswith((".json", ".txt", ".jinja")) \
                 and name not in ("config.json", "model.safetensors.index.json"):
             shutil.copyfile(path, os.path.join(folder, name))
+    with open(os.path.join(source, "config.json"), encoding="utf-8") as f:
+        own = json.load(f)  # as base writes it: what the converter will read of the real one
+    texts = own.get("text_config", own)
+    texts["num_hidden_layers"] = text.num_hidden_layers
+    if texts.get("layer_types"):
+        texts["layer_types"] = texts["layer_types"][:text.num_hidden_layers]
+    if own.get("vision_config"):
+        own["vision_config"]["depth"] = 1
+    with open(os.path.join(folder, "config.json"), "w", encoding="utf-8") as f:
+        json.dump(own, f, indent=2)
     print(f"A small {base}: {text.num_hidden_layers} layers, "
           f"{sum(p.numel() for p in model.parameters()) / 1e9:.1f} billion random weights")
 
@@ -757,10 +762,12 @@ def _trainer(model, text, rows, folder, args):
         callbacks=[Progress()])
 
 
-def teach(args, base, lessons, folder, merged):
-    """Teach base the lessons on the GPU: what it learned goes to lora/, the model with it to
-    merged/. Whether there was anything to teach."""
+def teach(args):
+    """Teach the base model the lessons on the GPU; what it learned goes to lora/. Its exit
+    code: train runs it in a Python of its own, whose memory is free again when it is done."""
     started = time.monotonic()
+    folder, base = os.path.join(args.work, args.size), args.base or BASES[args.size]
+    lessons = read_lessons(args.lessons)
     headers = right_headers(args.work)
     import torch
     if headers or os.environ.get("CC"):
@@ -769,7 +776,7 @@ def teach(args, base, lessons, folder, merged):
     rows, left_out = tokenized(lessons, text, args.length, template)
     if not rows:
         print(f"Every lesson is longer than {args.length} tokens: give a larger --length.")
-        return False
+        return 1
     sizes = sorted(len(row["input_ids"]) for row in rows)
     print(f"Lessons of {sizes[0]} to {sizes[-1]} tokens (half under {sizes[len(sizes) // 2]})"
           + (f"; {left_out} longer than {args.length} left out" if left_out else ""))
@@ -787,14 +794,103 @@ def teach(args, base, lessons, folder, merged):
     model.save_pretrained(lora)
     tokenizer.save_pretrained(lora)
     print(f"What it learned: {lora}")
-    print("Putting it into the model (16 bits) ...")
+    return 0
+
+
+def _parts(path):
+    """What a safetensors file holds: {name: (its kind of number, its shape, where its bytes
+    start in the file, where they end)}."""
+    with open(path, "rb") as f:
+        size = int.from_bytes(f.read(8), "little")
+        head = json.loads(f.read(size))
+    head.pop("__metadata__", None)
+    return {name: (part["dtype"], part["shape"],
+                   *(8 + size + at for at in part["data_offsets"])) for name, part in head.items()}
+
+
+def _read(f, part):
+    """One of _parts() of an open file: (kind of number, shape, bytes). Read, not mapped into
+    memory: Windows counts a mapped file in full against what it can give."""
+    data = bytearray(part[3] - part[2])
+    f.seek(part[2])
+    f.readinto(data)
+    return part[0], part[1], data
+
+
+def added(weight, up, down, strength):
+    """The bytes, in 32 bits, of a weight with what was learned for it: weight + strength *
+    up @ down, each as _read() gives it."""
+    import torch
+    kinds = {"BF16": torch.bfloat16, "F16": torch.float16, "F32": torch.float32}
+    weight, up, down = (torch.frombuffer(data, dtype=kinds[kind]).reshape(shape).float()
+                        for kind, shape, data in (weight, up, down))
+    new = weight + strength * (up @ down)
+    if not torch.isfinite(new).all():
+        raise ValueError("what was learned makes a weight infinite: teach it again")
+    return new.contiguous().view(torch.uint8).numpy().tobytes()
+
+
+def _put_in(path, out, learned, pairs, strength):
+    """Write the safetensors file path to out with what was learned added to its weights:
+    pairs has, for a weight, the parts "A" and "B" of the file learned. The names of the
+    weights it changed."""
+    parts = _parts(path)
+    changed = [name for name in parts if name in pairs]
+    head, at = {}, 0
+    order = changed + [name for name in parts if name not in pairs]  # 32 bits first: aligned
+    for name in order:
+        kind, shape, start, end = parts[name]
+        if name in pairs:
+            learns = [pairs[name]["B"][1][0], pairs[name]["A"][1][1]]
+            if learns != shape:
+                raise ValueError(f"{name} is {shape} in {path}, but {learns} was learned for it")
+            kind, end = "F32", start + 4 * shape[0] * shape[1]
+        head[name] = {"dtype": kind, "shape": shape, "data_offsets": [at, at + end - start]}
+        at += end - start
+    text = json.dumps(head).encode("utf-8")
+    text += b" " * (-len(text) % 8)
+    with open(path, "rb") as old, open(learned, "rb") as changes, open(out, "wb") as new:
+        new.write(len(text).to_bytes(8, "little") + text)
+        for name in order:
+            if name in pairs:
+                new.write(added(_read(old, parts[name]), _read(changes, pairs[name]["B"]),
+                                _read(changes, pairs[name]["A"]), strength))
+                continue
+            old.seek(parts[name][2])
+            while old.tell() < parts[name][3]:  # a bit at a time: one weight can be 2 GB
+                new.write(old.read(min(parts[name][3] - old.tell(), 1 << 26)))
+    return changed
+
+
+def merge(base, lora, merged):
+    """Put what was learned (lora/) into the base model, in the folder merged: the base's own
+    config and tokenizer files (transformers 5 would write them its own way, which the older
+    one that llama.cpp's converter pins can't read), and its weights with what was learned
+    added, one at a time: little memory, no GPU. How many it changed. Those are written in
+    32 bits: what was learned for a number is often less than half a step of the 16 bits it
+    has, so rounding to those would take it back; the GGUF file has 8 bits anyway. Raises
+    ValueError when lora/ and the base don't go together."""
+    with open(os.path.join(lora, "adapter_config.json"), encoding="utf-8") as f:
+        config = json.load(f)
+    learned, pairs, changed = os.path.join(lora, LEARNED), {}, []
+    for name, part in _parts(learned).items():
+        found = re.fullmatch(r"base_model\.model\.(.+)\.lora_([AB])\.weight", name)
+        if not found:
+            raise ValueError(f"{learned} has a part this tool doesn't know: {name}")
+        pairs.setdefault(found[1] + ".weight", {})[found[2]] = part
+    source = base_files(base, weights=True)
     shutil.rmtree(merged, ignore_errors=True)  # an earlier run's, with other lessons
-    model.save_pretrained_merged(merged, tokenizer, save_method="merged_16bit")
-    print(f"With the base model's own {', '.join(own_tokenizer(base, merged))}")
-    del trainer, model
-    gc.collect()
-    torch.cuda.empty_cache()
-    return True
+    os.makedirs(merged)
+    for name in sorted(os.listdir(source)):
+        path, out = os.path.join(source, name), os.path.join(merged, name)
+        if name.endswith((".json", ".txt", ".jinja")):
+            shutil.copyfile(path, out)
+        elif name.endswith(".safetensors"):
+            changed += _put_in(path, out, learned, pairs, config["lora_alpha"] / config["r"])
+    if set(changed) != set(pairs):
+        raise ValueError(f"{base} has only {len(changed)} of the {len(pairs)} weights that "
+                         "learned something")
+    return len(changed)
 
 
 def lessons_key(args, base):
@@ -805,14 +901,14 @@ def lessons_key(args, base):
 
 
 def got_to(folder, made, key):
-    """Keep how far this run got: made is "merged", "gguf" or "ollama"."""
+    """Keep how far this run got: made is "taught", "merged", "gguf" or "ollama"."""
     with open(os.path.join(folder, PROGRESS), "w", encoding="utf-8") as f:
         json.dump({"made": made, "key": key}, f)
 
 
 def reached(folder, key, name, merged, gguf):
     """How far an earlier run got with the same lessons and settings: "ollama" (all done),
-    "gguf", "merged", or "" (teach it)."""
+    "gguf", "merged", "taught" (lora/ is there), or "" (teach it)."""
     try:
         with open(os.path.join(folder, PROGRESS), encoding="utf-8") as f:
             kept = json.load(f)
@@ -824,7 +920,23 @@ def reached(folder, key, name, merged, gguf):
         return "ollama"
     if made in ("ollama", "gguf") and os.path.isfile(gguf):
         return "gguf"
-    return "merged" if made == "merged" and os.path.isdir(merged) else ""
+    if made == "merged" and os.path.isdir(merged):
+        return "merged"
+    return "taught" if made and os.path.isfile(os.path.join(folder, "lora", LEARNED)) else ""
+
+
+def _part(action, args, **other):
+    """Run another part of this tool with train's options (but for the other ones), in a
+    Python of its own, printing what it prints; its exit code."""
+    given = dict(vars(args), **other)
+    command = [sys.executable, os.path.abspath(__file__), action]
+    for option in ("size", "lessons", "work", "llama_cpp", "convert_python", "epochs", "bits",
+                   "length", "name", "base"):
+        if given.get(option) is not None:
+            command += [f"--{option.replace('_', '-')}", str(given[option])]
+    return _stream(command, env=dict(
+        os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1",
+        TQDM_MININTERVAL="20"))  # here each step of a progress bar is a line
 
 
 def rehearsal_key():
@@ -855,13 +967,9 @@ def rehearse(args, lessons):
             f.write(json.dumps(lesson, ensure_ascii=False) + "\n")
     # its name and forward slashes as on Hugging Face, for whatever looks at a model's name
     small = "/".join([folder.replace(os.sep, "/"), os.path.basename(BASES[args.size])])
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-    me = [sys.executable, os.path.abspath(__file__)]
-    worked = _stream([*me, "small", "--size", args.size, "--out", small], env=env) == 0 and \
-        _stream([*me, "train", "--size", args.size, "--base", small, "--name", REHEARSAL_NAME,
-                 "--lessons", f.name, "--work", folder, "--llama-cpp", args.llama_cpp,
-                 "--convert-python", args.convert_python, "--epochs", "1",
-                 "--bits", str(args.bits), "--length", str(args.length)], env=env) == 0
+    rehearsed = {"base": small, "name": REHEARSAL_NAME, "lessons": f.name, "work": folder,
+                 "epochs": 1}
+    worked = _part("small", args, **rehearsed) == 0 and _part("train", args, **rehearsed) == 0
     subprocess.run(["ollama", "rm", REHEARSAL_NAME], capture_output=True)
     if not worked:
         print(f"The rehearsal didn't get through (above, after "
@@ -901,8 +1009,14 @@ def train(args):
             return 1
         print(f"{len(lessons)} lessons from {args.lessons}; teaching {base} for "
               f"{args.epochs} epochs, into Ollama as {name}")
-        if not teach(args, base, lessons, folder, merged):
+        if _part("teach", args) != 0:
             return 1
+        got_to(folder, "taught", key)
+    if made in ("", "taught"):
+        print("Putting what it learned into the model ...")
+        begun = time.monotonic()
+        changed = merge(base, os.path.join(folder, "lora"), merged)
+        print(f"{changed} of its weights changed, in {clock(time.monotonic() - begun)}: {merged}")
         got_to(folder, "merged", key)
     if made != "gguf":
         print("Making the GGUF file for Ollama (8 bits) ...")
@@ -932,36 +1046,36 @@ def main(argv=None):
     checking = sub.add_parser("check", help="whether this Python can train on the GPU")
     checking.add_argument("--work", required=True, help="the folder it works in")
     checking.add_argument("--uv", help="uv, to install the Triton that goes with PyTorch")
-    teaching = sub.add_parser("train", help="teach a model the lessons, into Ollama")
-    teaching.add_argument("--size", choices=sorted(BASES), required=True)
-    teaching.add_argument("--lessons", required=True, help="train.jsonl from exam data")
-    teaching.add_argument("--work", required=True, help="the folder it works in")
-    teaching.add_argument("--llama-cpp", required=True, help="llama.cpp's folder (its converter)")
-    teaching.add_argument("--convert-python", required=True,
-                          help="the Python llama.cpp's converter runs in")
-    teaching.add_argument("--name", help="the Ollama model (default memejudge-<size>)")
-    teaching.add_argument("--base", help="a folder with the model to teach (the rehearsal's "
-                                         "small one), not the one from Hugging Face")
-    teaching.add_argument("--epochs", type=float, default=EPOCHS)
-    teaching.add_argument("--bits", type=int, choices=(16, 8, 4), default=16,
-                          help="the base model's bits while learning (default 16)")
-    teaching.add_argument("--length", type=int, default=LENGTH,
-                          help="the most tokens a lesson may have")
-    small = sub.add_parser("small", help="make the rehearsal's small model")
-    small.add_argument("--size", choices=sorted(BASES), required=True)
-    small.add_argument("--out", required=True, help="the folder it goes to")
+    options = argparse.ArgumentParser(add_help=False)  # train's, and of the parts it runs
+    options.add_argument("--size", choices=sorted(BASES), required=True)
+    options.add_argument("--lessons", required=True, help="train.jsonl from exam data")
+    options.add_argument("--work", required=True, help="the folder it works in")
+    options.add_argument("--llama-cpp", required=True, help="llama.cpp's folder (its converter)")
+    options.add_argument("--convert-python", required=True,
+                         help="the Python llama.cpp's converter runs in")
+    options.add_argument("--name", help="the Ollama model (default memejudge-<size>)")
+    options.add_argument("--base", help="a folder with the model to teach (the rehearsal's "
+                                        "small one), not the one from Hugging Face")
+    options.add_argument("--epochs", type=float, default=EPOCHS)
+    options.add_argument("--bits", type=int, choices=(16, 8, 4), default=16,
+                         help="the base model's bits while learning (default 16)")
+    options.add_argument("--length", type=int, default=LENGTH,
+                         help="the most tokens a lesson may have")
+    sub.add_parser("train", parents=[options], help="teach a model the lessons, into Ollama")
+    sub.add_parser("teach", parents=[options], help="train's first part: only the teaching")
+    sub.add_parser("small", parents=[options], help="the rehearsal's small model, into --base")
     converting = sub.add_parser("convert", help="llama.cpp's converter, as train runs it")
     converting.add_argument("llama_cpp", help="llama.cpp's folder")
     converting.add_argument("options", nargs=argparse.REMAINDER, help="the converter's own")
     args = parser.parse_args(argv)
     if args.action == "small":
-        small_copy(BASES[args.size], args.out)
+        small_copy(BASES[args.size], args.base)
         return 0
     if args.action == "convert":
         convert(args.llama_cpp, args.options)
         return 0
     os.makedirs(args.work, exist_ok=True)
-    return check(args) if args.action == "check" else train(args)
+    return {"check": check, "teach": teach, "train": train}[args.action](args)
 
 
 if __name__ == "__main__":

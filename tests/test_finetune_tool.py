@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -212,22 +213,82 @@ class FinetuneToolTest(unittest.TestCase):
                 mock.patch.object(finetune.shutil, "which", return_value=None):
             self.assertEqual(finetune.other_compilers(), [])
 
-    def test_the_merged_model_gets_the_base_models_own_tokenizer_files(self):
-        # transformers 5 writes a tokenizer class that llama.cpp's converter doesn't know
-        base, merged = os.path.join(self.folder, "base"), os.path.join(self.folder, "merged")
-        for folder, name, said in ((base, "tokenizer_config.json", "Qwen2Tokenizer"),
-                                   (base, "vocab.json", "{}"), (base, "config.json", "base's"),
-                                   (merged, "tokenizer_config.json", "Qwen3_5Tokenizer"),
-                                   (merged, "config.json", "merged's")):
-            os.makedirs(folder, exist_ok=True)
+    def files(self, folder, texts, **weights):
+        """A folder with these text files, and a safetensors file for each of weights: {weight:
+        (shape, numbers)}, in 32 bits."""
+        folder = os.path.join(self.folder, folder)
+        os.makedirs(folder, exist_ok=True)
+        for name, said in texts.items():
             with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
                 f.write(said)
-        self.assertEqual(finetune.own_tokenizer(base, merged),
-                         ["tokenizer_config.json", "vocab.json"])
-        for name, said in (("tokenizer_config.json", "Qwen2Tokenizer"),
-                           ("config.json", "merged's")):
-            with open(os.path.join(merged, name), encoding="utf-8") as f:
-                self.assertEqual(f.read(), said)
+        for name, held in weights.items():
+            head, data = {"__metadata__": {"format": "pt"}}, b""
+            for weight, (shape, numbers) in held.items():
+                new = struct.pack(f"<{len(numbers)}f", *numbers)
+                head[weight] = {"dtype": "F32", "shape": shape,
+                                "data_offsets": [len(data), len(data) + len(new)]}
+                data += new
+            text = json.dumps(head).encode("utf-8")
+            with open(os.path.join(folder, name + ".safetensors"), "wb") as f:
+                f.write(len(text).to_bytes(8, "little") + text + data)
+        return folder
+
+    def test_what_was_learned_is_put_into_the_base_models_files(self):
+        base = self.files("base", {"config.json": "base's", "tokenizer_config.json": "{}",
+                                   "README.md": "about it"},
+                          one={"a.weight": ([2, 3], [1, 2, 3, 4, 5, 6]), "b.weight": ([2], [7, 8])},
+                          two={"c.weight": ([1, 2], [9, 10])})
+        settings = {"adapter_config.json": json.dumps({"r": 2, "lora_alpha": 4})}
+        learned = {"base_model.model.a.lora_A.weight": ([1, 3], [1, 0, 2]),
+                   "base_model.model.a.lora_B.weight": ([2, 1], [1, 10])}
+        merged = os.path.join(self.folder, "merged")
+
+        def added(weight, up, down, strength):  # finetune.added() without PyTorch
+            weight, up, down = ((shape, struct.unpack(f"<{len(data) // 4}f", data))
+                                for _, shape, data in (weight, up, down))
+            rows, columns, rank = *weight[0], down[0][0]
+            return struct.pack(f"<{rows * columns}f", *(
+                weight[1][row * columns + column] + strength * sum(
+                    up[1][row * rank + n] * down[1][n * columns + column] for n in range(rank))
+                for row in range(rows) for column in range(columns)))
+
+        with mock.patch.object(finetune, "added", side_effect=added):
+            lora = self.files("lora", settings, adapter_model=learned)
+            self.files("merged", {"config.json": "an earlier run's", "old.json": ""})
+            self.assertEqual(finetune.merge(base, lora, merged), 1)
+            self.assertEqual(sorted(os.listdir(merged)), [
+                "config.json", "one.safetensors", "tokenizer_config.json", "two.safetensors"])
+            with open(os.path.join(merged, "config.json"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "base's")  # as llama.cpp's converter can read it
+            found = {}
+            for name in ("one", "two"):
+                path = os.path.join(merged, name + ".safetensors")
+                with open(path, "rb") as f:
+                    for weight, part in finetune._parts(path).items():
+                        kind, shape, data = finetune._read(f, part)
+                        found[weight] = (shape, *struct.unpack(f"<{len(data) // 4}f", data))
+            self.assertEqual(found, {"a.weight": ([2, 3], 3, 2, 7, 24, 5, 46),
+                                     "b.weight": ([2], 7, 8), "c.weight": ([1, 2], 9, 10)})
+            # what was learned for another model isn't put in
+            for other, wrong in (({"base_model.model.z.lora_A.weight": ([1, 2], [1, 1]),
+                                   "base_model.model.z.lora_B.weight": ([1, 1], [1])}, "only 1"),
+                                 ({"base_model.model.c.lora_A.weight": ([1, 3], [1, 1, 1]),
+                                   "base_model.model.c.lora_B.weight": ([1, 1], [1])}, "c.weight"),
+                                 ({"head.modules_to_save.weight": ([1], [1])}, "doesn't know")):
+                lora = self.files("lora", settings, adapter_model=dict(learned, **other))
+                with self.assertRaisesRegex(ValueError, wrong):
+                    finetune.merge(base, lora, merged)
+
+    @unittest.skipUnless(importlib.util.find_spec("torch"), "needs PyTorch")
+    def test_what_was_learned_isnt_rounded_away(self):
+        import torch
+        weight, up, down = (torch.tensor(numbers, dtype=kind) for numbers, kind in (
+            ([[1.0, 2.0]], torch.bfloat16), ([[2.0 ** -10]], torch.float32),
+            ([[1.0, -1.0]], torch.float32)))  # less than half a step of bf16 at 1
+        given = [(kind, list(one.shape), bytearray(one.view(torch.uint8).numpy().tobytes()))
+                 for kind, one in (("BF16", weight), ("F32", up), ("F32", down))]
+        new = struct.unpack("<2f", finetune.added(*given, 0.5))
+        self.assertEqual(new, (1 + 2.0 ** -11, 2 - 2.0 ** -11))
 
     def test_the_gguf_file_has_the_weights_as_an_older_ollama_reads_them(self):
         # Hao's fourth run: the newest llama.cpp joins them two by two, and his Ollama said
@@ -253,41 +314,50 @@ class FinetuneToolTest(unittest.TestCase):
 
     def run_train(self, lessons, works, base=None):
         """train() with everything that needs a GPU, llama.cpp or Ollama played by stand-ins:
-        works says which of "teach", "gguf", "ollama" and "rehearse" go well. Returns its
-        exit code, what it did, and what it printed."""
+        works says which of "rehearse", "teach", "merge", "convert" and "ollama" go well.
+        Returns its exit code (or the error it stopped at), what it did, and what it printed."""
         did = []
 
-        def teach(args, base, lessons, folder, merged):
-            did.append("teach")
+        def step(name):
+            did.append(name)
+            return works.get(name, True)
+
+        def teach(args):
+            lora = os.path.join(args.work, args.size, "lora")
+            os.makedirs(lora, exist_ok=True)
+            with open(os.path.join(lora, finetune.LEARNED), "w", encoding="utf-8"):
+                pass
+            return 0 if step("teach") else 1
+
+        def merge(base, lora, merged):
             os.makedirs(merged, exist_ok=True)
-            return works.get("teach", True)
+            if not step("merge"):
+                raise OSError("The paging file is too small")
+            return 128
 
-        def convert(command, cwd=None, env=None):
-            did.append("gguf")
-            if works.get("gguf", True):
+        def stream(command, cwd=None, env=None):
+            if command[2] == "teach":
+                return finetune.main(command[2:])  # the options as the tool itself reads them
+            if step("convert"):
                 with open(command[command.index("--outfile") + 1], "w", encoding="utf-8"):
-                    pass
-            return 0 if works.get("gguf", True) else 1
-
-        def into_ollama(size, name, folder, gguf):
-            did.append("ollama")
-            return works.get("ollama", True)
-
-        def rehearse(args, lessons):
-            did.append("rehearse")
-            return works.get("rehearse", True)
+                    return 0
+            return 1
 
         printed = io.StringIO()
         command = ["train", "--size", "4b", "--lessons", lessons, "--work", self.folder,
                    "--llama-cpp", "llama.cpp", "--convert-python", "python"]
         shown = types.SimpleNamespace(returncode=0)  # ollama show: the model is there
         with mock.patch.multiple(finetune, start_log=lambda path: os.makedirs(
-                os.path.dirname(path), exist_ok=True), teach=teach, _stream=convert,
-                into_ollama=into_ollama, rehearse=rehearse,
+                os.path.dirname(path), exist_ok=True), teach=teach, merge=merge, _stream=stream,
+                into_ollama=lambda *given: step("ollama"),
+                rehearse=lambda *given: step("rehearse"),
                 try_model=lambda name, lesson, words=None: True), \
                 mock.patch.object(finetune.subprocess, "run", return_value=shown), \
                 contextlib.redirect_stdout(printed):
-            code = finetune.main(command + (["--base", base] if base else []))
+            try:
+                code = finetune.main(command + (["--base", base] if base else []))
+            except OSError as error:
+                code = str(error)
         return code, did, printed.getvalue()
 
     def test_a_run_goes_on_from_where_the_last_one_stopped(self):
@@ -295,11 +365,18 @@ class FinetuneToolTest(unittest.TestCase):
         merged = os.path.join(self.folder, "4b", "merged")
         # a rehearsal that doesn't get through stops it before anything is taught
         self.assertEqual(self.run_train(lessons, {"rehearse": False})[:2], (1, ["rehearse"]))
+        self.assertEqual(self.run_train(lessons, {"teach": False})[:2],
+                         (1, ["rehearse", "teach"]))
+        # Hao's fifth run: the 9B was taught, then Windows had no memory left to merge it
+        self.assertEqual(self.run_train(lessons, {"merge": False})[:2],
+                         ("The paging file is too small", ["rehearse", "teach", "merge"]))
         # the converter fails: the hours of teaching aren't lost
-        self.assertEqual(self.run_train(lessons, {"gguf": False})[:2],
-                         (1, ["rehearse", "teach", "gguf"]))
+        code, did, said = self.run_train(lessons, {"convert": False})
+        self.assertEqual((code, did), (1, ["merge", "convert"]))
+        self.assertIn("An earlier run taught memejudge-4b these 1 lessons", said)
         self.assertTrue(os.path.isdir(merged))
-        self.assertEqual(self.run_train(lessons, {"ollama": False})[:2], (1, ["gguf", "ollama"]))
+        self.assertEqual(self.run_train(lessons, {"ollama": False})[:2],
+                         (1, ["convert", "ollama"]))
         self.assertFalse(os.path.exists(merged))
         self.assertEqual(self.run_train(lessons, {})[:2], (0, ["ollama"]))
         code, did, said = self.run_train(lessons, {})
@@ -308,9 +385,9 @@ class FinetuneToolTest(unittest.TestCase):
         # other lessons are taught afresh; the rehearsal's small model isn't rehearsed
         lessons = self.write([json.dumps(LESSON, ensure_ascii=False)] * 2)
         self.assertEqual(self.run_train(lessons, {})[:2],
-                         (0, ["rehearse", "teach", "gguf", "ollama"]))
+                         (0, ["rehearse", "teach", "merge", "convert", "ollama"]))
         self.assertEqual(self.run_train(lessons, {}, base=self.folder)[:2],
-                         (0, ["teach", "gguf", "ollama"]))
+                         (0, ["teach", "merge", "convert", "ollama"]))
 
     def test_the_rehearsal_is_every_step_with_a_small_model_once_for_a_version(self):
         args = types.SimpleNamespace(work=self.folder, size="9b", llama_cpp="llama.cpp",
@@ -321,7 +398,7 @@ class FinetuneToolTest(unittest.TestCase):
 
         def stream(command, cwd=None, env=None):
             ran.append(command[2:])
-            if "--lessons" in command:
+            if command[2] == "train":
                 taught = finetune.read_lessons(command[command.index("--lessons") + 1])
                 ran.append([lesson["key"] for lesson in taught])
             return codes.pop(0)
@@ -339,9 +416,12 @@ class FinetuneToolTest(unittest.TestCase):
         self.assertFalse(worked)
         self.assertTrue(os.path.isdir(folder))  # kept, to see what went wrong
         small = folder.replace(os.sep, "/") + "/Qwen3.5-9B"
-        self.assertEqual(ran[0], ["small", "--size", "9b", "--out", small])
-        self.assertEqual(ran[1][:7], ["train", "--size", "9b", "--base", small, "--name",
-                                      finetune.REHEARSAL_NAME])
+        self.assertEqual([command[0] for command in ran[:2]], ["small", "train"])
+        for command in ran[:2]:
+            given = dict(zip(command[1::2], command[2::2]))
+            self.assertEqual([given[f"--{name}"] for name in ("size", "base", "name", "work",
+                                                              "epochs")],
+                             ["9b", small, finetune.REHEARSAL_NAME, folder, "1"])
         self.assertEqual(ran[2], [str(n) for n in range(22, 30)])  # the longest: two steps
         self.assertEqual(removed[0].args[0], ["ollama", "rm", finetune.REHEARSAL_NAME])
         codes[:] = [0, 0]
