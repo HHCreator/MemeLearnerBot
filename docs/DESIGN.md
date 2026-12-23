@@ -16,12 +16,14 @@ MemeLearnerBot/
 ├── 合并旧梗.bat       双击用的 regroup：bot 按骨架提议怎么合旧的梗，打开页面让你选（第 3.12 节）
 ├── pyproject.toml     pip 安装配置，定义 memelearner 命令
 ├── tests/             离线测试：py -m unittest（不上网）
+├── tools/tieba_test.py   贴吧小测试：不登录读几个吧，看能读多少、里面有多少学过的梗；不是机器人的一部分，不跟着安装（第 3.13 节）
+├── tools/finetune.py     微调本地模型：拿考试练习部分的题和你的决定给 Qwen3.5 做 LoRA，转成 GGUF 放进 Ollama；不是机器人的一部分，要 PyTorch 和 Unsloth（第 3.13 节）
 ├── docs/DESIGN.md     这份文档
 ├── .github/workflows/tests.yml   每次推送和 PR 在 Windows 和 Linux 上跑测试
 └── memelearner/       真正的代码（一个 Python 包）
     ├── __init__.py    门面：memes()、lookup()、find()、candidates()、learn()、judge()、explain()、watching()、accept()、reject()、write_uses()、say()、rate()，别的程序只调用它
     ├── __main__.py    py -m memelearner
-    ├── cli.py         命令行：learn、judge、explain、compare、candidates、watching、accept、reject、forget、memes、lookup、find、live、live-phrases、report、live-report、uses、regroup、say、live-say、sources、auto
+    ├── cli.py         命令行：learn、judge、explain、compare、candidates、watching、accept、reject、forget、memes、lookup、find、live、live-phrases、report、live-report、uses、regroup、say、live-say、sources、auto、exam、skill、sure
     ├── surf.py        梗机器人：找 B 站上很多人单独发的说法、句式和长文案
     ├── judging.py     模型（本地的或在线的）判断候选：是梗、名字、游戏术语还是普通的话，梗是什么意思；比较几个模型（第 3 节）
     ├── explainers.py  找、看、总结讲梗的视频（「XX是什么梗」）和网页，给模型判断用（第 3.5 节）
@@ -35,6 +37,10 @@ MemeLearnerBot/
     ├── auto.py        用 Windows 任务计划程序自己跑几天（第 3.7 节）
     ├── bilibili.py    读 B 站：搜视频、相关推荐、弹幕和热评、视频页、字幕和音频（只读）
     ├── store.py       学到的梗和不要的说法，存在 data/memes.json
+    ├── decisions.py   决定记录 data/decisions.jsonl：报告里你定的每一行，模型被问了什么、答了什么（第 3.13 节）
+    ├── exam.py        考试：拿你以前的决定考 judge 和别的模型，带不带判梗规则都考，几次考试放一起比（第 3.13 节）
+    ├── skill.py       判梗规则（skill）：从你的决定里总结，你在网页上检查，judge 照着判（第 3.13 节）
+    ├── sure.py        机器人自己定有把握的行：只从你的决定学，每个游戏分开查，到 93% 才放开，随机抽查（第 3.14 节）
     ├── nicknames.py   选手外号表 data/nicknames.txt：哪个外号是哪个选手（超威、大超 = Chovy）
     ├── skeletons.py   认梗：按骨架和空位在一整句话里找学过的梗，标出多确定（整句、句式、句中、长文案、要看上下文）；find() 和说梗的检查用它（第 3.11 节）
     ├── regroup.py     合并旧梗：按骨架找可能是同一个梗、同一族、句式太宽、拒过的句式、日常词的，模型给提议，你在网页上选，完成后写进 memes.json（第 3.12 节）
@@ -105,7 +111,7 @@ flowchart TD
 - **在线模型的密钥和请求**。密钥从环境变量 `DEEPSEEK_API_KEY` 读（Windows 上 `setx DEEPSEEK_API_KEY sk-...`，再开一个新终端），不写进任何文件，也就不会进 git；判断前先用它取一次模型列表（`/models`），密钥不对或者模型名字写错，一开始就知道。`APIS` 里加一行（地址和放密钥的环境变量）就能接别的 OpenAI 格式的提供方。请求用 JSON 模式（`response_format`，提供方不认就去掉再问），关掉 thinking（更快、更便宜），只发模型要看的句子、标题和人数，不发是谁发的；`explain` 总结讲梗的视频时，发的是视频的标题、简介、标签、字幕或者听到的文字，和一些热评、弹幕，也不发是谁写的。服务忙（429、5xx）或者没回答，就等 5、10、20 秒再问，最多问 4 次，还不行就算连不上；回答是空白的（DeepSeek 的模型没写出 JSON 时会这样）也再问。被内容审核挡掉的不再问（问了也一样）。密钥不对（401）、余额用完（402）也不再问，算连不上：`judge` 换本地模型接着判（见上一条），`compare` 跳过这个模型，都说清楚原因，已经判完的结论留着。每次判断最后说用了多少 token（`usage`）。
 - **比较模型**（`compare()`）。`py -m memelearner compare 模型1 模型2 ...` 用几个模型判同一批候选：每个模型拿到的句子、标题和问题都一样，一个模型判完再换下一个（Ollama 一次只放一个模型，来回换要重新加载）。结果写进缓存文件夹的 `compare.json` 和 `compare.md`：每个说法下面列出每个模型的结论和意思，几个模型说的种类不一样的标 ≠，最前面是每个模型各种结论的个数、用了多久和多少 token。它不改 judge.json 和候选里的结论。`--top N` 每个游戏只比前 N 个；`--add` 接着上一次比较（要是同一批说法）：新的模型加进去，慢的本地模型不用再跑一遍，上次中途停了的模型从停下的地方接着判。每判完一个说法就存一次，用不了的模型（没下载、没密钥）跳过并说原因。比较和 `judge` 跑的时候让 Windows 不睡眠（`SetThreadExecutionState`，屏幕还是可以关）：第一次真实比较跑到一半，电脑睡着了，比较就停了。
 
-用本地模型的话，需要电脑上开着 Ollama，并且下载了模型（`ollama pull qwen3:14b`）；没开的话 `judge` 说清楚原因，候选不变。请求的设置跟翻译器的 `check.py` 一样：`format: json`，`think: false`（不让 DeepSeek-R1 先想一大段），旧版 Ollama 不认 think 就去掉再问。一个候选要问模型一到两次，每次几秒。
+用本地模型的话，需要电脑上开着 Ollama，并且下载了模型（`ollama pull qwen3:14b`）；没开的话 `judge` 说清楚原因，候选不变。请求的设置跟翻译器的 `check.py` 一样：`format: json`，`think: false`（不让 DeepSeek-R1 先想一大段），旧版 Ollama 不认 think 就去掉再问。模型一直重复同一个词时 Ollama 会把它掐断（同一个 token 连续 100 次以上，报 `token repeat limit reached`，2026-12-19 考试里 qwen3.5:9b 第 24 题就这样），这一题按 Qwen 给不思考回答建议的设置再问一次（`judging.UNLOOP`：temperature 0.7、top_p 0.8、top_k 20、presence_penalty 1.5）；还重复就算这一题没答案（看不出），不让整场停下，考试会说有几题这样。一个候选要问模型一到两次，每次几秒。
 
 ## 3.5 讲梗的视频（`explainers.py`）
 
@@ -137,6 +143,7 @@ flowchart TD
 - **表**（`rows()`）。每个还没学、没拒的梗一行（2026-11-16 起，`_together()`：同一个说法在两个游戏的弹幕里都有（笑嘻了），是同一个已学梗的新变体（多兰好兄弟、兰子好兄弟 都是 好兄弟），一个候选是另一个的变体，或者 `variants.groups()` 把它们归成一组的（别狐狸、不要狐狸），都是一个梗、一行，用最像梗、人最多的那个候选显示，别的是它的变体；在两个游戏里都有的写着「……的弹幕里都有」，学的时候 `games` 两个都记）：句式和发得最多的说法（「XX同意了」，超威同意了）、单独发它的人数、两句用到它的句子（judge 看到的句子里比说法长的先，不要分享视频的标题；judge 标过的只要梗的用法，第 3 节）、模型的回答（种类和意思，猜的、没通过盲测的标出来；不是默认模型判的写上是谁判的），后面是 Mark、Decision、My meaning，都空着等人填，不替人选，一个梗只标一次。下面一行是它的变体（各有多少人单独发）和名字（按外号表，Chovy = 超威、chovy、大超；表里没有的单列）；变体不是这个梗的，点一下就不算它的（`apart`），再点一下撤销。是已学的梗的新变体的（ruler同意了，超威同意了学过了），写着是哪个梗的（`judging.same_memes()`；2026-12-14 PR #15 第 7 步起也按骨架认：整句套上已学梗的骨架的（chovy这把同意了），长文案改了几个字的，和 memes.json 里写了骨架的梗（报告里学成的句式）的「词」空位放了没见过的词的（水杯翻了 之于「XX翻了」），都算它的新变体，让 Hao 定；用法里的句式（我们是区 的「我们是XX」）不算，我们是路边 是另一个梗）。句式和长文案（第 2 节找到的）也是一行（第 7 步）：句式写成「我们是XX」，下面一排小块是放进 XX 的词（冠军 9、路边 6、马桶 4），学过拒过的写在「以前定过的」里，不能点；长文案下面是别的版本。句式只和别的游戏里同一个句式并成一行，不和它的填空、新变体并：填空可能是别的梗（我们是冠军、我们是路边）。里面有已学的梗的（「高手不赢XX」里的 高手不赢第一把；Hao 录下的弹幕里找到的 7 个句式有 5 个这样，有的填空是别的梗：「刚来XX」里有 哪边是好人、怎么翻的）写着是哪几个，Add 学成另一个梗，不自己并进去：是同一个梗的，`regroup`（第 3.12 节）会按「套得上它的句式」提议合并，Hao 点了才并。学了或整个拒了的句式不再列出。衍生梗写着来源和是查到的还是猜的（来源：「我们是冠军」（查到的：已学的梗里写着））。梗的意思下面写着解释来源（`_told()`，2026-11-10 起）：讲它的视频和网页（2026-11-16 起是全部，每个都带链接）、观众弹幕里的解释（引一句）、它就是哪个已学的梗，都没有就是模型猜的（盲测通过的写「模型猜的，盲测通过」）；explain 查过、没找到视频或网页讲它的，标「没查到解释」（`_unexplained()`）。顺序（`_group()`）：盲测通过的梗，有句子、视频或网页解释的梗，别的梗（猜的、没有意思、没通过盲测），看不出来的，名字、游戏术语和普通的话，还没判的；同一类里人多的在前。
 - **每次点选都存**（`choose()`）。网页每改一处就发给 bot，存进 `.cache/surf/review.json`（先写临时文件再换掉，不会存一半）。关了网页或窗口也不丢，再运行 `report` 就照原样打开。Mark 跟着它标的那个回答（模型、结论、种类、意思的哈希，`_answer()`）：重判以后模型说的不一样了，Mark 就空了；Decision 和 My meaning 跟着说法，一直留着。
 - **完成**（`finish()`）。先把 Add 里写了 My meaning 的一起合并（`meanings.merge_all()`，补充之间说「和 X 是同一个梗」也能用上）：模型的意思标了 Wrong 的不用，猜的意思只有标了 Correct 或 Half correct 才用；合并要问模型，问不了就什么都不学、选择都留着，等会儿再点。然后 Add 的 `store.accept()`：一个梗一条，带着它的变体（点掉的不带，记在 `apart` 里），例句和来源用表里的句子和它们的视频；已学的梗的新变体加进那个梗，意思还是那个梗的（写了 My meaning 就和那个意思合并）。来源存成 `source`：My meaning 里写了它从哪来（”阿一古“的变体、来源于“搏至无憾”，`meanings.source_in()`；句式“XX翻了”和这个梗自己的别的写法不算）就用那个，`how` 是 `note`；不然用 judge 的（`_source()`）：查到的只要没标 Wrong 就存，猜的要标了 Correct 或 Half correct 才存。两个梗不能互为来源（`_untangle()`）：IG vs GEN 的测试里模型猜 把光借给ig 来自 把力量借给ig，又猜 把力量借给ig 来自 把光借给ig；这样两个都是猜的就都不存，一个查到一个猜的就只存查到的。Not a meme 的连变体一起 `store.reject()`，理由是 My meaning（没写就是日期）：下次判断相近的说法时模型会看到这个理由（第 3 节 `learned_like()`）。句式（第 7 步）：Add 学成一个梗，键是没点掉的填空里发的人最多的那句（我们是冠军），别的填空是它的 `variants`，句式是它的 `skeletons`，放进 XX 的是 `fills`，`slot` 按没点掉的填空定（`_slot()`：名字和字母词占了一半以上的人就是「谁」，放谁都算；不然是「词」，只认见过的），点掉的进 `apart`；Not a meme 就 `store.reject_pattern()` 拒掉整个句式（拒掉「XX加油」一次就够），有点掉的填空时只把没点掉的一句一句拒掉，点掉的以后还能单独列出。全点掉了就没东西可学可拒，留到下次。长文案的别的版本和变体一样。Not sure yet 和没选的留到下次。最后按第一次评分的分数算模型的分（Correct 1，Half correct 0.5，Correct, no meaning 0.5，No point 0，Wrong −1，I don't know 不算），同一个回答只算一次（`scored`）；结果显示在网页上和窗口里，`review.json` 的 `done` 里也留一份。然后 bot 停下。
+- **决定记录和机器人定的行**（2026-12-19 起，第 3.13、3.14 节）。「完成」时你决定或打了 Mark 的每一行进决定记录（`_log()`）。机器人有把握的行折在表格下面，写着它定了什么，你不改就按它的学、标成机器人定的；随机一成留在表格里当抽查。「完成」后机器人用新的决定再学一次（`_again()`），结果显示在网页上和窗口里。
 - **只给这台电脑用**（`Report`）。只听 127.0.0.1（不会弹防火墙），端口默认随便挑一个空的；链接里带一个随机的 token，网页每次存都带上它（`X-Token` 头），Host 也要是 127.0.0.1：别的网页（哪怕在同一个浏览器里）改不了你的选择。网页里的弹幕和意思都当文字放（`textContent`），不当 HTML；数据放在 JSON 里，`<` 写成 `\u003c`，一句弹幕也结束不了 `<script>`。只用 Python 自带的 `http.server`，不用装别的。
 
 ## 3.7 自己跑几天（`auto.py`）
@@ -210,6 +217,30 @@ flowchart TD
 - **网页**（`RegroupPage`，跟报告一样只给这台电脑看，`review.Page`）。一张表，四段：同一个梗或同一族的（每组头在前）、句式太宽、拒过的句式、日常词。每行有意思、例句、bot 的提议（模型的还是 bot 按理由的）、理由，「你的决定」是空的，什么都不替 Hao 选：组里的梗选「并进 X」（组里任何一个）、「分支」或「不相干」；句式太宽选「只认学过的写法」或「XX 放谁都算」；拒过的句式选「整个句式都不要」或「只拒这几个」；日常词选「是」或「不是」。每次选都马上存进 `regroup.json`，关掉再开（再双击 `合并旧梗.bat`；模型问过的不再问）还在。
 - **完成**（`apply()`）。并进：`store.accept(X, variants=[...])`，它的写法、补充、例句、来源都并进 X，X 的意思不变；A 并进 B、B 又并进 C 的都进 C，互相并的留排在前面的（`_joined()`）。分支：`"family": 头`（头要是并进了别的，就是并进的那个；族的头又成了别的族的分支，它族里的梗都改到那个族，`family` 总是写最上面的头的说法）。不相干：和找到它的那几个互相写进 `apart`，以后不再一起提议。只认学过的写法：用法的句式清空（`uses.change()`，算 Hao 看过），恭喜kiin 不再算 恭喜gen。放谁都算：拒过的那几个变成这个梗的写法、不再算拒过。整个句式都不要：`rejected` 里加 `"XX加油": {"reason", "date", "phrases"}`（大写的 XX，不会是哪个说法），以后找新梗的时候放谁的都不列（`surf._game_candidates()`）；`forget xx加油` 能撤销。只拒这几个：memes.json 不变，记在 `regroup.json` 里不再问。日常词：`"wordlike": true / false`。没选的下次再问。
 
+## 3.13 决定记录、考试和判梗规则（`decisions.py`、`exam.py`、`skill.py`）
+
+2026-12-19 Hao 的要求：每一行都要他定，工作量越来越大，以后还有 Dota、CS；想把他判梗的方式蒸馏下来，机器人越判越准。方案在 Claude Doc「让机器人自己判梗：skill 和本地模型方案」，他选了先做 skill 和自动决定（PR #16，自动决定是第 3.14 节），本地模型等决定记录攒够了再训。
+
+- **决定记录**（`decisions.py`，`data/decisions.jsonl`，在 memes.json 旁边、进 git）。点报告的「完成」时，你决定了或打了 Mark 的每一行记一行 JSON：模型被问了什么（judge 把问题存进结论的 `asked`）、答了什么（`said`，连同照的是哪一版规则 `skill`）、意思从哪来（`told`）、你的 Mark、Decision、My meaning，Add 的还有最后学成的意思（`kept`），机器人定的或会怎么定（`bot`，第 3.14 节）。留到下次的行，只有你改了选择或者模型换了回答才再记一次。只往后加；写了一半的行读的时候跳过。只记弹幕原话，不记谁发的。以前的「完成」只把 Mark 加成分数，不留每一行，所以要有这个记录才能拿你的决定考模型、学规则。
+- **考试**（`exam.py`）。`py -m memelearner exam`：不问模型，把 judge 当时的结论（缓存里 judge.json、candidates.json、auto/pool.json 最新的；`--from` 再加别的缓存文件夹，比如测试副本）和你的决定（memes.json：学过的梗和它的写法是 Add，拒过的说法和拒过的句式上的是 Not a meme；还有决定记录）放在一起，按报告的分类（`review._group()`）数一致的有多少，写 `past.md`。`exam build`：给每个你定过的说法重新出题，跟 judge 现在问的一样（`judging.question_of()`），只是给模型看的学过的梗和拒过的说法里去掉这个说法自己（`_without()`），不然答案就在题里；决定记录里有的，用你定之前它看到的原题。固定 30% 的说法（按说法的 sha1，`part_of()`）是「测试部分」：从你的决定里总结的判梗规则不看它们，只拿它们打分（第 3.14 节的打分模型有自己的查法）。`exam run --model ...`：问一个模型这些题（在线模型一次问 `PARALLEL` 个；中途停了也保留答了的），模型说是梗算 Add，数有多少和你的决定一样，写 `run-*.md`；默认考两遍，不带规则一遍、带上所有规则（含草稿）一遍，`--skill` 只考一种，`--part test` 只考测试部分（本地模型慢，用这个）。`exam compare`：每个模型、每套规则最新的那次放在一起，只算测试部分，在大家都答了的题上比，还有平均每题几秒，写 `compare.md`。考试只写 `.cache/surf/exam/`。
+- **判梗规则**（`skill.py`，`data/skill.json`；`skill.md` 是给人看的同一份）。一条一条的中文规则，带你学过和拒过的例子，从你的决定、补充和 judge 以前的错里总结（`skill draft` 让模型写草稿；第一版 16 条是 Claude 写的）。只用练习部分：例子只留练习部分里你这么定的说法，引了测试部分说法的规则不要（`fit()`），这样考试的测试部分还是没见过的题。`py -m memelearner skill` 打开检查页（`SkillPage`，跟报告一样只给这台电脑看）：每条点「对 / 改 / 删」，底下能自己加。judge 只照你说「对」或改过的规则判（`judging.instructions()`：规则放在说明后面、回答格式前面），结论和决定记录都记下照的是哪一版（`skill.mark()`，规则文字的哈希）。`skill show` 看 judge 拿到的样子。Ollama 的长度 2026-12-19 起是 8192 个 token（`judging.CONTEXT`），说明、规则和问题放得下。
+- **微调本地模型**（`exam data`、`tools/finetune.py`，`finetune-test.bat` 在 Hao 电脑上跑；PR #16 第 8 步）。2026-12-19 考完：qwen3.5:9b 不带规则 73、带规则 81，和 deepseek-flash（82～83）差不多，qwen3.5:4b 71 / 76，所以微调 9B，4B 先跑一遍看流程通不通。`exam data`（`exam.lessons()`）把练习部分的每道题写成一课（`surf/exam/train.jsonl`）：问法和 `exam run` 一样（judge 的说明加你确认过的规则，再是题目），答案是 judge 该答的：Add 的是梗，意思、英文、`meme_when` 用 memes.json 里你学成的，来源只在题目里看得到时才写（`_source()`：judge 只能写给它的东西里有的来源）；Not a meme 的种类用 judge 当时说的（它说的不是梗时），不然是 everyday。理由先用你拒的时候写的，再用 judge 最新那次考试里和你一样时它写的，都没有就用一句平常的（`WHY`）。测试部分不进课，考试照样公平。`tools/finetune.py` 跑在自己的 Python 里（Unsloth 官方的 Windows 装法：uv、Python 3.13、`uv pip install torchao`、`uv pip install unsloth --torch-backend=auto`），机器人本身不装这些：从 Hugging Face 拿 `unsloth/Qwen3.5-4B` 或 `-9B`（和 Ollama 的 qwen3.5 是同样的权重），16 位 LoRA（r 16，Unsloth 说 Qwen3.5 不宜 4 位），只学答案（题目部分的 label 是 -100），思考关掉，跟 judge 问的一样；9B 要 22 GB 左右，16 GB 的卡放不下的层用 Unsloth 的 Block Swap 放在内存里、用到时再搬上显卡（`offload_layers="auto"`；交给 Windows 自己溢出到共享显存会慢得多）。训完合进模型，用 llama.cpp 的转换器（它自己的 Python，照它钉的版本）转成 8 位 GGUF，拿 Ollama 里同大小 qwen3.5 的模板 `ollama create memejudge-4b` / `memejudge-9b`，先问一题看 Ollama 跑不跑得动（答得好不好由考试说）；之后 `exam run --model memejudge-9b --part test` 跟别的模型一样考。2026-12-20 第一次在 Hao 电脑上跑：装好了，4B 刚开始学就停了。Triton（Unsloth 的加速和 Qwen3.5 的线性注意力都是 Triton 写的）第一次要用它自带的 TinyCC 编一个小 C 程序（cuda_utils），编不过。真正的原因 2026-12-22 才看清：Hao 装的是 python.org 的 Python 3.13.4，它的 Windows 安装包错带了无 GIL 版的头文件（`pyconfig.h` 里多了一行 `#define Py_GIL_DISABLED 1`，[gh-135151](https://github.com/python/cpython/issues/135151)，3.13.5 修好），所以在这台电脑上任何 C 扩展都链接不过（`unresolved reference to '_Py_MergeZeroLocalRefcount'`、`'_Py_DecRefShared'`），换编译器也没用。`right_headers()` 认得出这种头文件，在工作文件夹里放一份改对的副本（`python-include`），`mend_build()` 让 Triton 编的时候先看这份；Hao 的 Python 一个字不改，装了 3.13.5 以后的 Python 就什么都不做。云端用 Wine 跑 Windows 版 Python 3.13.4 和同一个 TinyCC 重现了一样的报错，用这份头文件就编过、也加载了（显卡那部分云端试不了）。另外 Unsloth 没钉 triton-windows 的版本，装上的是最新的 3.9，而 PyTorch 被 Unsloth 限在 2.14，triton-windows 的 README 说 2.14 配 3.8。所以 `check` 先配好版本（`TRITON_FOR_TORCH`，给了 `--uv` 就装配套的那个，再在新的 Python 里重查一遍），再在单独的 Python 里跑 README 里那个加法小核（`TRITON_TEST`），编译器说的话就进了 check-log；不行就让 TinyCC 在 `cc-test` 里一步步编小文件（`tcc_steps()`：版本、小程序、Python 头文件、Triton 自己的 driver.c），把每一步说的写下来，再试电脑上别的 C 编译器（`other_compilers()`：Visual Studio 的 cl、gcc、clang；用 `CC` 告诉 Triton，记在 `c-compiler.txt`，train 也用它；gcc 读不了 `\\?\` 开头的路径，`mend_build()` 顺手去掉）；都不行就停，训练用的东西一样都不下。`finetune-test.bat` 也把临时文件放进 `test-run\finetune\tmp`。训练后面的几步在 Hao 电脑上还没跑到过，2026-12-22 先在云端用一个同样结构的小模型在 CPU 上从头走到尾（训练、合并、llama.cpp 的转换器、Ollama 0.40），又抓到一处：训练用的 transformers 5 把分词器存成它自己的类（`Qwen3_5Tokenizer`），转换器钉的 transformers 4.57 不认识，训完才会报错；分词器训练不会改，所以合并好的模型直接用原版的配置和分词器文件。预测后面几个 token 用的 MTP 层没训练，转换时不要（`--no-mtp`）。2026-12-23 第四次在 Hao 电脑上跑：头文件的修复生效了，显卡上的彩排从训练到 `ollama create` 都过了，停在最后问一题：最新的 llama.cpp 把 Qwen3.5 线性注意力的权重两两拼成一个（`attn_qkv_gate`、`ssm_beta_alpha`），他的 Ollama 旧一点，找的是分开的（`tensor 'blk.0.ssm_beta.weight' not found`）。所以转换器由 `finetune.py convert` 来跑（`convert()`），让它照旧分开写；新的 Ollama 两种都读，同一个小模型两种写法答得一字不差。同一天第五次（Hao 让 Claude 直接在他电脑上跑）：4B 12 分钟训完，考试测试部分带规则 82、不带规则 78；9B 30 分钟学完（显存最多 14.2 GB），停在合并：Unsloth 在刚训完的那个 Python 里合并，模型还占着内存，再打开 5 GB 的权重文件，Windows 就给不出了（`The paging file is too small for this operation to complete`，他的内存是 32 GB）。所以训练（`teach()`）改在自己的 Python 里跑，跑完内存就还了；合并（`merge()`）不加载模型，从文件到文件，一个权重一个权重地加上学到的，照 9B 的真实大小试，最多用 1.3 GB 内存。改过的权重写成 32 位：原来的权重正好落在 16 位的格子上，学到的改动常常不到半格，四舍五入回 16 位会抹掉一部分（在 Hao 的 9B 上估计有的层只剩七成多；Unsloth 为这个用随机取整），反正最后都转成 8 位。为了不再让人等几个小时才看到哪一步不行，`train` 在第一次正式训练前先彩排（`rehearse()`）：用一个同样宽、只有 4 层、权重随机的小模型（`small_copy()`）加最长的 8 课把每一步都走一遍，几分钟，走不通就停；同一版工具和同样的库版本只彩排一次（`rehearsed.txt`）。每走完一步记在 `taught.json`（学完了、合并好了、GGUF 做好了、进了 Ollama），后面的步骤出错，再跑就从那里接着来，不重新训练；课变了才重训。结果（2026-12-23）：考试测试部分 100 题，微调过的 9B 带规则 81、不带 81（没微调 81 / 73），4B 82 / 78（没微调 76 / 71），flash 82；再考评论报告里 Hao 定的 72 行（考试和课里都没有的），9B 对 48、4B 对 49、没微调的 9B 对 45、flash 对 53，全说「是梗」也有 46。课里四分之三是 Add，它们主要学会了多说「是梗」（那 72 行里他拒的 26 个只认出 6 个），没有比 flash 分得更清楚，所以没有接进机器人。
+- **贴吧小测试**（`tools/tieba_test.py`，`tieba-test.bat` 在 Hao 电脑上跑）。不是机器人的一部分，不跟着安装：用 aiotieba（要 Python 3.11 以上，装在测试自己的文件夹里）不登录读 4 个吧（抗压背锅、英雄联盟、lpl、无畏契约）：一页帖子、回复最多的 3 个帖子的第一页楼层和楼中楼、吧内搜「是什么梗」、网页版一次，隔 1.5 秒；写下能读多少、要不要登录或验证、里面有多少学过的梗（`tieba.md`、`tieba.json`）。只记标题和内容，不记谁发的。
+
+## 3.14 机器人自己定有把握的行（`sure.py`）
+
+PR #16 第 4 步，照方案文档的推荐（Hao 没改）：抽查 10%，机器人 Add 的梗直接进 memes.json、标上是机器人定的。和他定得一样的要求起初是 95%；2026-12-19 考完以后 Hao 选了 93%：95% 时它只能自己定测试题里 20% 的行（都是拒的，20 个全对），自己 Add 的那一段 47 个对了 45 个，多算一对一错以后是 94%，差一点；93% 时这一段也放开，一共定三分之二，测试题上 67 个对了 65 个。
+
+2026-12-22 拿他定完的评论报告（77 行，他没看过机器人会怎么定）对了一遍：照那时的门槛它会自己定 34 行，只对 28 行。错的 6 行里 5 行是它要拒的无畏契约说法：模型说是普通的话，他却 Add 了（不尬、好像串了、请输入文本……）；英雄联盟里模型说是普通的话的几乎都不是梗，考试的测试部分又只有 2 个无畏契约的「不是梗」，所以没查出来。于是改成每个游戏分开查，而且用他所有的决定来查（下面的「门槛」）：同一份报告上改成自己定 16 行、对 15 行（错的是风起今朝），世界赛决赛那份还是 10 行对 8 行（神牛、武神，第 9 条规则现在说了为什么不是梗）。
+
+2026-12-23 本来要再训一轮本地模型给 flash 把关，训之前先试了不用显卡的：打分模型除了看模型说「是不是梗」，也读它写的理由和意思（下面的 `leanings()`）。Hao 的 399 个决定，每个都由没见过它的打分模型和门槛来定：能替他定的从 40% 变成 62%，和他一样的从 92% 变成 94%（分法换了三次，每次都差不多）；英雄联盟要问他的从 44% 降到 29%，无畏契约还是 60%（他在那里拒过的太少）。照当时的情况重跑他最近两份报告（101 行，只用那之前的决定学）：从定 25 行、对 22 行变成定 32 行、对 29 行：多了自己拒的 8 行（对 7 行，错的是 bin哥牛逼），风起今朝改成问他。微调过的 4B 再当第二个判官就没有帮助了：在两个微调模型都没学过的 172 行上，只看结论时定 29 行，加上 4B 的票 33 行，改成读理由 79 行，再加 4B 的票 76 行。所以第二轮微调先不做。
+
+- **打分模型**（`facts()`、`features()`、`train()`）。只用你的决定学（决定记录里的先，再是缓存里的结论配上 memes.json 里的决定，`examples()`；机器人自己定的不算）。纯 Python 的逻辑回归（牛顿法，权重用 `RIDGE` 拉住），看结论的报告分类、种类（梗、名字、术语、普通的话、看不出）、是不是猜的、有没有意思、有没有视频网页或弹幕解释、句子里照字面用的比例、是不是日常词、单独发的人数、是不是已学的梗的新变体、像它的学过和拒过的有几个、模型写的话偏哪边、是不是句式或长文案；算出你会 Add 它的可能。
+- **模型写的话偏哪边**（`leanings()`、`leaning()`、`learn()`）。模型说「是梗」的时候，理由里写「带调侃意味」的你多半 Add，写「普通」「字面意思」的你多半拒；这比它的结论说得多。把理由和意思拆成一个字和两个字的小段（`pieces()`），至少在 `SEEN`（3）个说法里出现过的才算，每一段记下它在你 Add 的说法里比在你拒的里常见多少倍（取对数，就是朴素贝叶斯）；一个新说法的话偏哪边，就是它的小段加起来，除以段数的平方根。学权重的时候，每个说法的话都用没见过它的那几份学出来的表来读（和新报告里一样）：用见过它的表来读，每个都会偏向你定的那一边，权重就会太信它（`tests/test_sure.py` 拿随机的话查过：太信的话权重 3 以上，这样学是 0 上下）。表和权重一起存在 `sure.json`（399 个决定时约 2,500 段、47 KB，学一次 1 秒）。
+- **门槛**（`checked()`、`thresholds()`）。用你的决定来查：按说法的 sha1 分成 `FOLDS`（10）份，每一份用从别的 9 份学的打分模型（和它读话的表）打分，所以每个决定都由没见过它的模型来考。再每个游戏分开定门槛：从最有把握的往下数，自己 Add 的那一段（只算盲测通过或有解释的梗，`_group()` 是 0 或 1）和自己 Not a meme 的那一段，各要有这个游戏的至少 `MIN_CHECKED`（20）个说法、和你定得一样的占 `TARGET`（93%）以上（多算一对一错再比，几个碰巧对的不够）；两段不重叠。哪一边达不到，那一边就不自己定；所以刚开始学的游戏（以后的 Dota、CS）全部先问你，你定够了它才在那个游戏里自己定。句式、长文案、还没判的永远给你（`decide()`）。`py -m memelearner sure [--from DIR]` 学一次，说能自己定多少、准不准；学到的存在 `.cache/surf/sure.json`，报告读它，每次「完成」后用新的决定再学一次（`again()`）。
+- **报告里**（第 3.6 节）。机器人定了的行折在表格下面（「机器人自己定了的 N 个」），每行写着它定了什么、估计你有多大可能也这么定；Decision 空着就按它的（选项里写着「机器人：Add」），你选了就按你的。「完成」以后：它 Add 的梗在 memes.json 里标 `"by": "bot"`，它加进你学过的梗的新写法记在那个梗的 `bot_variants`，它拒的在 `rejected` 里标 `"by": "bot"`（`store.bot_phrases()`）；决定记录里那一行是 `"by": "bot"`。机器人自己的决定不拿来学：考试、规则、打分模型都跳过（`exam.decision_of()`、`skill.trainable()`），不然它错了会越学越错；你后来自己 accept 的写法（和它的梗）就算你的了。
+- **抽查**（`spot()`、`spot_checks()`）。它有把握的行里随机 `SPOT_SHARE`（10%）留在表格里给你定，你看不到它会怎么定（按「学的时间:说法」的 sha1 挑，再学一次以前都一样）；决定记录里记下它当时会怎么定（`bot`，`spot` 为真）。最近 `RECENT`（40）次抽查里有至少 `MIN_SPOT`（10）次、对的不到 `TARGET`（93%），它就先不自己定：它有把握的也全给你，都算抽查，对得多了再自己定。
+
 ## 4. 学到的梗（`store.py`、`data/memes.json`）
 
 ```
@@ -227,6 +258,7 @@ flowchart TD
 - `memes`：学到的梗，键是说法。衍生梗有 `source`：`{"phrase": "我们是冠军", "how": "learned"}`，来自哪个梗，和怎么知道的（video、explanation、learned 是 judge 查到的，guess 是猜的，note 是你在报告的补充里写的）。同一个梗的不同写法是一条（`variants.py` 认的：超威同意了、chovy同意了、三叔不同意），键是发得最多的那个，别的写法在 `variants` 里；`lookup()` 和 `find()` 用哪个写法都找得到；每个写法最多留 3 句例句。`apart` 是报告里你点掉的、样子像但不是这个梗的说法，以后不再当成它。`accept` 的时候给了变体，已经学过的梗也会并进来（它的补充、例句、来源、变体都留着），一个梗只有一条。`meaning` 是中文意思，`english` 是英文解释，没人填的时候是空字符串；`games` 是在哪些游戏里看到的；`examples` 和 `sources` 是最多 3 句例句和它们来自的视频，`accept` 的时候从上一次运行的候选里拿。
 - `use`：这个梗什么时候说、怎么说（第 3.8 节）：`{"when": ["打得烂"], "tone": "骂", "how": "...", "template": "XX出", "who": "选手", "by": "deepseek/deepseek-flash", "of": "...", "checked": false}`。`uses` 写之前没有这个字段；别的程序拿到的梗里没有的时候是 `None`。
 - `skeletons`、`slot`、`fills`、`slot2`、`fills2`、`wordlike`：梗自己的骨架、空位放什么、说法像不像日常词（第 3.11 节，`false` 是 Hao 说了不是）。没有的梗按说法、变体和用法的句式找。`plain_share`：judge 标的句子里有多少是字面用法（第 3 节），Hao 没说的时候，到了 0.25 就当日常词。`meme_when`：什么时候是梗、什么时候只是字面意思，judge 写的。`family`：意思不一样的分支挂在哪个梗族下（我们是路边 的是 我们是冠军，第 3.12 节）。字段按 `store.FIELDS` 的顺序存。
+- `by`、`bot_variants`：机器人自己定的（第 3.14 节）。`"by": "bot"` 是整个梗都是它学的，`bot_variants` 是它加进你学过的梗的写法；`rejected` 里的 `"by": "bot"` 是它拒的。这些不当成你的决定。
 - `rejected`：不要的说法（人名、队名、英雄名、日常说法），以后不再列成候选。也可以是整个句式：`"XX加油": {"reason", "date", "phrases": [拒过的那几个]}`，XX 大写，放什么名字的都不再列（第 3.12 节）。`forget` 可以撤销 accept、reject 或整个句式。
 - 说法都按机器人找到的样子写（`store.normal()`）：小写、半角，只留字母、数字和汉字，所以 `lookup("ＹＹＤＳ")` 也能找到 yyds。
 - 这个文件是机器人的成果，跟代码一起进 git（读到的弹幕在 `.cache/` 里，不进 git）。Hao accept 完推送上去，用 pip 装机器人的程序升级一下就拿到新的梗，别的程序也可以直接从 GitHub 读这个文件。
@@ -259,6 +291,10 @@ flowchart TD
 | 文件 | 内容 | 谁读写 |
 |---|---|---|
 | `data/memes.json` | 学到的梗和不要的说法（第 4 节） | store.py 读写，进 git |
+| `data/decisions.jsonl` | 决定记录：报告里你决定或打了 Mark 的每一行，模型被问了什么、答了什么，你怎么定的；机器人定的标 `"by": "bot"`（第 3.13、3.14 节） | review.py 往后加，exam.py、skill.py、sure.py 读，进 git |
+| `data/skill.json`、`data/skill.md` | 判梗规则和它们的状态（草稿、对、改过、删了）；`skill.md` 是给人看的同一份（第 3.13 节） | skill.py 读写，judging.py 读，进 git |
+| `.cache/surf/exam/` | 考试：`past.md` 和 `past.json`、`exam.json`（题）、每次考试的 `run-*.md` 和 `.json`、`compare.md`（第 3.13 节） | exam.py 写，不进 git |
+| `.cache/surf/sure.json` | 机器人的打分模型、读模型的话用的表和门槛（第 3.14 节） | sure.py 写，review.py 读，不进 git |
 | `data/surf_sources.json` | 每个游戏的标题词（words）和起点视频（seeds） | 你写，surf.py 读 |
 | `data/surf_common.txt` | 永远不列的日常说法（哈哈哈、加油、比赛） | 你写，surf.py 读 |
 | `data/nicknames.txt` | 选手外号表：一行一个选手，`Chovy = 超威, 大超, chooovy`；大小写、全角半角、重复的字母（chooooovy）都不算不同 | 你写，nicknames.py 读，进 git |
@@ -281,6 +317,7 @@ flowchart TD
 - **学到的东西进 git，读到的不进。** 梗是成果，要分享；弹幕又多又只对分析有用，留在本地。
 - **看专门讲梗的视频，不查百科。** 梗的意思最好从讲它的人那里来：讲梗的视频是新做的，跟着梗走；百科对游客关着，或者搜出不相干的东西。模型只是读视频、记下视频说了什么，不用自己的记忆。
 - **按骨架认梗，不只认短语。**（2026-12-14，Hao 提的，方案在设计文档「学梗方案：从短语到句式和上下文」里）很多梗是一个句式或者一段大家复制的话，一个说法只是它的一种写法：只认短语的话，同一个梗换个名字就成了另一个梗，句式和长文案只能靠里面的关键词碰上，像日常词的梗一出现就算。所以梗存成骨架（不变的字）加空位（会变的地方，放什么有类型：人名、位置、按键、见过的词），找新梗的时候也找句式和长文案，一个句式在报告里是一行、学成一个梗、拒也一次拒整个句式。像日常词的梗只在整句发、套上句式、或者那一刻大家正在刷它的时候算，别的标「要看上下文」，说梗和翻译器只用确定的。合不合并、拒不拒整个句式，还是 Hao 在网页上定。
+- **机器人只自己定有把握的，而且一直被抽查。**（2026-12-19，Hao 提的）判梗规则和打分模型都只从 Hao 的决定里学，每个游戏分开、在它没学过的决定上到 93% 才放开（起初 95%，考完以后 Hao 改的），放开以后还随机抽 10% 给他定，错多了就收回。它自己的决定不拿来学，不然错一次会越学越错。先蒸馏规则（带例子，他能看能改）和一个小打分模型，不先训练大模型：几百个决定训练不出比 flash 更好的模型；决定记录攒到上千条，再在 5080 上用 LoRA 训练本地模型，考得过 flash 才换。
 - **不需要装别的包。** 跟翻译器一样只用 Python 自带的库，pip 安装和打包成 exe 都简单。只有听讲梗视频要装 faster-whisper，而且是可选的。
 
 ## 8. 想改效果，改哪里
@@ -297,6 +334,8 @@ flowchart TD
 | 每个视频多读或少读楼中楼 | `surf.py` 开头的 `COMMENT_THREADS`（0 就不读，评论也只读热门的第一页） |
 | 不要列别的程序已经知道的词 | `--known 词表文件或文件夹`，或环境变量 `MEMELEARNER_KNOWN` |
 | 每个梗多存几句例句 | `store.py` 的 `EXAMPLES` |
+| judge 照的判梗规则 | `py -m memelearner skill`（检查页：对、改、删、自己加）；`skill draft` 让模型补草稿；`exam run` 看带上规则准不准 |
+| 机器人自己定得多一点或少一点 | `sure.py` 开头的 `TARGET`（要和你一样的比例）、`MIN_CHECKED`（每个游戏至少查过几个说法）、`SPOT_SHARE`（抽查多少）、`RECENT` 和 `MIN_SPOT`（最近几次抽查算数） |
 | 梗的场面不够细或者不对 | 改 `data/occasions.txt`（加场面、改说明），再运行 `py -m memelearner uses`：场面全被去掉的梗会重新标；要全部重标就加 `--again`（打了勾的不改） |
 | 自己说梗：说几句、抽几个梗、一句多长 | `saying.py` 开头的 `COUNT`、`CANDIDATES`、`LINE_LENGTH`、`LINES`（给模型看几句例句）、`FUNNY_SHOWN`、`WRONG_SHOWN` |
 | 看直播出梗：多久看一次、看多少弹幕、说几句 | `livesay.py` 开头的 `EVERY`（也可以 `--every`）、`WINDOW`、`MIN_DANMU`、`DANMU_SHOWN`、`COUNT`（也可以 `-n`）、`RECENT`、`LAST`；刚说过的梗少来多少：`saying.AGAIN` |

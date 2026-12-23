@@ -51,8 +51,18 @@ empty again.
   again; with lines clicked off, only the others are turned down, one by one. Copypasta is
   learned and turned down with its other versions as its variants.
 - Not sure yet, or no decision, leaves it for the next report.
+- The bot decides the rows it is sure of by itself (sure.py: in each game only as far as
+  it decided as you did on TARGET of your decisions there): they are apart, folded under
+  the table, each with what it decided. Leave one and 完成 learns it as the bot decided,
+  marked as the bot's ("by": "bot" in memes.json and in the decision log), or choose a
+  Decision and yours goes. A few rows it is sure of are spot checks: they are in the table
+  like the others, without what it would decide, and the log keeps that beside your
+  decision. After 完成 it learns again, with your new decisions (sure.again()).
 - The Marks score the model as on the first scorecard: Correct 1, Half correct ½, Correct,
   no meaning ½, No point 0, Wrong −1; I don't know isn't counted. Each answer counts once.
+- Every row you decided or marked goes into the decision log (decisions.py), with what the
+  model was asked and answered: once for each choice, not again at the next 完成 while
+  your choice and the model's answer stay the same.
 
 The page is only served to this computer (127.0.0.1), and only through the link the bot
 opens, which holds a random token, so another web page can't change your choices.
@@ -69,7 +79,7 @@ import time
 import urllib.parse
 import webbrowser
 
-from . import explainers, judging, meanings, skeletons, store, surf, variants
+from . import decisions, explainers, judging, meanings, skeletons, store, sure, surf, variants
 
 MARKS = ("Correct", "Half correct", "Correct, no meaning", "No point", "Wrong", "I don't know")
 POINTS = {"Correct": 1, "Half correct": 0.5, "Correct, no meaning": 0.5, "No point": 0,
@@ -269,9 +279,12 @@ def rows(last=None):
     "meaning", "english", "why", "guess", "source" (where it comes from: {"phrase", "how"} or
     None), "when", "plain_share", "wordlike": the judge's (judging.judge()), "test": the
     blind test it failed, or None, "model": which model judged it ("" when none did yet),
-    "answer": which answer a Mark is on, "group", "told": where its meaning comes from
+    "answer": which answer a Mark is on, "asked": what the model was asked (None for an
+    answer from before the judge kept it), "skill": the mark of the rules it went by
+    (skill.py; "" for none), "group", "told": where its meaning comes from
     (_told()), "unexplained": True when explain looked it up and found nothing that explains
-    it}."""
+    it, and "bot": what the bot decides by itself ({"decision", "p", "spot"}, sure.mark()),
+    only on a row it decides}."""
     last = surf._load_json(surf.CANDIDATES_FILE, {}) if last is None else last
     done = store.phrases()
     data = store.load()
@@ -323,6 +336,7 @@ def rows(last=None):
             "plain_share": verdict.get("plain_share"), "wordlike": bool(verdict.get("wordlike")),
             "test": verdict.get("test") if verdict.get("verdict") == "watching" else None,
             "model": verdict.get("model", ""), "answer": _answer(verdict) if verdict else "",
+            "asked": verdict.get("asked"), "skill": verdict.get("skill") or "",
             "group": _group(verdict), "told": _told(verdict, learned),
             "unexplained": _unexplained(verdict, looked.get(key) or {})})
     verdicts = {row["key"]: c.get("judge") or {} for row, c in zip(made, found)}
@@ -334,6 +348,10 @@ def rows(last=None):
             row["told"] = _told(verdicts[row["key"]], row["learned"]["phrase"])  # another's
         merged.append(row)
     merged.sort(key=lambda row: (row["group"], -row["people"]))
+    try:
+        sure.mark(merged)
+    except Exception as error:  # a broken sure.json: the report opens all the same
+        print(f"The bot decides no row by itself this time: {error!r}")
     return merged
 
 
@@ -354,7 +372,8 @@ def _load():
     if state.get("version") != VERSION:
         state = {}
     return {"version": VERSION, "rows": dict(state.get("rows") or {}),
-            "scored": dict(state.get("scored") or {}), "done": list(state.get("done") or [])}
+            "scored": dict(state.get("scored") or {}), "done": list(state.get("done") or []),
+            "logged": dict(state.get("logged") or {})}
 
 
 def _save(state):
@@ -504,22 +523,28 @@ def finish(rows, model=None):
     """What 完成 does (see the top of this file). model merges your notes (default: the
     judge's, with judging.LOCAL_MODEL standing in when an online one can't be reached).
 
-    Returns {"done": when, "added": [{"phrase": the meme as learned, "meaning", "from":
+    Returns {"done": when, "added": [{"phrase": the meme as learned, "by": "bot" only when
+    the bot decided it by itself (sure.py), "meaning", "from":
     "merged" (the model merged your note), "note" (your note is the meaning, word for word),
     "judge" (the judge's meaning), "learned" (the meaning it was learned with before) or ""
     (no meaning), "model": the model that merged, "missing": names and quoted words of your
     note the meaning leaves out, "variants": the variants it got, "learned": whether it was
     learned before, "source": where it comes from, as kept (_source()), "template": the
-    template it was learned on (我们是XX), or ""}], "rejected": [{"phrase", "reason",
-    "variants": turned down with it, and for a template "pattern": True when it was turned
+    template it was learned on (我们是XX), or ""}], "rejected": [{"phrase", "by" (as in
+    "added"), "reason", "variants": turned down with it, and for a template "pattern": True when it was turned
     down whole (its phrase then as "rejected" holds it: XX翻了), False when only the lines
     you didn't click off were}], "left": [{"phrase", "decision"}], "score": {model:
     {"points", "answers": the answers
-    counted, "marks": {mark: how many}}}}. Raises judging.ModelUnavailable, learning
-    nothing, when your notes need a model to merge them and none can be asked."""
+    counted, "marks": {mark: how many}}}, "logged": how many rows went into the decision log
+    (_log()), or why none could, "sure": what the bot learned again from your decisions
+    (_again())}. Raises judging.ModelUnavailable, learning nothing, when your notes need a
+    model to merge them and none can be asked."""
     state = _load()
     picked = chosen(rows, state)
-    decided = lambda row: picked[row["key"]]["decision"]
+    bot = lambda row: row["bot"]["decision"] if row.get("bot") and not row["bot"]["spot"] \
+        else ""  # what the bot decides by itself (not on a spot check: that's yours)
+    by = lambda row: "bot" if bot(row) and not picked[row["key"]]["decision"] else "you"
+    decided = lambda row: picked[row["key"]]["decision"] or bot(row)
     note = lambda row: " ".join(picked[row["key"]]["note"].split())
     base = lambda row: _base(row, picked[row["key"]]["mark"])
     kept = lambda row: [p for p in _variants(row) if p not in picked[row["key"]]["apart"]]
@@ -539,7 +564,7 @@ def finish(rows, model=None):
     sources = {row["key"]: _note_source(row, note(row), known) or
                _source(row, picked[row["key"]]["mark"]) for row in adds}
     _untangle(adds, sources, memes)
-    added = []
+    added, learned_as = [], {}  # learned_as: {key: the meme an Add was learned as}
     for row in adds:
         meaning, english = base(row)
         result = merged.get(store.normal(head(row)))
@@ -561,8 +586,10 @@ def finish(rows, model=None):
                             variants=joining, apart=picked[row["key"]]["apart"],
                             source=sources[row["key"]],
                             when=row.get("when", "") if judged else "",
-                            plain_share=row.get("plain_share") if judged else None, **shape)
-        added.append({"phrase": meme["phrase"], "meaning": meaning,
+                            plain_share=row.get("plain_share") if judged else None,
+                            by=by(row), **shape)
+        added.append({"phrase": meme["phrase"], **({"by": "bot"} if by(row) == "bot" else {}),
+                      "meaning": meaning,
                       "template": row["pattern"] if template(row) else "",
                       "from": ("merged" if result["model"] else "note") if result else
                       (("learned" if row.get("learned") else "judge") if meaning else ""),
@@ -570,17 +597,21 @@ def finish(rows, model=None):
                       "missing": result["missing"] if result else [],
                       "variants": joining, "learned": bool(row.get("learned")),
                       "source": meme["source"]})
+        learned_as[row["key"]] = {"phrase": meme["phrase"], "meaning": meaning,
+                                  "english": english}
     rejected = []
     for row in turned:
-        reason = note(row) or f"not a meme (report {time.strftime('%Y-%m-%d')})"
+        reason = note(row) or (sure.BOT_REASON if by(row) == "bot" else
+                               "not a meme (report {})").format(time.strftime('%Y-%m-%d'))
         if template(row) and not picked[row["key"]]["apart"]:  # the whole template
             pattern = store.reject_pattern(row["pattern"], kept(row), reason)
             rejected.append({"phrase": pattern, "reason": reason, "variants": kept(row),
                              "pattern": True})
             continue
         for phrase in ([] if template(row) else [row["phrase"]]) + kept(row):
-            store.reject(phrase, reason)
-        rejected.append({"phrase": row["phrase"], "reason": reason, "variants": kept(row),
+            store.reject(phrase, reason, by=by(row))
+        rejected.append({"phrase": row["phrase"], **({"by": "bot"} if by(row) == "bot" else {}),
+                         "reason": reason, "variants": kept(row),
                          **({"pattern": False} if template(row) else {})})
     gone = {row["key"] for row in adds + turned}
     left = [{"phrase": row["phrase"], "decision": decided(row)}
@@ -597,15 +628,58 @@ def finish(rows, model=None):
             counted["points"] += POINTS[mark]
             counted["answers"] += 1
         state["scored"][row["key"]] = row["answer"]
+    when = time.strftime("%Y-%m-%d %H:%M")
+    logged = _log(rows, picked, note, learned_as, state, when, bot)
     for key in gone:
         state["rows"].pop(key, None)
-    result = {"done": time.strftime("%Y-%m-%d %H:%M"), "added": added, "rejected": rejected,
-              "left": left, "score": score}
+        state["logged"].pop(key, None)
+    result = {"done": when, "added": added, "rejected": rejected, "left": left,
+              "score": score, "logged": logged, "sure": _again()}
     state["done"].append({"done": result["done"], "added": [a["phrase"] for a in added],
                           "rejected": [r["phrase"] for r in rejected], "left": len(left),
                           "score": score})
     _save(state)
     return result
+
+
+def _log(rows, picked, note, learned_as, state, when, bot=lambda row: ""):
+    """Put the rows you decided or marked into the decision log (decisions.py), each once
+    for what you chose: a row left for the next report goes in again only when your choice
+    or the model's answer changed (state["logged"]). A row the bot decided (bot(row): its
+    decision) goes in with it as the decision, "by": "bot", unless you chose one. Returns how
+    many went in, or why none could (the log couldn't be written: what you decided is
+    learned all the same)."""
+    records, signatures = [], {}
+    for row in rows:
+        choice = dict(picked[row["key"]], note=note(row))
+        by = "you"
+        if not choice["decision"] and bot(row):
+            choice["decision"], by = bot(row), "bot"
+        if not decisions.chose(choice):
+            continue
+        signature = json.dumps([row["answer"], choice["mark"], choice["decision"],
+                                choice["note"], choice["apart"]], ensure_ascii=False)
+        if state["logged"].get(row["key"]) == signature:
+            continue  # in the log since an earlier 完成, and nothing changed
+        records.append(decisions.record(row, choice, when, by, learned_as.get(row["key"])))
+        signatures[row["key"]] = signature
+    try:
+        logged = decisions.append(records)
+    except OSError as error:
+        return f"couldn't write {decisions.path()}: {error}"
+    state["logged"].update(signatures)
+    return logged
+
+
+def _again():
+    """The bot learns again which rows it may decide, with the decisions just made
+    (sure.again()): {"model": what it learned, sure.build()'s, "checks": how its spot
+    checks went, sure.spot_checks()}, or {"error"} when it couldn't (nothing else is
+    undone)."""
+    try:
+        return {"model": sure.again(), "checks": sure.spot_checks()}
+    except Exception as error:  # what you decided is learned already: never lose it to this
+        return {"error": repr(error)}
 
 
 def summary(result):
@@ -617,7 +691,8 @@ def summary(result):
              "learned": "as learned before",
              "": "no meaning yet: add one with py -m memelearner accept PHRASE --note ..."}
     for a in added:
-        lines.append(f"  + {a['phrase']}: {a['meaning'] or '-'} ({whose[a['from']]})")
+        bot = ", decided by the bot" if a.get("by") == "bot" else ""
+        lines.append(f"  + {a['phrase']}: {a['meaning'] or '-'} ({whose[a['from']]}{bot})")
         if a.get("template"):
             lines.append(f"    on its template {a['template']}")
         if a.get("variants"):
@@ -638,6 +713,19 @@ def summary(result):
         marks = ", ".join(f"{mark} {n}" for mark, n in counted["marks"].items())
         lines.append(f"{model}: {counted['points']:g} points for {counted['answers']} "
                      f"answers ({marks})")
+    logged = result.get("logged")
+    if isinstance(logged, str):
+        lines.append(f"The decision log wasn't written: {logged}")
+    elif logged:
+        lines.append(f"Kept {logged} decision{'' if logged == 1 else 's'} in the decision log "
+                     f"({decisions.NAME}).")
+    learned = result.get("sure") or {}
+    if learned.get("error"):
+        lines.append(f"The bot couldn't learn again which rows it may decide: "
+                     f"{learned['error']}")
+    elif learned.get("model"):
+        lines += ["Which rows the bot may decide by itself, learned again:"] + \
+            ["  " + line for line in sure.described(learned["model"], learned["checks"])]
     return lines
 
 
@@ -648,19 +736,25 @@ def _short(model):
 
 
 def page(rows, picked, token, line=""):
-    """The report's HTML, with its rows and your choices in it."""
+    """The report's HTML, with its rows and your choices in it. What the bot decides by
+    itself is on its rows, but not on a spot check's (you decide those without it)."""
     models = collections.Counter(row["model"] for row in rows if row["model"])
     model = judging.MODEL if judging.MODEL in models else \
         (models.most_common(1)[0][0] if models else "")  # the column's; others are marked
+    bots = [row["bot"] for row in rows if row.get("bot")]
     data = {"token": token, "about": line, "model": model, "name": _short(model),
             "marks": MARKS, "decisions": DECISIONS, "shown": SHOWN, "order": ORDER,
             "picked": picked, "games": judging.GAMES,
-            "rows": [{k: row.get(k) for k in ("key", "phrase", "pattern", "shape", "people",
-                                              "variants", "settled", "names", "learned",
-                                              "games", "examples", "kind", "meaning", "why",
-                                              "guess", "source", "test", "model", "told",
-                                              "unexplained", "when", "plain_share",
-                                              "wordlike")}
+            "sure": {"decided": sum(not b["spot"] for b in bots),
+                     "spot": sum(bool(b["spot"]) for b in bots), "target": sure.TARGET,
+                     "checks": sure.spot_checks()},
+            "rows": [dict({k: row.get(k) for k in ("key", "phrase", "pattern", "shape",
+                                                   "people", "variants", "settled", "names",
+                                                   "learned", "games", "examples", "kind",
+                                                   "meaning", "why", "guess", "source", "test",
+                                                   "model", "told", "unexplained", "when",
+                                                   "plain_share", "wordlike")},
+                          bot=row["bot"] if row.get("bot") and not row["bot"]["spot"] else None)
                      for row in rows]}
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")  # never ends the tag
     return PAGE.replace("__DATA__", text)
@@ -860,7 +954,7 @@ thead th:last-child { border-top-right-radius: 10px; }
 tbody tr:last-child td { border-bottom: 0; }
 td.phrase { font-size: 16px; font-weight: 600; word-break: break-all; min-width: 6em; }
 td.phrase .written { font-size: 14px; font-weight: 400; }
-td.phrase .flag { display: block; font-size: 13px; font-weight: 400; }
+td.phrase .flag { display: inline-block; width: 100%; font-size: 13px; font-weight: 400; }  /* inline-block: a struck-through phrase doesn't strike its flags */
 td.phrase .long { font-size: 14px; min-width: 12em; }
 tr.group td { border-bottom: 0; padding-bottom: 2px; }
 tr.variants td { padding-top: 0; font-size: 14px; color: var(--muted); }
@@ -903,6 +997,10 @@ button:disabled { opacity: .5; cursor: default; }
   padding: 2px 18px 14px; margin-bottom: 20px; }
 #result ul { margin: 4px 0; padding-left: 1.3em; }
 #result li { margin: 3px 0; }
+details.bots { margin-top: 22px; }
+details.bots > summary { cursor: pointer; font-weight: 600; padding: 8px 2px; }
+details.bots .note { margin: 0 2px 10px; }
+td.phrase .bot { color: var(--accent); font-style: normal; }
 </style>
 </head>
 <body>
@@ -911,11 +1009,18 @@ button:disabled { opacity: .5; cursor: default; }
 <p class="lead" id="lead"></p>
 <section id="result" hidden></section>
 <div class="table"><table>
-<thead><tr><th>Meme</th><th>People</th><th>Example lines</th><th id="model"></th>
+<thead><tr><th>Meme</th><th>People</th><th>Example lines</th><th class="model"></th>
 <th>Decision</th><th>My meaning</th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
 <p class="note" id="order"></p>
+<details class="bots" id="bots" hidden><summary id="bots-title"></summary>
+<p class="note" id="bots-lead"></p>
+<div class="table"><table>
+<thead><tr><th>Meme</th><th>People</th><th>Example lines</th><th class="model"></th>
+<th>Decision</th><th>My meaning</th></tr></thead>
+<tbody id="bot-rows"></tbody>
+</table></div></details>
 </main>
 <footer><div class="bar"><span id="counts"></span><span id="status" role="status" aria-live="polite"></span>
 <button id="done" type="button">完成</button></div></footer>
@@ -935,7 +1040,7 @@ const WHAT = {template: "放进 XX 的（不是这个梗的点一下）：", cop
 const WHOSE = {merged: "和你的补充合成的", note: "你的原话", judge: "模型的意思",
                learned: "原来学的意思",
                "": "还没有意思：之后用 py -m memelearner accept 它 --note \"...\" 补上"};
-const picked = DATA.picked, rowOf = {}, saving = new Set(), typing = new Map();
+const picked = DATA.picked, rowOf = {}, rowData = {}, saving = new Set(), typing = new Map();
 const statusLine = document.getElementById("status");
 
 function el(tag, props, ...children) {  // children are text or elements, never HTML
@@ -965,9 +1070,13 @@ async function post(path, body) {
   return answer;
 }
 
+function decisionOf(row) {  // yours, or else what the bot decided by itself
+  return picked[row.key].decision || (row.bot ? row.bot.decision : "");
+}
+
 function save(key, field, value) {
   picked[key][field] = value;
-  if (field === "decision") { rowOf[key].dataset.decision = value; count(); }
+  if (field === "decision") { rowOf[key].dataset.decision = decisionOf(rowData[key]); count(); }
   show("正在存…");
   const job = post("/save", {key, field, value}).then(
     () => { if (saving.size === 1) show("已存 " + new Date().toLocaleTimeString()); },
@@ -976,8 +1085,8 @@ function save(key, field, value) {
   job.finally(() => saving.delete(job));
 }
 
-function dropdown(options, value, label, key, field) {
-  const box = el("select", {"aria-label": label}, el("option", {value: ""}, "—"));
+function dropdown(options, value, label, key, field, empty) {  // empty: what "" says
+  const box = el("select", {"aria-label": label}, el("option", {value: ""}, empty || "—"));
   for (const option of options) box.append(el("option", {value: option}, option));
   box.value = value || "";
   box.addEventListener("change", () => save(key, field, box.value));
@@ -1054,6 +1163,10 @@ function meme(row) {  // the pattern, the way most write it, and the learned mem
     cell.append(row.phrase);
   }
   if (row.learned) cell.append(el("span", {class: "flag"}, "已学的梗「" + row.learned.phrase + "」的新变体：Add 就加进它"));
+  if (row.bot) {  // how sure it is: its chance that you'd decide so
+    const sure = Math.round(100 * (row.bot.decision === "Add" ? row.bot.p : 1 - row.bot.p));
+    cell.append(el("span", {class: "flag bot"}, `机器人定了：${row.bot.decision}（它估计你 ${sure}% 会这么定）`));
+  }
   if ((row.games || []).length > 1) {  // one row for a meme found in more than one game
     cell.append(el("span", {class: "flag"}, row.games.map(game => DATA.games[game] || game).join("、") + "的弹幕里都有"));
   }
@@ -1095,8 +1208,10 @@ function variants(row) {  // its variants, each one a button that keeps it out, 
   return cell;
 }
 
-const body = document.getElementById("rows"), notes = [];
+const body = document.getElementById("rows"), botBody = document.getElementById("bot-rows"), notes = [];
 for (const row of DATA.rows) {
+  rowData[row.key] = row;
+  const into = row.bot ? botBody : body;  // the bot's own decisions go apart, folded
   const lines = el("td", {class: "lines"});
   for (const line of row.examples.slice(0, DATA.shown)) lines.append(el("div", {}, "「" + line + "」"));
   const answer = el("td", {class: "answer"},
@@ -1104,16 +1219,16 @@ for (const row of DATA.rows) {
   const note = noteBox(row);
   notes.push(note);
   const more = row.variants.length || row.names.length || (row.settled || []).length;
-  const tr = el("tr", {"data-decision": picked[row.key].decision || "", class: more ? "group" : ""},
+  const tr = el("tr", {"data-decision": decisionOf(row), class: more ? "group" : ""},
     meme(row), el("td", {class: "people"}, String(row.people)), lines,
     answer, el("td", {}, dropdown(DATA.decisions, picked[row.key].decision, "Decision: " + row.phrase,
-                                  row.key, "decision")),
+                                  row.key, "decision", row.bot ? "机器人：" + row.bot.decision : "")),
     el("td", {}, note));
   rowOf[row.key] = tr;
-  body.append(tr);
-  if (more) body.append(el("tr", {class: row.shape === "copypasta" ? "variants long" : "variants"}, variants(row)));
+  into.append(tr);
+  if (more) into.append(el("tr", {class: row.shape === "copypasta" ? "variants long" : "variants"}, variants(row)));
 }
-document.getElementById("model").textContent = DATA.name || "Model";
+for (const th of document.querySelectorAll("th.model")) th.textContent = DATA.name || "Model";
 document.getElementById("lead").textContent = (DATA.about ? DATA.about + "。" : "") +
   `${DATA.rows.length} 个梗，最像梗的在前。一行一个梗：上面是句式（XX 是放人名的地方）和发得最多的说法，` +
   "下面是它的变体（换了人名或外号、加了「不」、省了几个字的写法），有不是这个梗的就点一下它。" +
@@ -1124,17 +1239,45 @@ document.getElementById("lead").textContent = (DATA.about ? DATA.about + "。" :
   "合成一句，你标了 Wrong 的意思不用；已学的梗的新变体加进那个梗），Not a meme 的连变体以后不再列出" +
   "（你写的当理由），Not sure yet 和没选的留到下次。";
 document.getElementById("order").textContent = DATA.order;
+const target = Math.round(DATA.sure.target * 100), checks = DATA.sure.checks;
+if (DATA.sure.decided) {
+  const theirs = DATA.rows.filter(row => row.bot);
+  const adds = theirs.filter(row => row.bot.decision === "Add").length;
+  document.getElementById("bots").hidden = false;
+  document.getElementById("bots-title").textContent =
+    `机器人自己定了的 ${theirs.length} 个（Add ${adds} · Not a meme ${theirs.length - adds}）：点开看，不对的改 Decision`;
+  document.getElementById("bots-lead").textContent =
+    `机器人照你以前的决定学的，每个游戏分开查过，和你定得一样的有 ${target}% 以上的那部分才自己定。` +
+    "不改就按它定的学，记成机器人定的（以后不拿来学）；你选了 Decision 的按你的。";
+  document.getElementById("lead").textContent += ` 机器人自己定了 ${theirs.length} 个，折在表格下面。`;
+}
+if (DATA.sure.spot) {
+  document.getElementById("lead").textContent += ` 表格里有 ${DATA.sure.spot} 个是机器人有把握的，随机抽给你定，` +
+    "用来检查它（不告诉你它会怎么定）。";
+}
+if (checks.paused) {
+  document.getElementById("lead").textContent += ` 机器人最近的抽查错得多（${checks.recent.checked} 次对了 ` +
+    `${checks.recent.right} 次），这次它有把握的也全给你定，都算抽查，对得多了它再自己定。`;
+}
 
-function tally() {
-  const counts = {"Add": 0, "Not a meme": 0, "Not sure yet": 0, "": 0};
-  for (const row of DATA.rows) counts[picked[row.key].decision || ""] += 1;
+function tally() {  // bot: how many of them the bot decided
+  const counts = {"Add": 0, "Not a meme": 0, "Not sure yet": 0, "": 0, bot: {"Add": 0, "Not a meme": 0}};
+  for (const row of DATA.rows) {
+    counts[decisionOf(row)] += 1;
+    if (row.bot && !picked[row.key].decision) counts.bot[row.bot.decision] += 1;
+  }
   return counts;
+}
+
+function byBot(n, words) {
+  return n ? `（${words || "机器人"} ${n}）` : "";
 }
 
 function count() {
   const counts = tally();
   document.getElementById("counts").textContent =
-    `Add ${counts["Add"]} · Not a meme ${counts["Not a meme"]} · Not sure yet ${counts["Not sure yet"]} · 没选 ${counts[""]}`;
+    `Add ${counts["Add"]}${byBot(counts.bot["Add"])} · Not a meme ${counts["Not a meme"]}` +
+    `${byBot(counts.bot["Not a meme"])} · Not sure yet ${counts["Not sure yet"]} · 没选 ${counts[""]}`;
 }
 count();
 
@@ -1151,13 +1294,14 @@ function list(title, items) {
 function results(result) {
   const section = document.getElementById("result");
   section.replaceChildren();
+  const whose = item => item.by === "bot" ? "（机器人定的）" : "";
   list(`学会了 ${result.added.length} 个梗`, result.added.map(a => [
-    el("b", {}, a.phrase), "：" + (a.meaning || "—") + "（" + WHOSE[a.from] + "）" +
+    el("b", {}, a.phrase), whose(a) + "：" + (a.meaning || "—") + "（" + WHOSE[a.from] + "）" +
     (a.template ? " 句式「" + a.template + "」" : "") +
     (a.variants.length ? (a.learned ? " 加了变体 " : " 变体 ") + a.variants.join("、") : "") +
     (a.source ? ` 来源「${a.source.phrase}」（${HOW[a.source.how] || HOW.guess}）` : "") +
     (a.missing.length ? " 请检查：没写进你补充里的 " + a.missing.join("、") : "")]));
-  list(`不再列出 ${result.rejected.length} 个`, result.rejected.map(r => [el("b", {}, r.phrase), "：" + r.reason +
+  list(`不再列出 ${result.rejected.length} 个`, result.rejected.map(r => [el("b", {}, r.phrase), whose(r) + "：" + r.reason +
     (r.pattern === true ? "（整个句式，以后套上它的都不列）" : r.pattern === false
       ? "（只拒了没点掉的 " + r.variants.join("、") + "）"
       : r.variants.length ? "（还有变体 " + r.variants.join("、") + "）" : "")]));
@@ -1166,15 +1310,36 @@ function results(result) {
     el("b", {}, model.split("/").pop()), `：${s.points} 分，算了 ${s.answers} 个回答（` +
     Object.entries(s.marks).map(([mark, n]) => `${mark} ${n}`).join("，") + "）"]);
   list("模型得分", scores.length ? scores : [["这次没有标 Mark"]]);
+  learnedAgain(result.sure);
   section.append(el("p", {}, "bot 已经停了，可以关掉这个页面。下次运行会列出留下的和新的说法。"));
   section.hidden = false;
   window.scrollTo({top: 0, behavior: "smooth"});
 }
 
+function learnedAgain(found) {  // what the bot learned again from your decisions
+  if (!found) return;
+  if (found.error) { list("机器人重新学", [["没学成：" + found.error]]); return; }
+  const m = found.model, c = found.checks;
+  if (!m.weights) {
+    list("机器人重新学", [[`你的决定还不够多（${m.learned} 个），机器人先不自己定。`]]);
+    return;
+  }
+  const part = (name, counted) => counted.n
+    ? `自己 ${name} ${counted.n} 个，${counted.right} 个和你定的一样`
+    : `自己 ${name} 还不够准（要在 ${target}% 以上），先不自己定`;
+  const items = [[`用你的 ${m.learned} 个决定学，也用它们检查（每个都由没见过它的来考），每个游戏分开算：`]];
+  for (const [game, g] of Object.entries(m.games).sort((a, b) => b[1].checked - a[1].checked))
+    items.push([el("b", {}, DATA.games[game] || game), `，${g.checked} 个：${part("Add", g.add)}；` +
+                `${part("Not a meme", g.not)}；问你 ${g.asked} 个`]);
+  if (c.checked) items.push([`抽查：${c.checked} 次对了 ${c.right} 次` + (c.paused ? "；最近错得多，先不自己定" : "")]);
+  list("机器人重新学了", items);
+}
+
 document.getElementById("done").addEventListener("click", async () => {
   for (const note of notes) note.flush();
   const counts = tally();
-  if (!confirm(`学会 ${counts["Add"]} 个，不再列出 ${counts["Not a meme"]} 个，其余 ` +
+  if (!confirm(`学会 ${counts["Add"]} 个${byBot(counts.bot["Add"], "机器人定的")}，不再列出 ` +
+               `${counts["Not a meme"]} 个${byBot(counts.bot["Not a meme"], "机器人定的")}，其余 ` +
                `${counts["Not sure yet"] + counts[""]} 个留到下次。现在完成吗？`)) return;
   await Promise.allSettled([...saving]);
   lock(true);
