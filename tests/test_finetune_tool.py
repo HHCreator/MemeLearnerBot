@@ -7,6 +7,8 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import types
 import unittest
@@ -226,6 +228,28 @@ class FinetuneToolTest(unittest.TestCase):
                            ("config.json", "merged's")):
             with open(os.path.join(merged, name), encoding="utf-8") as f:
                 self.assertEqual(f.read(), said)
+
+    def test_the_gguf_file_has_the_weights_as_an_older_ollama_reads_them(self):
+        # Hao's fourth run: the newest llama.cpp joins them two by two, and his Ollama said
+        # "tensor 'blk.0.ssm_beta.weight' not found"
+        llama = os.path.join(self.folder, "llama.cpp")
+        os.makedirs(os.path.join(llama, "conversion"))
+        for name, said in (("conversion/__init__.py", ""),
+                           ("conversion/qwen.py", "class Qwen3_5TextModel:\n"
+                                                  "    _SHARED_INPUT_MERGES = ('joined',)\n"),
+                           ("convert_hf_to_gguf.py",
+                            "import sys\nfrom conversion.qwen import Qwen3_5TextModel as model\n"
+                            "if __name__ == '__main__':\n"
+                            "    print(model._SHARED_INPUT_MERGES, sys.argv[1:], __file__)\n"
+                            "    sys.exit(3)\n")):
+            with open(os.path.join(llama, name), "w", encoding="utf-8") as f:
+                f.write(said)
+        ran = subprocess.run([sys.executable, finetune.__file__, "convert", llama, "merged",
+                              "--outfile", "x.gguf", "--no-mtp"], capture_output=True, text=True)
+        script = os.path.join(llama, "convert_hf_to_gguf.py")
+        self.assertEqual(ran.stdout.strip(), "() ['merged', '--outfile', 'x.gguf', '--no-mtp'] "
+                                             + script, ran.stderr)
+        self.assertEqual(ran.returncode, 3)  # what the converter says of itself comes through
 
     def run_train(self, lessons, works, base=None):
         """train() with everything that needs a GPU, llama.cpp or Ollama played by stand-ins:

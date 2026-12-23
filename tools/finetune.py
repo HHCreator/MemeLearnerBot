@@ -53,6 +53,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -270,6 +271,24 @@ def try_model(name, lesson, words=None):
     print(f"{name} answered in {clock(time.monotonic() - started)}: {text[:300]}")
     print(f"(the lesson's answer: {lesson['messages'][2]['content'][:300]})")
     return True
+
+
+def convert(llama_cpp, options):
+    """Run llama.cpp's converter with these options (in its own Python: train starts it), so
+    that the file has the weights of Qwen3.5's linear attention one by one, as Ollama has
+    read them since Qwen3.5 came out. The newest llama.cpp joins them two by two
+    (attn_qkv_gate, ssm_beta_alpha), and an Ollama a little older stops at that ("tensor
+    'blk.0.ssm_beta.weight' not found"); the newer ones read both."""
+    script = os.path.join(llama_cpp, "convert_hf_to_gguf.py")
+    sys.path[0] = llama_cpp  # as when the script itself is run
+    sys.path.insert(1, os.path.join(llama_cpp, "gguf-py"))
+    try:
+        from conversion.qwen import Qwen3_5TextModel
+        Qwen3_5TextModel._SHARED_INPUT_MERGES = ()
+    except ImportError:  # a llama.cpp laid out otherwise, or one that says itself what's wrong
+        print("(This llama.cpp's converter isn't the one this tool knows: used as it is.)")
+    sys.argv = [script, *options]
+    runpy.run_path(script, run_name="__main__")
 
 
 def into_ollama(size, name, folder, gguf):
@@ -888,7 +907,7 @@ def train(args):
     if made != "gguf":
         print("Making the GGUF file for Ollama (8 bits) ...")
         # --no-mtp: without the layer that guesses tokens ahead, which wasn't taught
-        if _stream([args.convert_python, os.path.join(args.llama_cpp, "convert_hf_to_gguf.py"),
+        if _stream([args.convert_python, os.path.abspath(__file__), "convert", args.llama_cpp,
                     merged, "--outfile", gguf, "--outtype", "q8_0", "--no-mtp"]) != 0:
             print(f"llama.cpp's converter failed (above); the merged model is kept in {merged}")
             return 1
@@ -931,9 +950,15 @@ def main(argv=None):
     small = sub.add_parser("small", help="make the rehearsal's small model")
     small.add_argument("--size", choices=sorted(BASES), required=True)
     small.add_argument("--out", required=True, help="the folder it goes to")
+    converting = sub.add_parser("convert", help="llama.cpp's converter, as train runs it")
+    converting.add_argument("llama_cpp", help="llama.cpp's folder")
+    converting.add_argument("options", nargs=argparse.REMAINDER, help="the converter's own")
     args = parser.parse_args(argv)
     if args.action == "small":
         small_copy(BASES[args.size], args.out)
+        return 0
+    if args.action == "convert":
+        convert(args.llama_cpp, args.options)
         return 0
     os.makedirs(args.work, exist_ok=True)
     return check(args) if args.action == "check" else train(args)
