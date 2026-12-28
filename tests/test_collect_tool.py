@@ -1,0 +1,228 @@
+"""Offline test of the meme collector (tools/collect.py): how it takes encyclopedias' pages
+apart, finds memes in what forums say, and checks the explanations. No site is asked, and
+aiotieba isn't needed."""
+
+import importlib.util
+import json
+import os
+import tarfile
+import tempfile
+import unittest
+
+from memelearner import store
+from tests import test_judge
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SPEC = importlib.util.spec_from_file_location("collect",
+                                              os.path.join(HERE, "tools", "collect.py"))
+collect = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(collect)
+
+LIST_PAGE = """{{英雄联盟}}
+'''英雄联盟赛事梗'''是玩家们的梗。
+== 选手 ==
+=== 挖掘机 ===
+指选手{{黑幕|某某}}，因为他总是[[打野|在野区]]挖来挖去。<ref>出处</ref>
+=== 外号 ===
+* '''送得大'''/多/快：形容送人头又多又快。
+** '''送得好'''：反过来夸人。
+* '''oo多如狗，xx满地走'''：形容很多。
+* 这一行没有解释
+== 参见 ==
+* [[别的页面]]
+[[分类:梗列表]]"""
+SAYING_PAGE = """{{梗
+|名称=真香
+|其他表述=我真香了、<br>王境泽
+}}
+'''真香'''是一句网络流行语。
+== 出处 ==
+出自节目《变形计》。
+== 用法 ==
+说了不要又要的时候用。
+[[分类:中国网络流行语句]]"""
+PLAYER_PAGE = """'''某选手'''，前英雄联盟职业选手。
+== 经历 ==
+* '''2018年'''：加入战队，这里不是梗。
+== 梗 ==
+=== 雅座一位 ===
+粉丝说要把乱说话的人请去湖底坐坐。
+== 荣誉 ==
+* '''冠军'''：拿过一次冠军，也不是梗。
+[[分类:英雄联盟职业选手]]"""
+
+
+class Pages(unittest.TestCase):
+    def test_a_name_is_kept_the_way_it_is_looked_for(self):
+        self.assertEqual(collect.key_of("oo多如狗，xx满地走"), "XX多如狗YY满地走")
+        self.assertEqual(collect.key_of("进行一个o的x"), "进行一个XX的YY")
+        self.assertEqual(collect.key_of("一直被○○，从未被××"), "一直被XX从未被YY")
+        self.assertEqual(collect.key_of("真香（网络用语）"), "真香")
+        self.assertEqual(collect.key_of("ooo"), "")  # nothing of its own to look for
+        self.assertEqual(collect.key_of("GG WP!"), "ggwp")
+
+    def test_one_heading_can_hold_several_names(self):
+        self.assertEqual(collect.names_of("中国电竞/德国队"), ["中国电竞", "德国队"])
+        self.assertEqual(collect.names_of("送得大/多/快"), ["送得大", "送得多", "送得快"])
+        self.assertEqual(collect.names_of("大/中/小明星"), ["大明星", "中明星", "小明星"])
+
+    def test_a_list_page_gives_its_headings_and_the_lines_that_explain_something(self):
+        found = {name: (section, says) for name, section, says in collect.listed(LIST_PAGE)}
+        self.assertEqual(found["挖掘机"], ("选手", "指选手，因为他总是在野区挖来挖去。"))
+        self.assertEqual(found["送得大"][0], "选手 > 外号")
+        self.assertIn("送得好", found)
+        self.assertTrue(found["oo多如狗，xx满地走"][1].startswith("形容很多。"))
+        self.assertNotIn("这一行没有解释", found)
+        self.assertNotIn("别的页面", found)
+
+    def test_each_kind_of_wiki_page(self):
+        memes = collect._wiki_page("英雄联盟／赛事梗", LIST_PAGE)
+        self.assertIn("挖掘机", [meme[0] for meme in memes])
+        self.assertEqual({meme[1] for meme in memes}, {"lol"})
+        (name, home, _, says, aliases), = collect._wiki_page("真香", SAYING_PAGE)
+        self.assertEqual((name, home, aliases), ("真香", collect.NET, ["我真香了", "王境泽"]))
+        self.assertIn("【出处】出自节目《变形计》。", says)
+        memes = collect._wiki_page("某选手", PLAYER_PAGE)  # only its meme section
+        self.assertEqual([(meme[0], meme[1]) for meme in memes], [("雅座一位", "lol")])
+        self.assertEqual(collect._wiki_page("普通页面", PLAYER_PAGE.split("[[分类")[0]), [])
+
+    def test_a_list_page_of_gengbaike(self):
+        page = """<dl class="col-dl"><dt><a href="doc-view-12.html" title="x">绿\u200b钢针</a></dt>
+            <dd>创建时间: 2026-10-07</dd><p>摘要: 指一款&ldquo;手表&rdquo;。
+            <a href="doc-view-12.html">[阅读全文]</a></p></dl>
+            <a href="category-view-13-249.html">末页</a>"""
+        self.assertEqual(collect.geng_list(page), (
+            [("doc-view-12.html", "绿钢针", "2026-10-07", "指一款“手表”。")], 249))
+
+    def test_what_a_line_of_tieba_says_without_who(self):
+        self.assertEqual(collect.said('回复 <a href="/home">某某</a> :这也能送？'), "这也能送？")
+        self.assertEqual(collect.said("回复 某某 ：笑死"), "笑死")
+        self.assertEqual(collect.said("回复 : 笑死"), "笑死")
+        self.assertEqual(collect.said("@某个-人 你说 <b>什么</b>\n呢"), "@某人 你说 什么 呢")
+
+    def test_what_a_thread_asks_about(self):
+        for title, name in (("喂他真是我兄弟是什么梗 有没有出处", "喂他真是我兄弟"),
+                            ("请问“绿钢针”是啥梗？", "绿钢针"), ("雅木茶到底是个什么梗啊", "雅木茶"),
+                            ("这是什么梗", ""), ("有没有什么梗", ""), ("今天吃什么", "")):
+            self.assertEqual(collect.asked_about(title), name, title)
+
+
+class Finding(unittest.TestCase):
+    def test_names_are_found_whole_and_patterns_need_something_in_their_slot(self):
+        finder = collect.Finder({name: name for name in
+                                 ("ig", "真香", "XX翻了", "XX多如狗YY满地走", "急", "XX神")})
+        for line, found in (("ig牛逼", {"ig"}), ("big胆", set()), ("真香啊", {"真香"}),
+                            ("ig翻了", {"ig", "XX翻了"}), ("翻了", set()),
+                            ("今天真的是ig翻了好多次", {"ig"}),
+                            ("冠军多如狗亚军满地走", {"XX多如狗YY满地走"}),
+                            ("急", {"急"}), ("急急急", {"急"}), ("急什么", set())):
+            self.assertEqual(finder.find(line), found, line)
+
+
+class Collection(unittest.TestCase):
+    def setUp(self):
+        test_judge.JudgeTest.setUp(self)  # a memes.json of its own
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.work, self.keep = os.path.join(folder.name, "work"), os.path.join(folder.name, "keep")
+        self.db = collect.open_db(self.work)
+        self.addCleanup(lambda: self.db.close())
+        self.said = []
+
+    def log(self, text):
+        self.said.append(text)
+
+    def lines(self, forum, tid, *texts, found="read"):
+        return collect.keep_lines(self.db, forum, tid, [(0, text) for text in texts], found)
+
+    def entry(self, name, home="lol", text="百科里的介绍，说了它是什么意思。", **more):
+        return collect.add(self.db, "moegirl", "页面#1", "https://zh.moegirl.org.cn/页面", name,
+                           home, "", text, **more)
+
+    def test_the_dump_is_read_once_per_page(self):
+        path = os.path.join(self.work, "dump.tar.gz")
+        with tarfile.open(path, "w:gz") as tar:
+            for name, text in (("[7]英雄联盟／赛事梗", LIST_PAGE), ("[7]英雄联盟赛事梗", "旧的"),
+                               ("[8]真香", SAYING_PAGE), ("[9]香", "#重定向 [[真香]]")):
+                member = os.path.join(self.work, "page.txt")
+                with open(member, "w", encoding="utf-8") as f:
+                    f.write(text)
+                tar.add(member, f"archive0/{name}.txt")
+        new = collect.wiki(self.db, path, self.log)
+        self.assertEqual(new, self.db.execute("select count(*) from entry").fetchone()[0])
+        self.assertEqual(collect.wiki(self.db, path, self.log), 0)  # nothing new in it
+        names = [row[0] for row in self.db.execute("select name from entry")]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertIn("真香", names)
+
+    def test_a_forum_line_is_kept_once_and_adverts_are_not(self):
+        self.assertEqual(self.lines("抗压背锅", 1, "真香", "真香", "", "!!!", "加群领网盘"), 1)
+        self.assertEqual(self.lines("抗压背锅", 2, "真香"), 1)
+
+    def test_from_lines_to_an_explained_meme(self):
+        self.entry("挖掘机", aliases=["挖机"])
+        self.entry("没人用的梗")
+        self.entry("挖掘机技术", home=collect.NET)
+        self.lines("抗压背锅", 1, "这挖掘机又在野区刷了二十分钟", "挖机")
+        self.lines("抗压背锅", 2, "挖掘机今天状态不错啊兄弟们")
+        self.lines("cs赛事", 3, "他打得像挖掘机一样到处刨")
+        self.lines("cs赛事", 4, "挖掘机是什么梗")
+        collect.count(self.db, self.log)
+        page = collect.batch(self.db, 5, work=self.work)
+        first = page.split("#2")[0]
+        self.assertIn("#1 挖掘机 [lol] 又作 挖机 | 英雄联盟3 CS2 单独发1", first)
+        self.assertIn("CS：他打得像挖掘机一样到处刨", first)
+        self.assertIn("没人用的梗 [lol] | 没读到", page)
+        answers = os.path.join(self.work, "answers.txt")
+        with open(answers, "w", encoding="utf-8") as f:
+            f.write("1|梗||挖机|外号|调侃|选手|lol||总在野区刷野的打野选手|||1,2,3|\n"
+                    "2|梗|没有讲意思\n3|不收\n9|不收\n")
+        wrong, kept = collect.take(self.db, answers, work=self.work, log=self.log)
+        self.assertEqual((len(wrong), kept), (2, 2))
+        told = {row["name"]: row for row in collect.rows(self.db)}
+        meme = told["挖掘机"]
+        self.assertEqual((meme["made"], meme["tone"], meme["aliases"]), (["外号"], ["调侃"], ["挖机"]))
+        self.assertEqual(meme["seen"], {"lol": 3, "cs2": 2})
+        self.assertEqual(sorted(place for place, _ in meme["good"]), ["cs2", "lol", "lol"])
+        self.assertEqual(meme["about"], ["选手"])
+        self.assertEqual(meme["sources"], ["https://zh.moegirl.org.cn/页面"])
+        self.assertTrue(collect.in_use(meme))
+        have, more = collect.progress(self.db)
+        self.assertEqual((have["all"][0], have["lol"][0], more["across"]), (1, 1, 1))
+        self.assertNotIn("挖掘机", collect.ranked(self.db))
+        collect.export(self.db, os.path.join(self.work, "memes.jsonl"), self.log)
+        with open(os.path.join(self.work, "memes.jsonl"), encoding="utf-8") as f:
+            self.assertEqual(len([json.loads(line) for line in f]), 2)
+
+    def test_what_a_forum_repeats_is_looked_at_even_when_no_list_has_it(self):
+        for tid in range(120):
+            sure = ["确实"] if tid % 9 == 0 else []
+            first, last = chr(0x5000 + tid), chr(0x6000 + tid)  # something else each time
+            self.lines("dota2", tid, f"{first}冷神{last}", *sure)
+            for number, forum in enumerate(("抗压背锅", "cs赛事", "孙笑川"), 1):
+                self.lines(forum, number * 1000 + tid, f"{first}他{last}", *sure)
+        collect.heard(self.db, self.log)
+        found = dict(self.db.execute("select key, home from entry where source='heard'"))
+        self.assertEqual(found, {"确实": collect.NET, "冷神": "dota2"})
+
+    def test_the_learned_memes_count_without_another_explanation(self):
+        store.accept("阿一古", test_judge.AYIGU)
+        collect.learned(self.db, self.log)
+        have, _ = collect.progress(self.db)
+        self.assertEqual(have["all"][0], 1)
+        self.assertEqual(collect.ranked(self.db), [])
+
+    def test_a_new_machine_goes_on_from_the_packed_copy(self):
+        self.entry("挖掘机")
+        self.db.commit()
+        for _ in range(2):  # the second time, the first copy stays as the one before
+            self.assertGreater(collect.pack(self.db, self.work, self.keep), 0)
+        self.assertEqual(sorted(os.listdir(self.keep)),
+                         ["collect.sqlite.gz", "collect.sqlite.old.gz"])
+        other = collect.open_db(os.path.join(self.work, "new"), self.keep)
+        self.addCleanup(other.close)
+        self.assertEqual(other.execute("select name from entry").fetchall(), [("挖掘机",)])
+
+
+if __name__ == "__main__":
+    unittest.main()

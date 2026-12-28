@@ -850,6 +850,10 @@ py -m memelearner sure              # which rows the bot may decide by itself, a
 - **Tieba**: `tools/tieba_test.py` (not part of the bot, not installed with it) reads a
   little of four LoL and Valorant forums without logging in, with aiotieba, to see what can
   be read and how many learned memes are in it.
+- **Thousands of memes at once**: `tools/collect.py` (not part of the bot) collects memes
+  from two encyclopedias and from what 18 Tieba forums say, so that there are enough to
+  sort memes into kinds again and to teach a model once more. The plan, and how many are
+  enough, is in [docs/COLLECT.md](docs/COLLECT.md) (Chinese).
 - **A model of your own**: `exam data` writes the exam's train part as lessons
   (`surf/exam/train.jsonl`): each question as the judge asks it (with the rules you
   checked), and as its answer your decision in the judge's words, with your learned meaning
@@ -1131,6 +1135,7 @@ found, how many memes were explained, and the problems.
 | `memelearner/data/t2s.txt`, `pinyin.txt` | traditional to simplified characters, and how characters sound, for `variants.py` |
 | `surf.py` | `py surf.py`, short for `py -m memelearner learn` |
 | `tools/tieba_test.py` | Tieba's small test: read a little without logging in (not part of the bot) |
+| `tools/collect.py` | collects memes by the thousand from encyclopedias and Tieba (not part of the bot; plan in `docs/COLLECT.md`) |
 | `开始自动跑.bat` and the three beside it | `auto start`, `stop`, `status` and `report`, to double-click |
 | `梗的用法.bat` | `uses`, to double-click |
 | `合并旧梗.bat` | `regroup`, to double-click |

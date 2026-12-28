@@ -18,7 +18,9 @@ MemeLearnerBot/
 ├── tests/             离线测试：py -m unittest（不上网）
 ├── tools/tieba_test.py   贴吧小测试：不登录读几个吧，看能读多少、里面有多少学过的梗；不是机器人的一部分，不跟着安装（第 3.13 节）
 ├── tools/finetune.py     微调本地模型：拿考试练习部分的题和你的决定给 Qwen3.5 做 LoRA，转成 GGUF 放进 Ollama；不是机器人的一部分，要 PyTorch 和 Unsloth（第 3.13 节）
+├── tools/collect.py     大批扒梗：从萌娘百科的存档、梗百科和贴吧收集梗，数它们在哪些板块有人用；不是机器人的一部分（计划见 docs/COLLECT.md）
 ├── docs/DESIGN.md     这份文档
+├── docs/COLLECT.md    扒梗计划：多少算够、从哪里找、每个梗记什么
 ├── .github/workflows/tests.yml   每次推送和 PR 在 Windows 和 Linux 上跑测试
 └── memelearner/       真正的代码（一个 Python 包）
     ├── __init__.py    门面：memes()、lookup()、find()、candidates()、learn()、judge()、explain()、watching()、accept()、reject()、write_uses()、say()、rate()，别的程序只调用它
