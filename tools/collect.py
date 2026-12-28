@@ -86,6 +86,7 @@ HEARD_THREADS = 6  # threads a phrase no encyclopedia has must be in to be looke
 HEARD_MORE = 5  # ... and how many times more common in its game's forums than elsewhere
 LONGEST_HEARD = 8  # characters
 ENOUGH_LINES = 3  # different lines that show a meme in use
+COMMON = 0.01  # a word in more of all lines than this is no meme's name: 什么, 不是, 可以
 EXAMPLES = 8  # lines kept for each meme to choose from
 SHOWN = 5  # ... and shown in a batch
 TEXT = 230  # characters of an encyclopedia's text shown in a batch
@@ -812,9 +813,20 @@ def community(forum):
     return FORUMS[forum][0] if forum in FORUMS else SAME_FORUMS.get(forum, forum)
 
 
+def _same(key, alias):
+    """Whether an encyclopedia's other name for a meme is one to look for: it shares half of
+    its characters with the name and is half as long or more. 真的 is no way of writing
+    「真的，弗吉尼娅，圣诞老人是真的」, nor 微信 of 羡慕有两个QQ的人."""
+    own, other = (re.sub("XX|YY", "", name) for name in (key, alias))
+    shared = sum(char in own for char in other)
+    return len(other) >= max(2 if other == alias else 3, len(own) / 2) and \
+        shared >= 0.5 * len(other)
+
+
 def pool(db):
-    """Every meme with the entries on it: {key: {"name", "home", "homes", "names": every way
-    of writing it, "entries": [(source, home, section, text, url, date)]}}."""
+    """Every meme with the entries on it: {key: {"name", "home", "homes", "names": the ways of
+    writing it that are looked for, "others": its other names, "entries": [(source, home,
+    section, text, url, date)]}}."""
     memes = {}
     order = "case source when 'learned' then 0 when 'moegirl' then 1 when 'gengbaike' then 2 " \
             "else 3 end, id"
@@ -822,18 +834,18 @@ def pool(db):
             "select source,home,section,text,url,date,name,key,aliases from entry "
             f"order by {order}"):
         meme = memes.setdefault(key, {"name": name, "home": home, "homes": [], "names": {key},
-                                      "entries": []})
+                                      "others": set(), "entries": []})
         if meme["home"] == NET and home in GAMES:
             meme["home"] = home
         if home not in meme["homes"]:
             meme["homes"].append(home)
-        meme["names"] |= {key_of(alias) for alias in json.loads(aliases)}
+        others = {key_of(alias) for alias in json.loads(aliases)} - {""}
+        meme["names"] |= {alias for alias in others if source == "learned" or _same(key, alias)}
+        meme["others"] |= others
         meme["entries"].append((source, home, section, text, url, date))
     for key, aliases in db.execute("select key, aliases from told"):
         if key in memes:
-            memes[key]["names"] |= {key_of(alias) for alias in json.loads(aliases)}
-    for meme in memes.values():
-        meme["names"].discard("")
+            memes[key]["names"] |= {key_of(alias) for alias in json.loads(aliases)} - {""}
     return memes
 
 
@@ -996,19 +1008,39 @@ def count(db, log=print):
 
 def ranked(db, memes=None):
     """The keys of the memes not explained yet, in the order to explain them: the games' own
-    first, then what is used most where the games are talked about, then the rest that is
-    used at all; the ones nobody was seen using come last."""
+    that their own forums say more often than the others do; then the internet's, by how much
+    they are said where the games are talked about, with the games' own that anyone says;
+    then other games' memes, most of whose names are everyday words here. The ones nobody was
+    seen using, bare numbers and the COMMON words come last."""
     memes = memes or pool(db)
     told = {key for (key,) in db.execute("select key from told")}
     uses_of = {key: (json.loads(counts), lines) for key, counts, lines in
                db.execute("select key, counts, lines from used")}
+    size = collections.Counter()
+    for forum, n in db.execute("select forum, count(*) from line where found='read' "
+                               "group by forum"):
+        size[community(forum)] += n
+
+    def own(counts, home):
+        """Whether a community says it at least twice as often as all the others together."""
+        rest = max(1, sum(size.values()) - size[home])
+        others = sum(counts.values()) - counts.get(home, 0)
+        return counts.get(home, 0) / max(1, size[home]) >= 2 * others / rest
 
     def rank(key):
         counts, lines = uses_of.get(key, ({}, 0))
         near = sum(counts.get(place, 0) for place in (*GAMES, NET))
-        game = memes[key]["home"] in GAMES
-        tier = (0 if lines >= ENOUGH_LINES else 3) if game else \
-            (1 if near >= ENOUGH_LINES else 2 if lines >= ENOUGH_LINES else 4 if lines else 5)
+        home = memes[key]["home"]
+        if sum(counts.values()) > max(100, COMMON * sum(size.values())) and \
+                not own(counts, home):
+            tier = 6
+        elif home in GAMES:
+            tier = 3 if lines < ENOUGH_LINES else 0 if own(counts, home) else 1
+        elif key.isdigit() and len(key) < 4:
+            tier = 5
+        else:
+            tier = (1 if home == NET and near >= ENOUGH_LINES else 2) \
+                if lines >= ENOUGH_LINES else 4 if lines else 5
         return tier, -near, -sum(counts.values()), key
     return sorted((key for key in memes if key not in told), key=rank)
 
@@ -1098,7 +1130,7 @@ def batch(db, n=60, homes=None, work=WORK):
         counts, examples = json.loads(row[0]), json.loads(row[2])[:SHOWN]
         where = " ".join(f"{GAMES.get(place, place)}{times}" for place, times in
                          sorted(counts.items(), key=lambda item: -item[1])[:6])
-        others = sorted(name for name in meme["names"] if name != key)[:4]
+        others = sorted((meme["names"] | meme["others"]) - {key})[:4]
         page.append(f"#{no} {meme['name']} [{meme['home']}]" +
                     (f" 又作 {'、'.join(others)}" if others else "") +
                     f" | {where or '没读到'}" + (f" 单独发{row[1]}" if row[1] else ""))
