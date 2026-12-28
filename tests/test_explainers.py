@@ -496,7 +496,7 @@ class FakeModel:
                                    "english": "a chant", "quote": self.quote},
                                   ensure_ascii=False)
             return json.dumps({"about": False, "meaning": "别的东西", "quote": "x"})
-        if messages[0]["content"] == judging.EXPLAIN:
+        if messages[0]["content"].startswith(judging.EXPLAIN.split("\n", 1)[0]):  # rules may follow
             self.explained[question["phrase"]] = question
             if question["phrase"] == "fpx":
                 return json.dumps({"kind": "name", "why": "a team"})

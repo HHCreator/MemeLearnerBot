@@ -207,7 +207,7 @@ def _merge(old, new):
 
 def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), note="",
            variants=(), apart=(), source=None, when="", plain_share=None, skeletons=(),
-           slot="", fills=()):
+           slot="", fills=(), by="you"):
     """Learn a phrase as a meme; returns it. Accepting it again updates it: a meaning or an
     English gloss given replaces the old one, and games, examples and sources are added.
     note: your own note on it, kept word for word in its "notes" (meanings.py merges it
@@ -223,12 +223,19 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
     turned down isn't turned down any more. A phrase
     that is a variant of a learned meme already updates that meme (chovy同意了: 超威同意了).
     apart: phrases you said aren't this meme, though they look like it. source: the meme it
-    comes from, {"phrase", "how"} (judging.judge()'s "source"), replacing the one it had."""
+    comes from, {"phrase", "how"} (judging.judge()'s "source"), replacing the one it had.
+    by: who decided it: "you", or "bot" for the bot deciding by itself (sure.py): what it
+    learns that wasn't learned before is marked as the bot's (_mark_bot()), so it is never
+    taken for your decision; you accepting a phrase takes the mark off it and its meme, and
+    off the phrases you joined to it that weren't learned before, not off the rest (a
+    learned meme joining it keeps its marks: joining isn't deciding)."""
     data = load()
     memes = data["memes"]
+    known = set(owners(memes))  # learned before this
     key = _key(phrase)
     key = owners(memes).get(key, key)
     entry = memes.setdefault(key, {})
+    bots = bot_phrases(key, entry)
     away = [p for p in dict.fromkeys(normal(p) for p in apart) if p and p != key]
     joining = [p for p in dict.fromkeys(normal(p) for p in variants)
                if p and p != key and p not in away]
@@ -239,9 +246,11 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
             joined.append(other)
             continue
         if owner and owner != other:  # another meme's variant: it moves here
+            bots |= {other} & bot_phrases(owner, memes[owner])
             _drop_variant(memes[owner], other)
         elif owner:  # a learned meme: it joins this one
             folded = memes.pop(other)
+            bots |= bot_phrases(other, folded)
             meaning = meaning or entry.get("meaning") or folded.get("meaning", "")
             english = english or entry.get("english") or folded.get("english", "")
             when = when or entry.get("meme_when") or folded.get("meme_when", "")
@@ -286,6 +295,11 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
     for field in ("variants", "apart", "source"):
         if not entry.get(field):
             entry.pop(field, None)
+    if by == "bot":
+        bots |= {p for p in [key] + entry.get("variants", []) if p not in known}
+    else:  # yours now: the phrase you accepted, and the new ones you joined to it
+        bots -= {key, normal(phrase)} | {p for p in joining if p not in known}
+    _mark_bot(entry, key, bots)
     for p in [key] + entry.get("variants", []):
         data["rejected"].pop(p, None)
     memes[key] = ordered(entry)
@@ -293,9 +307,10 @@ def accept(phrase, meaning="", english="", games=(), examples=(), sources=(), no
     return _meme(key, memes[key])
 
 
-FIELDS = ("meaning", "english", "meme_when", "games", "added", "examples", "sources", "notes",
-          "source", "variants", "apart", "use", "family", "skeletons", "slot", "fills", "slot2",
-          "fills2", "wordlike", "plain_share")  # the order of a meme's fields in the file
+FIELDS = ("meaning", "english", "meme_when", "games", "added", "by", "examples", "sources",
+          "notes", "source", "variants", "bot_variants", "apart", "use", "family", "skeletons",
+          "slot", "fills", "slot2", "fills2", "wordlike",
+          "plain_share")  # the order of a meme's fields in the file
 
 
 def ordered(entry):
@@ -305,15 +320,40 @@ def ordered(entry):
 
 
 def _drop_variant(entry, phrase):
-    entry["variants"] = [p for p in entry.get("variants") or [] if p != phrase]
-    if not entry["variants"]:
-        del entry["variants"]
+    for field in ("variants", "bot_variants"):
+        entry[field] = [p for p in entry.get(field) or [] if p != phrase]
+        if not entry[field]:
+            del entry[field]
 
 
-def reject(phrase, reason=""):
+def bot_phrases(key, entry):
+    """The ways of writing a learned meme (key: its phrase) that the bot decided by itself
+    (sure.py): all of them for a meme it learned ("by": "bot"), else its "bot_variants"."""
+    if not isinstance(entry, dict):
+        return set()
+    if entry.get("by") == "bot":
+        return {key} | set(entry.get("variants") or [])
+    return set(entry.get("bot_variants") or [])
+
+
+def _mark_bot(entry, key, bots):
+    """Mark which ways of writing a meme the bot decided by itself (bots): "by": "bot" when
+    it decided all of them, else "bot_variants": the ones it did (none: no mark)."""
+    entry.pop("by", None)
+    entry.pop("bot_variants", None)
+    phrases = [key] + list(entry.get("variants") or [])
+    mine = [p for p in phrases if p in bots]
+    if mine and len(mine) == len(phrases):
+        entry["by"] = "bot"
+    elif mine:
+        entry["bot_variants"] = mine
+
+
+def reject(phrase, reason="", by="you"):
     """Turn a phrase down (a name, an everyday word): the bot won't list it again. A learned
     meme isn't one any more, and its variants are turned down with it; a variant of one is
-    only taken out of it."""
+    only taken out of it. by: "bot" when the bot turned it down by itself (sure.py): it is
+    then marked "by": "bot"."""
     key = _key(phrase)
     data = load()
     memes = data["memes"]
@@ -324,8 +364,16 @@ def reject(phrase, reason=""):
     elif owner:
         turned += list(memes.pop(key).get("variants") or [])
     for p in turned:
-        data["rejected"][p] = {"reason": reason, "date": time.strftime("%Y-%m-%d")}
+        data["rejected"][p] = dict({"reason": reason, "date": time.strftime("%Y-%m-%d")},
+                                   **({"by": "bot"} if by == "bot" else {}))
     save(data)
+
+
+def by_bot(entry):
+    """Whether a phrase turned down (an entry of "rejected"), or a learned meme as a whole,
+    is the bot's own decision (sure.py), which isn't learned from (bot_phrases(): the ways
+    of writing a meme that are)."""
+    return isinstance(entry, dict) and entry.get("by") == "bot"
 
 
 def is_pattern(phrase):

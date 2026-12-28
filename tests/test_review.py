@@ -14,7 +14,7 @@ import urllib.request
 from unittest import mock
 
 import memelearner
-from memelearner import cli, explainers, judging, meanings, review, store, surf
+from memelearner import cli, decisions, explainers, judging, meanings, review, store, surf
 from tests import test_judge
 
 AYIGU, CHANT = test_judge.AYIGU, test_judge.CHANT
@@ -132,6 +132,77 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(review.chosen(review.rows())["lol:神中神"],
                          {"mark": "I don't know", "decision": "Not sure yet", "note": "",
                           "apart": []})
+
+    def test_done_keeps_what_you_chose_and_what_the_model_was_asked_in_the_decision_log(self):
+        rows = review.rows()
+        self.assertEqual(rows[0]["asked"]["phrase"], "阿一古")  # what the judge asked the model
+        self.assertTrue(rows[0]["asked"]["lines"])
+        self.choose(rows)
+        result = review.finish(rows)
+        self.assertEqual(result["logged"], 5)
+        self.assertIn(f"Kept 5 decisions in the decision log ({decisions.NAME}).",
+                      review.summary(result))
+        log = {record["key"]: record for record in decisions.load()}
+        self.assertEqual(sorted(log), sorted(key for key, *_ in CHOICES))
+        ayigu = log["lol:阿一古"]
+        self.assertEqual((ayigu["by"], ayigu["mark"], ayigu["decision"], ayigu["note"]),
+                         ("you", "Correct", "Add", ""))
+        self.assertEqual((ayigu["said"]["verdict"], ayigu["said"]["kind"], ayigu["said"]["meaning"]),
+                         ("meme", "meme", AYIGU))
+        self.assertEqual(ayigu["asked"], rows[0]["asked"])
+        self.assertEqual(ayigu["examples"], rows[0]["examples"])
+        self.assertEqual(ayigu["kept"], {"phrase": "阿一古", "meaning": AYIGU,
+                                         "english": "a streamer's catchphrase"})
+        self.assertEqual((ayigu["model"], ayigu["version"], ayigu["done"]),
+                         ("deepseek-r1:14b", decisions.VERSION, result["done"]))
+        chant = log["lol:正义必胜"]  # the meaning learned is the one merged with your note
+        self.assertEqual(chant["kept"]["meaning"], f"{CHANT}；一般只在 ig 的比赛里刷")
+        self.assertTrue(chant["said"]["guess"])
+        self.assertEqual(chant["variants"], ["ig正义必胜"])
+        team = log["lol:fpx"]
+        self.assertEqual((team["decision"], team["note"], team["kept"], team["said"]["kind"]),
+                         ("Not a meme", "FPX 战队的名字", None, "name"))
+        later = log["lol:神中神"]
+        self.assertEqual((later["mark"], later["decision"]), ("I don't know", "Not sure yet"))
+        # Left for the next report: in the log again only when what you chose changes
+        self.assertEqual(review.finish(review.rows())["logged"], 0)
+        review.choose(review.rows(), "lol:神中神", "note", "其实是在夸人")
+        self.assertEqual(review.finish(review.rows())["logged"], 1)
+        records = decisions.load()
+        self.assertEqual(len(records), 6)
+        self.assertEqual((records[-1]["key"], records[-1]["note"]), ("lol:神中神", "其实是在夸人"))
+
+    def test_a_row_you_chose_nothing_for_stays_out_of_the_log(self):
+        rows = review.rows()
+        self.choose(rows, [("lol:fpx", "", "Not a meme", "")])
+        review.choose(rows, "lol:阿一古", "note", "only a note, no Mark or Decision")
+        self.assertEqual(review.finish(rows)["logged"], 1)
+        self.assertEqual([record["key"] for record in decisions.load()], ["lol:fpx"])
+
+    def test_the_log_skips_a_line_a_write_cut_off_and_keeps_one_json_line_per_row(self):
+        decisions.append([{"key": "lol:a", "note": "第一"}, {"key": "lol:b"}])
+        with open(decisions.path(), "a", encoding="utf-8") as f:
+            f.write('{"key": "lol:cut", "no')  # a write that didn't finish
+        with open(decisions.path(), "rb") as f:
+            raw = f.read()
+        self.assertEqual(raw.count(b"\n"), 2)
+        self.assertNotIn(b"\r", raw)
+        self.assertIn("第一".encode("utf-8"), raw)  # written as it is, not as \u escapes
+        self.assertEqual([record["key"] for record in decisions.load()], ["lol:a", "lol:b"])
+
+    def test_done_still_learns_when_the_log_cant_be_written(self):
+        rows = review.rows()
+        self.choose(rows)
+        with mock.patch.object(decisions, "append", side_effect=PermissionError("in use")):
+            result = review.finish(rows)
+        self.assertIn("in use", result["logged"])
+        self.assertTrue(any(line.startswith("The decision log wasn't written: ")
+                            for line in review.summary(result)))
+        self.assertEqual(store.lookup("阿一古")["meaning"], AYIGU)  # learned all the same
+        self.assertEqual(decisions.load(), [])
+        # What is left goes in at the next 完成
+        self.assertEqual(review.finish(review.rows())["logged"], 1)
+        self.assertEqual([record["key"] for record in decisions.load()], ["lol:神中神"])
 
     def test_done_learns_lines_that_use_the_meme_and_when_unless_you_marked_it_wrong(self):
         books, *_ = self.judge_books(["meme", "plain", "meme", "plain"],
