@@ -11,6 +11,7 @@ a model (docs/COLLECT.md has the plan, what counts as enough, and the rules).
     python tools/collect.py count                  which memes are in what was read, and where
     python tools/collect.py search [--minutes 30]  look up the ones with too few lines
     python tools/collect.py batch [--n 60]         the next memes to explain, on a page
+    python tools/collect.py batch --again          explained ones to look for in new lines
     python tools/collect.py take FILE              take the explanations written for them
     python tools/collect.py status                 how far it is from enough
     python tools/collect.py export                 memes.jsonl: every meme explained so far
@@ -76,6 +77,7 @@ SEARCHED = {"lol": "抗压背锅", "cs2": "cs赛事", "dota2": "dota2", "valoran
 
 PACE = 1.0  # seconds between two requests to Tieba (all its forums together)
 GENG_PACE = 3.0  # ... and to 梗百科, a small site
+WORKERS = 3  # memes searched for side by side: an answer takes some three seconds
 FAILS = 6  # this many failed requests in a row stop a command
 CHECK_WORDS = ("captcha", "验证", "wappass", "verify")  # a site that wants a check: stop
 MIN_REPLIES = 15  # a thread with fewer replies isn't worth a request
@@ -183,7 +185,8 @@ def note(db, name, value=None):
 
 NO_NAME = re.compile(  # a heading about memes, not one of them
     r"(?:衍生|相关|常用|其他|其它|经典|主要|个人|部分|具体)*(?:的)?(?:用法|术语|梗|梗合集|台词|用语|语录|外号|称号|"
-    r"称呼|昵称|别称|绰号|黑称|轶事|梗[&与和、]?轶事|简介|概述|背景|出处|来源|成句|内容|事件|人物|注释|说明|"
+    r"称呼|昵称|别称|绰号|黑称|轶事|梗[&与和、]?轶事|简介|概述|背景|出处|(?:ID|名字)?(?:来源|由来)|成句|内容|事件|"
+    r"人物|注释|说明|"
     r"例子|例句|历史|影响|现状|发展|争议|评价|经历)$")
 HOLE = re.compile(r"(?<![A-Za-z0-9])([oO]{1,4}|[xX]{1,4}|[○〇]+|×+)(?![A-Za-z0-9])")
 SPLIT = re.compile(r"\s*(?:/|／|、|\|| or )\s*")
@@ -672,6 +675,9 @@ async def _read_forum(tieba, db, forum, wanted):
 async def _with_tieba(minutes, work, log):
     """Run work(tieba) with a visitor's client for at most minutes."""
     import aiotieba
+    from aiotieba.api.search_global import _classdef as found
+    # one writer who closed their account costs aiotieba the whole answer, and nobody is kept
+    found.UserInfo_sg.from_json = classmethod(lambda cls, data: cls())
     async with aiotieba.Client() as client:
         tieba = Tieba(client, time.time() + minutes * 60, log)
         try:
@@ -1125,7 +1131,7 @@ def search(db, minutes=30, homes=None, log=print):
                 done["lines"] += await _look_up(reader, db, key, memes[key],
                                                 lines.get(key, 0), looked)
                 done["memes"] += 1
-        await asyncio.gather(one(), one())
+        await asyncio.gather(*(one() for _ in range(WORKERS)))
         log(f"searched for {done['memes']} memes, {done['lines']} new lines")
     asyncio.run(_with_tieba(minutes, work, log))
 
@@ -1191,12 +1197,51 @@ def batch(db, n=60, homes=None, work=WORK):
                 page.append(f"  {section.split(' > ')[-1] + '｜' if section else ''}"
                             f"{gist(text, meme['name'], most // (len(texts) + 1))}")
                 texts.append(text)
-        page += [f"  {i}. {'' if place == meme['home'] else GAMES.get(place, place) + '：'}"
-                 f"{around(text, key)}" for i, (place, text) in enumerate(examples, 1)]
+        page += _numbered(examples, key, meme["home"])
         shown.append({"no": no, "key": key, "examples": examples})
+    _keep_page(shown, work)
+    return "\n".join(page)
+
+
+def again(db, n=60, work=WORK):
+    """A page like batch()'s of memes that were explained but not seen in use, when enough
+    lines of them are there that nobody looked at yet. An answer is only no|good|literal."""
+    page, shown = [], []
+    for row in rows(db):
+        judged = row["good"] + row["literal"]
+        if row["verdict"] != "梗" or in_use(row) or len(shown) == n or \
+                row["lines"] + row["alone"] - len(row["literal"]) < ENOUGH_LINES:
+            continue
+        examples = [line for line in json.loads(db.execute(
+            "select examples from used where key=?", (row["key"],)).fetchone()[0])
+            if line not in judged][:SHOWN]
+        if examples:
+            shown.append({"no": len(shown) + 1, "key": row["key"], "examples": examples,
+                          "again": True})
+            page.append(f"#{len(shown)} {row['name']} [{row['home']}] {row['meaning']}")
+            page += _numbered(examples, row["key"], row["home"])
+    _keep_page(shown, work)
+    return "\n".join(page)
+
+
+def _numbered(examples, key, home):
+    """The lines of a page that show a meme's lines, with their numbers and communities."""
+    return [f"  {i}. {'' if place == home else GAMES.get(place, place) + '：'}{around(text, key)}"
+            for i, (place, text) in enumerate(examples, 1)]
+
+
+def _keep_page(shown, work):
+    """Keep what a page shows, for take() to check the answers against."""
     with open(os.path.join(work, "batch.json"), "w", encoding="utf-8") as f:
         json.dump(shown, f, ensure_ascii=False)
-    return "\n".join(page)
+
+
+def _lines(numbers, meme):
+    """The lines of a meme on the page that an answer names by their numbers."""
+    numbers = [int(number) for number in re.split("[,，]", numbers) if number.strip()]
+    if any(not 1 <= number <= len(meme["examples"]) for number in numbers):
+        raise ValueError(f"no line {numbers}")
+    return [meme["examples"][number - 1] for number in numbers]
 
 
 def _answer(line, shown):
@@ -1226,12 +1271,6 @@ def _answer(line, shown):
             raise ValueError(f"{field} {wrong}")
         return items
 
-    def lines(field):
-        numbers = [int(number) for number in several(field)]
-        if any(not 1 <= number <= len(meme["examples"]) for number in numbers):
-            raise ValueError(f"{field}: no line {numbers}")
-        return [meme["examples"][number - 1] for number in numbers]
-
     made, tone, about = several("made", MADE), several("tone", TONES), several("about", ABOUT)
     if answer["verdict"] == "梗" and not (answer["meaning"] and made and tone):
         raise ValueError("a meme needs a meaning, how it was made and a tone")
@@ -1243,13 +1282,25 @@ def _answer(line, shown):
             "home": answer["home"],
             "source": answer["source"], "meaning": answer["meaning"],
             "origin": answer["origin"], "english": answer["english"],
-            "good": json.dumps(lines("good"), ensure_ascii=False),
-            "literal": json.dumps(lines("literal"), ensure_ascii=False)}
+            "good": json.dumps(_lines(answer["good"], meme), ensure_ascii=False),
+            "literal": json.dumps(_lines(answer["literal"], meme), ensure_ascii=False)}
+
+
+def _look_again(db, line, shown):
+    """Add the lines an answer to again()'s page names to what is kept of the meme."""
+    no, good, literal, *_ = [part.strip() for part in line.split("|")] + ["", ""]
+    if no not in shown:
+        raise ValueError("no such number in the batch")
+    meme = shown[no]
+    for field, numbers in (("good", good), ("literal", literal)):
+        before, = db.execute(f"select {field} from told where key=?", (meme["key"],)).fetchone()
+        db.execute(f"update told set {field}=? where key=?", (json.dumps(
+            json.loads(before) + _lines(numbers, meme), ensure_ascii=False), meme["key"]))
 
 
 def take(db, path, by="claude", work=WORK, log=print):
-    """Take the answers written for the last batch: checks each and keeps the good ones.
-    Returns ([what is wrong with a line], how many were kept)."""
+    """Take the answers written for the last page, batch()'s or again()'s: checks each and
+    keeps the good ones. Returns ([what is wrong with a line], how many were kept)."""
     with open(os.path.join(work, "batch.json"), encoding="utf-8") as f:
         shown = {str(meme["no"]): meme for meme in json.load(f)}
     memes, wrong, kept = pool(db), [], 0
@@ -1257,6 +1308,10 @@ def take(db, path, by="claude", work=WORK, log=print):
         answers = [line.strip() for line in f if line.strip()]
     for line in answers:
         try:
+            if any(meme.get("again") for meme in shown.values()):
+                _look_again(db, line, shown)
+                kept += 1
+                continue
             row = _answer(line, shown)
         except ValueError as error:
             wrong.append(f"{line[:60]}: {error}")
@@ -1357,6 +1412,8 @@ def main(argv=None):
     parser.add_argument("--minutes", type=float, default=20)
     parser.add_argument("--n", type=int, default=60, help="batch: how many memes")
     parser.add_argument("--home", action="append", help="search, batch: only these communities")
+    parser.add_argument("--again", action="store_true",
+                        help="batch: memes explained before but not seen in use yet")
     parser.add_argument("--forum", action="append", help="tieba: only these forums")
     parser.add_argument("--work", default=WORK)
     parser.add_argument("--keep", default=os.environ.get("COLLECT_KEEP"))
@@ -1382,7 +1439,8 @@ def main(argv=None):
     elif args.command == "search":
         search(db, args.minutes, args.home)
     elif args.command == "batch":
-        print(batch(db, args.n, args.home, args.work))
+        print(again(db, args.n, args.work) if args.again else
+              batch(db, args.n, args.home, args.work))
         return 0
     elif args.command == "take":
         wrong, _ = take(db, args.file, work=args.work)

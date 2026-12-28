@@ -106,6 +106,11 @@ class Pages(unittest.TestCase):
                             ("这是什么梗", ""), ("有没有什么梗", ""), ("今天吃什么", "")):
             self.assertEqual(collect.asked_about(title), name, title)
 
+    def test_a_heading_about_memes_is_none(self):
+        for name in ("ID来源", "名字由来", "相关梗", "梗&轶事"):
+            self.assertTrue(collect.NO_NAME.match(name), name)
+        self.assertFalse(collect.NO_NAME.match("名场面"))
+
 
 class Finding(unittest.TestCase):
     def test_names_are_found_whole_and_patterns_need_something_in_their_slot(self):
@@ -200,6 +205,28 @@ class Collection(unittest.TestCase):
         self.assertEqual(collect._answer("1|术语|赢下一局", shown)["meaning"], "赢下一局")
         with self.assertRaises(ValueError):  # a | too few: the meaning is where the source goes
             collect._answer("1|日常|||||||赢下一局", shown)
+
+    def test_a_meme_nobody_was_seen_using_gets_a_second_look_at_its_other_lines(self):
+        self.entry("挖掘机")
+        for tid in range(collect.EXAMPLES):
+            self.lines("抗压背锅", tid, f"第{tid}台挖掘机停在工地上没有人来开")
+        collect.count(self.db, self.log)
+        collect.batch(self.db, 5, work=self.work)
+        answers = os.path.join(self.work, "answers.txt")
+        for page, answer, in_use in (
+                ("", "1|梗|||外号|调侃|选手|||总在野区刷野的打野||||1,2,3,4\n", False),
+                (collect.again, "1|1,2|3\n", True)):
+            if page:
+                text = page(self.db, 5, self.work)
+                self.assertIn("#1 挖掘机 [lol] 总在野区刷野的打野", text)
+                self.assertEqual(text.count("工地"), collect.EXAMPLES - collect.SHOWN)
+            with open(answers, "w", encoding="utf-8") as f:
+                f.write(answer)
+            self.assertEqual(collect.take(self.db, answers, work=self.work, log=self.log), ([], 1))
+            row, = collect.rows(self.db)
+            self.assertEqual(collect.in_use(row), in_use)
+        self.assertEqual((len(row["good"]), len(row["literal"])), (2, 5))
+        self.assertEqual(collect.again(self.db, 5, self.work), "")
 
     def test_what_a_batch_shows_of_a_text_is_its_start_and_where_it_comes_from(self):
         text = "摆烂是什么梗：摆烂，指不再努力" + "，" * 20 + "最早出自篮球比赛里故意输球的球队。"
