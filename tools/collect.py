@@ -148,9 +148,8 @@ def pack(db, work, keep):
     if not keep:
         return 0
     os.makedirs(keep, exist_ok=True)
-    whole, packed = os.path.join(work, "copy.sqlite"), os.path.join(work, "copy.gz")
-    if os.path.exists(whole):
-        os.remove(whole)
+    whole = os.path.join(work, f"copy-{os.getpid()}.sqlite")  # another command may pack too
+    packed = whole + ".gz"
     copy = sqlite3.connect(whole)
     db.backup(copy)
     copy.close()
@@ -160,8 +159,8 @@ def pack(db, work, keep):
     kept = os.path.join(keep, FILE + ".gz")
     if os.path.exists(kept):
         os.replace(kept, os.path.join(keep, FILE + ".old.gz"))
-    shutil.copyfile(packed, kept + ".tmp")
-    os.replace(kept + ".tmp", kept)
+    shutil.copyfile(packed, f"{kept}.{os.getpid()}")
+    os.replace(f"{kept}.{os.getpid()}", kept)
     size = os.path.getsize(packed)
     os.remove(packed)
     return size
