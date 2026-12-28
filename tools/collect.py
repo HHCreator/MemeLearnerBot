@@ -37,6 +37,7 @@ import collections
 import gzip
 import html
 import json
+import math
 import os
 import re
 import shutil
@@ -88,9 +89,11 @@ LONGEST_HEARD = 8  # characters
 ENOUGH_LINES = 3  # different lines that show a meme in use
 COMMON = 0.01  # a word in more of all lines than this is no meme's name: 什么, 不是, 可以
 EXAMPLES = 8  # lines kept for each meme to choose from
-SHOWN = 5  # ... and shown in a batch
-TEXT = 230  # characters of an encyclopedia's text shown in a batch
-AROUND = 48  # ... and of a line, around the meme
+SHOWN = 4  # ... and shown in a batch
+TEXT = 150  # characters of an encyclopedia's text shown in a batch, for a game's own meme,
+NET_TEXT = 60  # ... for the others, and as many again of where it comes from
+AROUND = 42  # ... and of a line, around the meme
+ENOUGH_ANSWERS = 50  # answers of each kind to learn from what a meme's entry looks like
 # What is enough (docs/COLLECT.md): memes explained and seen in use, in all and of each
 # game, and phrases that look like memes but aren't, for a model to learn the difference
 TARGETS = {"all": 3000, "lol": 300, "cs2": 200, "dota2": 100, "valorant": 100, "not": 1000}
@@ -1006,16 +1009,46 @@ def count(db, log=print):
         f"seen in {ENOUGH_LINES} or more")
 
 
+def _marks(meme):
+    """What an entry shows of itself before anyone explains it: the pieces of 2 characters of
+    its texts, where it was found and how long its name is."""
+    marks = {f"long {min(len(meme['name']), 8)}"}
+    for source, _, section, text, *_ in meme["entries"]:
+        marks |= {f"from {source}", f"under {section.split(' > ')[-1]}"}
+        marks |= {text[at:at + 2] for at in range(min(len(text), 160) - 1)}
+    return marks
+
+
+def likely(db, memes):
+    """How much each entry looks like the ones that turned out to be memes rather than
+    everyday words, terms or names: {key: a number, more is likelier}, naive Bayes over
+    _marks learned from the answers so far. Nothing to tell by before ENOUGH_ANSWERS of each."""
+    answers = [(_marks(memes[key]), verdict == "梗") for key, verdict in
+               db.execute("select key, verdict from told where by<>'hao'") if key in memes]
+    total = collections.Counter(is_meme for _, is_meme in answers)
+    if min(total[True], total[False]) < ENOUGH_ANSWERS:
+        return dict.fromkeys(memes, 0.0)
+    seen = {True: collections.Counter(), False: collections.Counter()}
+    for marks, is_meme in answers:
+        seen[is_meme].update(marks)
+    weight = {mark: math.log((seen[True][mark] + 0.5) / (total[True] + 1)) -
+              math.log((seen[False][mark] + 0.5) / (total[False] + 1))
+              for mark in seen[True] | seen[False] if seen[True][mark] + seen[False][mark] >= 3}
+    return {key: sum(weight.get(mark, 0.0) for mark in _marks(meme))
+            for key, meme in memes.items()}
+
+
 def ranked(db, memes=None):
     """The keys of the memes not explained yet, in the order to explain them: the games' own
-    that their own forums say more often than the others do; then the internet's, by how much
-    they are said where the games are talked about, with the games' own that anyone says;
-    then other games' memes, most of whose names are everyday words here. The ones nobody was
-    seen using, bare numbers and the COMMON words come last."""
+    that their own forums say more often than the others do; then the internet's, with the
+    games' own that anyone says; then other games' memes, most of whose names are everyday
+    words here; the likely() ones first in each. The ones nobody was seen using, bare
+    numbers and the COMMON words come last."""
     memes = memes or pool(db)
     told = {key for (key,) in db.execute("select key from told")}
     uses_of = {key: (json.loads(counts), lines) for key, counts, lines in
                db.execute("select key, counts, lines from used")}
+    chance = likely(db, memes)
     size = collections.Counter()
     for forum, n in db.execute("select forum, count(*) from line where found='read' "
                                "group by forum"):
@@ -1029,7 +1062,6 @@ def ranked(db, memes=None):
 
     def rank(key):
         counts, lines = uses_of.get(key, ({}, 0))
-        near = sum(counts.get(place, 0) for place in (*GAMES, NET))
         home = memes[key]["home"]
         if sum(counts.values()) > max(100, COMMON * sum(size.values())) and \
                 not own(counts, home):
@@ -1039,55 +1071,62 @@ def ranked(db, memes=None):
         elif key.isdigit() and len(key) < 4:
             tier = 5
         else:
-            tier = (1 if home == NET and near >= ENOUGH_LINES else 2) \
-                if lines >= ENOUGH_LINES else 4 if lines else 5
-        return tier, -near, -sum(counts.values()), key
+            tier = (1 if home == NET else 2) if lines >= ENOUGH_LINES else 4
+        return tier, -chance[key], -sum(counts.values()), key
     return sorted((key for key in memes if key not in told), key=rank)
+
+
+async def _look_up(reader, db, key, meme, have, looked):
+    """Search Tieba for one meme until it has ENOUGH_LINES lines: a game's in its own forum
+    first, then in all forums at once. Returns how many new lines it found."""
+    words = max(re.split("XX|YY", key), key=len)
+    name = meme["name"] if "XX" not in key else words
+    finder = Finder(dict.fromkeys(meme["names"], key))
+    places = [SEARCHED[meme["home"]]] if meme["home"] in SEARCHED else []
+    new = 0
+    for forum in places + [""]:
+        if have + new >= ENOUGH_LINES or len(words) < 2 or (key, forum) in looked:
+            continue
+        if reader.late():
+            break
+        results = await (reader.ask("search_in_forum", forum, name, rn=30) if forum else
+                         reader.ask("search_global", name, rn=50, sort=_relation()))
+        if results is None:
+            continue
+        kept = 0
+        for r in results:
+            text = said(r.text) if forum else said(f"{r.title} {r.content}")
+            text = text or said(r.title)
+            if finder.find(store.normal(text)):
+                kept += keep_lines(db, forum or r.forum_name, r.tid, [(r.create_time, text)],
+                                   "search")
+        new += kept
+        db.execute("insert or replace into looked values(?,?,?,?)",
+                   (key, forum, kept, int(time.time())))
+        db.commit()
+    return new
 
 
 def search(db, minutes=30, homes=None, log=print):
     """Search Tieba for the memes with fewer than ENOUGH_LINES lines, in the order they are
-    to be explained: a game's in its own forum, the others in 抗压背锅 and 孙笑川, then in all
-    forums at once."""
+    to be explained."""
     async def work(reader):
         memes = pool(db)
         lines = dict(db.execute("select key, lines from used"))
         looked = set(db.execute("select key, forum from looked"))
-        hits = done = 0
-        for key in ranked(db, memes):
-            home = memes[key]["home"]
-            if homes and home not in homes:
-                continue
-            have = lines.get(key, 0)
-            words = max(re.split("XX|YY", key), key=len)
-            name = memes[key]["name"] if "XX" not in key else words
-            finder = Finder(dict.fromkeys(memes[key]["names"], key))
-            places = ([SEARCHED[home]] if home in SEARCHED else ["抗压背锅", "孙笑川"]) + [""]
-            for forum in places:
-                if have >= ENOUGH_LINES or len(words) < 2 or (key, forum) in looked:
-                    continue
+        queue = iter([key for key in ranked(db, memes) if lines.get(key, 0) < ENOUGH_LINES
+                      and (not homes or memes[key]["home"] in homes)])
+        done = collections.Counter()
+
+        async def one():
+            for key in queue:
                 if reader.late():
-                    break
-                results = await (reader.ask("search_in_forum", forum, name, rn=30) if forum else
-                                 reader.ask("search_global", name, rn=50, sort=_relation()))
-                if results is None:
-                    continue
-                kept = 0
-                for r in results:
-                    text = said(r.text) if forum else said(f"{r.title} {r.content}")
-                    text = text or said(r.title)
-                    if finder.find(store.normal(text)):
-                        kept += keep_lines(db, forum or r.forum_name, r.tid,
-                                           [(r.create_time, text)], "search")
-                have += kept
-                hits += kept
-                db.execute("insert or replace into looked values(?,?,?,?)",
-                           (key, forum, kept, int(time.time())))
-                db.commit()
-            done += 1
-            if reader.late():
-                break
-        log(f"searched for {done} memes, {hits} new lines")
+                    return
+                done["lines"] += await _look_up(reader, db, key, memes[key],
+                                                lines.get(key, 0), looked)
+                done["memes"] += 1
+        await asyncio.gather(one(), one())
+        log(f"searched for {done['memes']} memes, {done['lines']} new lines")
     asyncio.run(_with_tieba(minutes, work, log))
 
 
@@ -1115,6 +1154,18 @@ def around(text, key):
     return ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
 
 
+ORIGIN = re.compile(r"出自|源自|源于|来自|来源|出处|起源|最早|原为|原指")
+
+
+def gist(text, name, most):
+    """What a batch shows of an encyclopedia's text: most characters of it, without the
+    「XX是什么梗：XX，」 it may begin with, and as many of where the meme comes from."""
+    text = re.sub(rf"^(?:{re.escape(name)}(?:是什么梗)?[：:，,\s]*)+", "", text)
+    origin = ORIGIN.search(text, most)
+    return text[:most] + (f"…{text[origin.start():origin.start() + most]}" if origin else
+                          "…" if len(text) > most else "")
+
+
 def batch(db, n=60, homes=None, work=WORK):
     """The next n memes to explain, as a page: what the encyclopedias say, in which
     communities each was read, and lines from Tieba, numbered for the answer. The memes of
@@ -1134,11 +1185,11 @@ def batch(db, n=60, homes=None, work=WORK):
         page.append(f"#{no} {meme['name']} [{meme['home']}]" +
                     (f" 又作 {'、'.join(others)}" if others else "") +
                     f" | {where or '没读到'}" + (f" 单独发{row[1]}" if row[1] else ""))
-        texts = []
+        texts, most = [], TEXT if meme["home"] in GAMES else NET_TEXT
         for _, _, section, text, _, _ in meme["entries"]:
             if len(texts) < 2 and not any(_alike(text, other) for other in texts):
                 page.append(f"  {section.split(' > ')[-1] + '｜' if section else ''}"
-                            f"{text[:TEXT // (len(texts) + 1)]}")
+                            f"{gist(text, meme['name'], most // (len(texts) + 1))}")
                 texts.append(text)
         page += [f"  {i}. {'' if place == meme['home'] else GAMES.get(place, place) + '：'}"
                  f"{around(text, key)}" for i, (place, text) in enumerate(examples, 1)]
@@ -1155,9 +1206,10 @@ def _answer(line, shown):
 
     aliases, made, tone, about, good and literal take several, with commas between; good are
     the numbers of the lines that show the meme in use, literal of those that only have its
-    words. The ones that aren't memes need only the first two and, if it isn't plain, a
-    meaning."""
+    words. What isn't a meme needs only no|verdict or no|verdict|meaning."""
     parts = [part.strip() for part in line.split("|")]
+    if len(parts) == 3 and parts[1] != "梗":
+        parts[2:] = [""] * 7 + parts[2:]
     if len(parts) > len(FIELDS):
         raise ValueError(f"{len(parts)} fields, not {len(FIELDS)}")
     answer = dict(zip(FIELDS, parts + [""] * (len(FIELDS) - len(parts))))
@@ -1183,6 +1235,8 @@ def _answer(line, shown):
     made, tone, about = several("made", MADE), several("tone", TONES), several("about", ABOUT)
     if answer["verdict"] == "梗" and not (answer["meaning"] and made and tone):
         raise ValueError("a meme needs a meaning, how it was made and a tone")
+    if (answer["source"] or answer["origin"]) and not answer["meaning"]:
+        raise ValueError("a source or an origin without a meaning: is a | missing?")
     return {"key": meme["key"], "verdict": answer["verdict"], "name": answer["name"],
             "aliases": json.dumps(several("aliases"), ensure_ascii=False),
             "made": ",".join(made), "tone": ",".join(tone), "about": ",".join(about),

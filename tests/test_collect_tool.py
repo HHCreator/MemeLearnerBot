@@ -194,6 +194,32 @@ class Collection(unittest.TestCase):
         with open(os.path.join(self.work, "memes.jsonl"), encoding="utf-8") as f:
             self.assertEqual(len([json.loads(line) for line in f]), 2)
 
+    def test_a_plain_word_needs_only_its_verdict_and_maybe_a_meaning(self):
+        shown = {"1": {"no": 1, "key": "拿下", "examples": [["lol", "这局拿下"]]}}
+        self.assertEqual(collect._answer("1|日常", shown)["meaning"], "")
+        self.assertEqual(collect._answer("1|术语|赢下一局", shown)["meaning"], "赢下一局")
+        with self.assertRaises(ValueError):  # a | too few: the meaning is where the source goes
+            collect._answer("1|日常|||||||赢下一局", shown)
+
+    def test_what_a_batch_shows_of_a_text_is_its_start_and_where_it_comes_from(self):
+        text = "摆烂是什么梗：摆烂，指不再努力" + "，" * 20 + "最早出自篮球比赛里故意输球的球队。"
+        self.assertEqual(collect.gist(text, "摆烂", 8), "指不再努力，，，…最早出自篮球比赛")
+        self.assertEqual(collect.gist("一句话", "摆烂", 8), "一句话")
+
+    def test_what_looks_like_the_memes_so_far_is_explained_first(self):
+        texts = {True: "出自主播的一句口误，网友用来调侃", False: "形容词，指某种状态的普通说法"}
+        for number in range(collect.ENOUGH_ANSWERS):
+            for is_meme, text in texts.items():
+                name = f"{'梗' if is_meme else '词'}{chr(0x5000 + number)}"
+                self.entry(name, home=collect.NET, text=text)
+                self.db.execute("insert into told(key, verdict, aliases, by) "
+                                "values(?,?,'[]','claude')", (name, "梗" if is_meme else "日常"))
+        self.entry("一种状态", home=collect.NET, text=texts[False])
+        self.entry("主播口误", home=collect.NET, text=texts[True])
+        self.assertEqual(collect.ranked(self.db), ["主播口误", "一种状态"])
+        self.db.execute("delete from told where key='梗倀'")  # too few to tell by
+        self.assertEqual(set(collect.likely(self.db, collect.pool(self.db)).values()), {0.0})
+
     def test_what_a_forum_repeats_is_looked_at_even_when_no_list_has_it(self):
         for tid in range(120):
             sure = ["确实"] if tid % 9 == 0 else []
