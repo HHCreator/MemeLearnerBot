@@ -114,6 +114,8 @@ SORT_LINES = 3  # lines of a meme in use it is given when it is asked for the me
 SAMPLE = 0.1  # of the answers two models agree on, the share that is looked at too,
 MOST_SAMPLED = 120  # ... though no more than this, which is enough to tell
 LEAST_RIGHT = 0.9  # ... and how much of it must be right for the others to be taken unseen
+TRUSTED = 0.88  # what the models and the notes say of a meme's kind is believed when the same
+TRUSTED_AFTER = 8  # ... ones agreeing were right this often, of so many memes sorted by hand
 # What is enough (docs/COLLECT.md): memes explained and seen in use, in all and of each
 # game, and phrases that look like memes but aren't, for a model to learn the difference
 TARGETS = {"all": 3000, "lol": 300, "cs2": 200, "dota2": 100, "valorant": 100, "not": 1000}
@@ -145,7 +147,8 @@ create table if not exists used(key text primary key, counts text, alone integer
 create table if not exists told(key text primary key, verdict text, name text, aliases text,
     made text, tone text, about text, home text, source text, meaning text, origin text,
     english text, good text, literal text, by text, at text);
-create table if not exists kind(key text primary key, way text, does text, by text, at text);
+create table if not exists kind(key text primary key, way text, does text, guess text, by text,
+    at text);
 create table if not exists note(name text primary key, value text);
 """
 
@@ -1668,8 +1671,9 @@ def sort(db, path, n=None, homes=None, models=RUNS[:2], keep=None, log=print):
 
 # -- checking a job's answers -----------------------------------------------------------------
 
-def _answers(path):
-    """{item's id: {run: answer}} of a job, the ones in the right form."""
+def _answers(path, runs=None):
+    """{item's id: {run: answer}} of a job (of all its runs, or of some: "ab"), the ones in
+    the right form."""
     found = collections.defaultdict(dict)
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -1677,6 +1681,8 @@ def _answers(path):
                 record = json.loads(line)
             except ValueError:
                 continue  # an empty line, or one cut off when the window was closed
+            if runs and record["run"] not in runs:
+                continue
             if record["wrong"]:
                 found[record["id"]].pop(record["run"], None)
             else:
@@ -1684,35 +1690,65 @@ def _answers(path):
     return found
 
 
-def settled(item, said, field):
-    """What the answers to a question ({run: answer}) come to in a field of a meme's kind: what
-    was noted of the meme, when one of the models says so too; where nothing was noted, what
-    all of them say. Else None: somebody has to look."""
-    votes, known = [answer[field] for answer in said.values()], item["noted"][field]
-    if known:
-        return next((value for value in known if value in votes), None)
-    return votes[0] if len(votes) > 1 and len(set(votes)) == 1 else None
+def _most(item, said, field):
+    """(the label that most give a meme in a field of its kind, ((who, whether they say so),
+    ...)): the answers to its question ({run: answer}), and "noted", what was noted of it while
+    collecting, when that is one label. When they are even it is the first model's."""
+    votes = {run: answer[field] for run, answer in sorted(said.items())}
+    if len(item["noted"][field]) == 1:
+        votes["noted"] = item["noted"][field][0]
+    labels = list(votes.values())
+    label = max(labels, key=labels.count, default=None)
+    return label, tuple((who, vote == label) for who, vote in votes.items())
 
 
-def agreed(item, said):
-    """Whether the answers to a question say the same: the same verdict, or all something that
-    is no meme, whichever of them; or the same kind of meme. One answer alone agrees with
-    nothing."""
+def trusted(job, answers):
+    """What is believed of a meme's kind: {(field, who says so and who doesn't)}, what was
+    right nearly every time with the memes sorted by hand."""
+    times = collections.defaultdict(list)
+    for item in job["items"]:
+        for field, key in item.get("key", {}).items():
+            label, who = _most(item, answers.get(item["id"], {}), field)
+            times[field, who].append(label == key)
+    return {it for it, right in times.items()
+            if len(right) >= TRUSTED_AFTER and sum(right) >= TRUSTED * len(right)}
+
+
+def settled(item, said, field, trust=()):
+    """(what the answers to a question come to in a field of a meme's kind: what most say,
+    whether that is sure: when the same ones agree they are right, trusted()). Else it is a
+    guess."""
+    label, who = _most(item, said, field)
+    return label, (field, who) in trust
+
+
+def agreed(item, said, trust=()):
+    """Whether the answers to a question are sure: they give the same verdict, or all something
+    that is no meme, whichever of them; or a meme's kind is settled(). One answer alone agrees
+    with nothing."""
     if "noted" in item:
-        return all(settled(item, said, field) for field in ("way", "does"))
+        return all(settled(item, said, field, trust)[1] for field in ("way", "does"))
     verdicts = {answer["verdict"] for answer in said.values()}
     return len(said) > 1 and (len(verdicts) == 1 or verdicts <= {"术语", "名字", "日常"})
 
 
-def _to_check(job, answers):
-    """A job's items in the order they are looked at: (the ones its models disagree on, a
-    sample of the others, the others). The ones sorted by hand need no look."""
-    items = sorted((item for item in job["items"] if not ("noted" in item and "key" in item)),
-                   key=lambda item: _by_chance(item["id"]))
-    unsure = [item for item in items if not agreed(item, answers.get(item["id"], {}))]
-    others = [item for item in items if agreed(item, answers.get(item["id"], {}))]
-    size = min(len(others), MOST_SAMPLED, max(10, round(SAMPLE * len(others))))
-    return unsure, others[:size], others[size:]
+def _to_check(job, answers, homes=None):
+    """A job's items in the order they are looked at: the ones that aren't sure (of homes, when
+    given), a sample of the sure ones, the other sure ones, the unsure ones of other homes. The
+    ones sorted by hand need no look. Last, what is trusted()."""
+    kinds = "way" in job["fields"]
+    trust = trusted(job, answers) if kinds else set()
+    places = {GAMES.get(home, home) for home in homes or ()}
+    unsure, sure, left = [], [], []
+    for item in sorted(job["items"], key=lambda item: _by_chance(item["id"])):
+        if kinds and "key" in item:
+            continue
+        if agreed(item, answers.get(item["id"], {}), trust):
+            sure.append(item)
+        else:
+            (left if places and item["question"]["home"] not in places else unsure).append(item)
+    size = min(len(sure), MOST_SAMPLED, max(10, round(SAMPLE * len(sure))))
+    return unsure, sure[:size], sure[size:], left, trust
 
 
 def _told_short(run, answer):
@@ -1724,33 +1760,35 @@ def _told_short(run, answer):
     return f"  {run} {answer['verdict']}{f' [{kinds}]' if kinds else ''} {answer['meaning']}{more}"
 
 
-def _kind_short(item, said, sure):
-    """A meme and what the models say its kind is, on one line of a page."""
-    asked = item["question"]
-    about = "｜".join(filter(None, (asked["name"], asked["meaning"], asked["origin"])))
-    if sure:
-        return f"{about} → {' '.join(settled(item, said, field) for field in ('way', 'does'))}"
-    known = "，".join(item["noted"]["way"] + item["noted"]["does"])
-    return about + "".join(f" {run} {answer['way']} {answer['does']}" for run, answer in
-                           sorted(said.items())) + (f"（记过：{known}）" if known else "")
+def _kind_short(item, said, trust):
+    """A meme and what its kind comes to, on one line of a page: "改字 评价?叫法" is sure of 改字,
+    and guesses 评价 where another model, or what was noted, says 叫法."""
+    asked, kind = item["question"], []
+    for field in ("way", "does"):
+        label, sure = settled(item, said, field, trust)
+        others = dict.fromkeys([answer[field] for answer in said.values()] + item["noted"][field])
+        kind.append(label if sure else f"{label}?" + "/".join(
+            other for other in others if other != label))
+    return "｜".join(filter(None, (asked["name"], asked["meaning"], asked["origin"]))) + (
+        f" → {' '.join(kind)}")
 
 
-def check(path, answers_path):
-    """What there is to look at of a job's answers, as a page: first the memes the models
-    disagree on, each to be answered (accept() says how), then a sample of the others, of
-    which only the wrong ones are."""
+def check(path, answers_path, homes=None, runs=None):
+    """What there is to look at of a job's answers, as a page: first the memes that aren't sure
+    (accept() says how to answer), then a sample of the others, of which only the wrong ones
+    are answered."""
     with open(path, encoding="utf-8") as f:
         job = json.load(f)
-    answers = _answers(answers_path)
-    unsure, sample, others = _to_check(job, answers)
-    page = [f"{len(job['items'])} 个：{len(unsure)} 个说法不一，全看；另外 {len(sample) + len(others)}"
-            f" 个一致，抽 {len(sample)} 个看"]
+    answers = _answers(answers_path, runs)
+    unsure, sample, others, left, trust = _to_check(job, answers, homes)
+    page = [f"{len(job['items'])} 个：{len(unsure)} 个拿不准，全看；另外 {len(sample) + len(others)}"
+            f" 个拿得准，抽 {len(sample)} 个看" + (f"；别的板块还有 {len(left)} 个拿不准" if left else "")]
     for number, item in enumerate(unsure + sample, 1):
         if number == len(unsure) + 1:
             page.append("== 抽查：只写不对的")
         asked, said = item["question"], answers.get(item["id"], {})
         if "noted" in item:
-            page.append(f"#{number} {_kind_short(item, said, number > len(unsure))}")
+            page.append(f"#{number} {_kind_short(item, said, trust)}")
             continue
         page.append(f"#{number} {asked['name']} [{asked['home']}]"
                     + (f" 单独发{asked['alone']}" if asked["alone"] else ""))
@@ -1762,36 +1800,52 @@ def check(path, answers_path):
     return "\n".join(page)
 
 
-def accept(db, path, answers_path, fixes_path, log=print):
-    """Take a job's answers. fixes: what was written after reading check()'s page, a line for
-    each meme the models disagree on, and for each wrong one of the sample:
+def accept(db, path, answers_path, fixes_path, homes=None, runs=None, log=print):
+    """Take a job's answers. fixes: what was written after reading check()'s page (the same
+    homes and runs), a line for each meme that isn't sure, and for each wrong one of the
+    sample:
 
         no|a                the first model is right (or b, ...)
         no|a|meaning        ... but for the meaning
         no|verdict|...      neither: an answer as take() has it
-        no|way|does         a meme's kind, when that is what the job asks for; what is left
-                            empty stays as the models settled it
+        no|way|does         a meme's kind, when that is what the job asks for. What is left
+                            empty stays as the page has it, and so does a meme without a line
+        =name|way|does      ... of any meme of the job, on the page or not
 
     The rest is taken unseen, as the first model said it, when LEAST_RIGHT of the sample is
-    right; else only what was looked at is. Returns how much of the sample was right."""
+    right; else only what was looked at is. Of the ones that aren't sure and weren't looked
+    at, only a meme's kind is taken, marked as a guess. Returns how much of the sample was
+    right."""
     with open(path, encoding="utf-8") as f:
         job = json.load(f)
     kinds = "way" in job["fields"]
-    answers, memes = _answers(answers_path), {} if kinds else pool(db)
-    unsure, sample, others = _to_check(job, answers)
+    answers, memes = _answers(answers_path, runs), {} if kinds else pool(db)
+    unsure, sample, others, left, trust = _to_check(job, answers, homes)
     seen = {str(number): item for number, item in enumerate(unsure + sample, 1)}
     with open(fixes_path, encoding="utf-8") as f:
         fixes = dict(line.strip().split("|", 1) for line in f if "|" in line)
-    told, wrong = [], [f"{number}: no such number" for number in fixes if number not in seen]
+    if kinds:  # a meme that is named is looked at too
+        numbers = {item["id"]: number for number, item in seen.items()}
+        names = collections.Counter(item["question"]["name"] for item in job["items"])
+        named = {f"={item['question']['name']}": item for item in job["items"]
+                 if names[item["question"]["name"]] == 1}
+        for name in [name for name in fixes if name in named]:
+            number = numbers.setdefault(named[name]["id"], name)
+            seen[number], fixes[number] = named[name], fixes.pop(name)
+    told, wrong = [], [f"{number}: no such number, and not the name of one meme"
+                       for number in fixes if number not in seen]
+    picked, missed = {item["id"] for item in sample}, 0
     for number, item in seen.items():
         said, fix = answers.get(item["id"], {}), fixes.get(number)
-        if fix is None and int(number) <= len(unsure):
+        if fix is None and not kinds and int(number) <= len(unsure):
             wrong.append(f"{number} {item['question']['name']}: no answer")
             continue
-        run, _, meaning = (fix or min(said)).partition("|")
+        run, _, meaning = (fix or min(said, default="")).partition("|")
         try:
             if kinds:
-                told.append(_kind(item, said, fix or "", "claude"))
+                told.append(_kind(item, said, trust, fix or ""))
+                changed = any(told[-1][field] != settled(item, said, field, trust)[0]
+                              for field in ("way", "does"))
             elif run in said:
                 answer = dict(said[run], **({"meaning": meaning} if meaning else {}))
                 told.append(_row(item, answer, memes, "claude"))
@@ -1800,44 +1854,51 @@ def accept(db, path, answers_path, fixes_path, log=print):
                     "key": item["id"], "examples": item["lines"]}}), by="claude"))
         except ValueError as error:
             wrong.append(f"{number} {item['question']['name']}: {error}")
-    right = 1 - sum(int(number) > len(unsure) for number in fixes if number in seen) / max(
-        1, len(sample))
+            continue
+        missed += item["id"] in picked and (changed if kinds else fix is not None)
+    right = 1 - missed / max(1, len(sample))
     if wrong:
         log("nothing taken:\n  " + "\n  ".join(wrong))
         return right
     log(f"{right:.0%} of the {len(sample)} looked at are right")
-    if right >= LEAST_RIGHT:
+    if right < LEAST_RIGHT:
+        log(f"less than {LEAST_RIGHT:.0%}: the other {len(others) + len(left)} are not taken")
+    elif kinds:
+        done = {item["id"] for item in seen.values()}
+        told += [_kind(item, answers[item["id"]], trust) for item in others + left
+                 if item["id"] in answers and item["id"] not in done]
+    else:
         models = {run["as"]: run["model"] for run in job["runs"]}
         for item in others:
             run, answer = min(answers[item["id"]].items())
-            told.append(_kind(item, answers[item["id"]], "", models[run]) if kinds else
-                        _row(item, answer, memes, models[run]))
-    else:
-        log(f"less than {LEAST_RIGHT:.0%}: the other {len(others)} are not taken")
+            told.append(_row(item, answer, memes, models[run]))
     if kinds:
-        told += [dict(_kind(item, {}, "|".join(item["key"][field] for field in SORT_FIELDS
-                                               if field in item["key"]), "claude"))
+        told += [_kind(item, {}, trust, "|".join(item["key"][field] for field in ("way", "does")))
                  for item in job["items"] if "key" in item]
     for row in told:
         if kinds:
-            db.execute("insert or replace into kind values(:key,:way,:does,:by,:at)", row)
+            db.execute("insert or replace into kind values(:key,:way,:does,:guess,:by,:at)", row)
         else:
             _tell(db, row, memes)
     db.commit()
-    log(f"kept {len(told)} of {len(job['items'])}")
+    log(f"kept {len(told)} of {len(job['items'])}" + (
+        f", {sum(bool(row['guess']) for row in told)} of them with a guess" if kinds else ""))
     return right
 
 
-def _kind(item, said, fix, by):
-    """A meme's kind as a row of kind: what its answers settle, but for what fix, way|does,
-    says."""
-    row = {"key": item["id"], "by": by, "at": time.strftime("%Y-%m-%d")}
-    parts = [part.strip() for part in fix.split("|")] + [""]
+def _kind(item, said, trust, fix=None):
+    """A meme's kind as a row of kind: what its answers come to, but for what fix, way|does,
+    says. Without a fix nobody looked at it, and what isn't sure is marked as a guess."""
+    row, guess = {"key": item["id"], "at": time.strftime("%Y-%m-%d")}, []
+    parts = [part.strip() for part in (fix or "").split("|")] + [""]
     for (field, allowed), part in zip((("way", WAYS), ("does", DOES)), parts):
-        row[field] = part or settled(item, said, field)
+        label, sure = settled(item, said, field, trust)
+        row[field] = part or label
         if row[field] not in allowed:
             raise ValueError(f"{field} {row[field]!r}")
-    return row
+        if fix is None and not sure:
+            guess.append(field)
+    return dict(row, guess=",".join(guess), by="models" if fix is None else "claude")
 
 
 def _row(item, answer, memes, by):
@@ -1878,7 +1939,7 @@ def rows(db):
     memes = pool(db)
     used = {key: (json.loads(counts), *more) for key, counts, *more in
             db.execute("select key, counts, alone, lines, first, last from used")}
-    kinds = {key: kind for key, *kind in db.execute("select key, way, does from kind")}
+    kinds = {key: kind for key, *kind in db.execute("select key, way, does, guess from kind")}
     fields = [column[1] for column in db.execute("pragma table_info(told)")]
     for values in db.execute("select * from told order by key"):
         row = dict(zip(fields, values))
@@ -1887,7 +1948,8 @@ def rows(db):
         row.update({field: json.loads(row[field]) for field in ("aliases", "good", "literal")})
         row.update({field: [part for part in row[field].split(",") if part]
                     for field in ("made", "tone", "about")})
-        row["way"], row["does"] = kinds.get(row["key"], ("", ""))
+        row["way"], row["does"], guess = kinds.get(row["key"], ("", "", ""))
+        row["guess"] = [field for field in guess.split(",") if field]
         row.update(seen=counts, alone=alone, lines=lines, first=first, last=last,
                    sources=list(dict.fromkeys(e[4] for e in meme["entries"] if e[4])))
         yield row
@@ -1914,6 +1976,7 @@ def progress(db):
         "told": len(found), "unused": sum(row["verdict"] == "梗" for row in found) - len(good),
         "across": across, "derived": sum(bool(row["source"]) for row in good),
         "sorted": sum(bool(row["way"]) for row in good),
+        "guessed": sum(bool(row["guess"]) for row in good),
         "homes": homes.most_common(12)}
 
 
@@ -1922,7 +1985,8 @@ def status(db, log=print):
     log("够不够：" + "，".join(f"{ {'all': '梗', 'not': '不是梗的'}.get(name) or GAMES[name]} "
                           f"{n}/{target}" for name, (n, target) in have.items()))
     log(f"讲过 {more['told']} 个；是梗但没见人用的 {more['unused']}；不止一个板块在用的 {more['across']}；"
-        f"从别的梗变来的 {more['derived']}；贴了标签的 {more['sorted']}")
+        f"从别的梗变来的 {more['derived']}；贴了标签的 {more['sorted']}，"
+        f"其中有一项拿不准的 {more['guessed']}")
     log("来自：" + "，".join(f"{GAMES.get(home, home)} {n}" for home, n in more["homes"]))
     for source, n in db.execute("select source, count(*) from entry group by source"):
         log(f"  {source}: {n} entries")
@@ -1958,7 +2022,9 @@ def main(argv=None):
     parser.add_argument("--minutes", type=float, default=20)
     parser.add_argument("--n", type=int, help="batch, job, exam, sort: how many memes")
     parser.add_argument("--home", action="append",
-                        help="search, batch, job, sort: only these communities")
+                        help="search, batch, job, sort: only these communities; check, accept: "
+                             "look at what isn't sure in these only (none: only at the sample)")
+    parser.add_argument("--runs", help="check, accept: only these runs of the job, such as ab")
     parser.add_argument("--model", action="append", help="job, exam, sort: the models to ask")
     parser.add_argument("--again", action="store_true",
                         help="batch: memes explained before but not seen in use yet")
@@ -2005,10 +2071,10 @@ def main(argv=None):
         sort(db, args.file, args.n, args.home, args.model or RUNS[:2], args.keep)
         return 0
     elif args.command == "check":
-        print(check(args.file, args.answers))
+        print(check(args.file, args.answers, args.home, args.runs))
         return 0
     elif args.command == "accept":
-        accept(db, args.file, args.answers, args.fixes)
+        accept(db, args.file, args.answers, args.fixes, args.home, args.runs)
     elif args.command == "status":
         status(db)
         return 0
