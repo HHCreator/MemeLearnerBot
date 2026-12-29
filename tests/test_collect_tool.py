@@ -103,6 +103,8 @@ class Pages(unittest.TestCase):
     def test_what_a_thread_asks_about(self):
         for title, name in (("喂他真是我兄弟是什么梗 有没有出处", "喂他真是我兄弟"),
                             ("请问“绿钢针”是啥梗？", "绿钢针"), ("雅木茶到底是个什么梗啊", "雅木茶"),
+                            ("get right 的家是什么梗", "get right 的家"),
+                            ("《离开牛仔》是啥梗？怎么那么火 ?", ""), ("求教 的家什么梗", ""),
                             ("这是什么梗", ""), ("有没有什么梗", ""), ("今天吃什么", "")):
             self.assertEqual(collect.asked_about(title), name, title)
 
@@ -251,12 +253,26 @@ class Collection(unittest.TestCase):
         for tid in range(120):
             sure = ["确实"] if tid % 9 == 0 else []
             first, last = chr(0x5000 + tid), chr(0x6000 + tid)  # something else each time
-            self.lines("dota2", tid, f"{first}冷神{last}", *sure)
+            self.lines("dota2", tid, f"{first}{'的' * (tid % 2)}冷神{last}", *sure)
             for number, forum in enumerate(("抗压背锅", "cs赛事", "孙笑川"), 1):
                 self.lines(forum, number * 1000 + tid, f"{first}他{last}", *sure)
-        collect.heard(self.db, self.log)
+        listed = collect.heard(self.db, self.log)
         found = dict(self.db.execute("select key, home from entry where source='heard'"))
-        self.assertEqual(found, {"确实": collect.NET, "冷神": "dota2"})
+        self.assertEqual(found, {"确实": collect.NET})  # sent alone everywhere
+        self.assertEqual(sorted(listed.splitlines()), ["CS: ", "Dota2: 冷神120", "英雄联盟: "])
+
+    def test_names_found_elsewhere_are_looked_up_like_the_others(self):
+        path = os.path.join(self.work, "names.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# CS\ncs2|尼公子|老尼,泥头车|NiKo的外号|https://example.com/\n\n"
+                    "dota2|胖头鱼\n没有名字\ncs2|尼公子|老尼\n")
+        self.assertEqual(collect.names(self.db, path, self.log), 2)
+        self.assertEqual(self.said[1:], ["not taken: line 5: 没有名字"])
+        self.assertEqual(self.db.execute("select name, home, aliases, text, url from entry "
+                                         "where source='named'").fetchall(),
+                         [("尼公子", "cs2", '["老尼", "泥头车"]', "NiKo的外号", "https://example.com/"),
+                          ("胖头鱼", "dota2", "[]", "", "")])
+        self.assertEqual(collect.ranked(self.db), ["尼公子", "胖头鱼"])
 
     def test_the_learned_memes_count_without_another_explanation(self):
         store.accept("阿一古", test_judge.AYIGU)

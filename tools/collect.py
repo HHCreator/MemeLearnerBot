@@ -8,6 +8,7 @@ a model (docs/COLLECT.md has the plan, what counts as enough, and the rules).
     python tools/collect.py tieba [--minutes 30]   read forums: what people say, by the line
     python tools/collect.py asked [--minutes 5]    memes people ask about (「XX是什么梗」)
     python tools/collect.py heard                  what forums say again and again, unlisted
+    python tools/collect.py name FILE              take the names of memes found elsewhere
     python tools/collect.py count                  which memes are in what was read, and where
     python tools/collect.py search [--minutes 30]  look up the ones with too few lines
     python tools/collect.py batch [--n 60]         the next memes to explain, on a page
@@ -88,6 +89,7 @@ LONGEST = 200  # characters kept of a line
 HEARD_THREADS = 6  # threads a phrase no encyclopedia has must be in to be looked at
 HEARD_MORE = 5  # ... and how many times more common in its game's forums than elsewhere
 LONGEST_HEARD = 8  # characters
+HEARD_SHOWN = 400  # phrases listed for each game, the most common first
 ENOUGH_LINES = 3  # different lines that show a meme in use
 COMMON = 0.01  # a word in more of all lines than this is no meme's name: 什么, 不是, 可以
 EXAMPLES = 8  # lines kept for each meme to choose from
@@ -713,20 +715,24 @@ def tieba(db, minutes=30, forums=None, log=print):
     asyncio.run(_with_tieba(minutes, work, log))
 
 
-QUESTION = re.compile(r"[“\"「『【\[]?([^，。？?！!\s“”\"「」『』【】\[\]]{2,24}?)[”\"」』】\]]?\s*"
-                      r"(?:到底|究竟|这|又|都|他妈)*(?:是|算)?(?:个|一个)?(?:什么|啥|神魔|什麼)梗")
-NOBODY = re.compile(r"^(?:这|那|他|她|它|你|我|请问|求问|问一下|大家|有没有|为什么|现在|最近|谁|"
-                    r"楼主|兄弟|吧友|不懂就问|这个|那个)+(?:是|又|都)?$")
+QUESTION = re.compile(r"[“\"「『【\[]?((?:[^，。？?！!\s“”\"「」『』【】\[\]]|(?<=[A-Za-z0-9]) ){2,24}?)"
+                      r"[”\"」』】\]]?\s*(?:到底|究竟|这|又|都|他妈)*(?:是|算)?(?:个|一个)?"
+                      r"(?:什么|啥|神魔|什麼)梗")
+NOBODY = re.compile(r"^(?:这|那|他|她|它|你|我|请问|求问|求教|问一下|大家|有没有|为什么|现在|最近|谁|"
+                    r"楼主|兄弟|吧友|不懂就问|这个|那个|真)+(?:是|又|都|就)?$")
+SHOWS = re.compile(r"短剧|漫剧|网盘|电子书|资源|全集|完整版|第.{1,3}季|怎么那么火|在线播放|全\d+集")
 
 
 def asked_about(title):
     """The meme a thread's title asks about: 「喂他真是我兄弟是什么梗 …… 出处」 -> 喂他真是我兄弟;
-    "" when it asks about nothing in particular."""
+    "" when it asks about nothing in particular, or is an advert for a drama made to look like
+    a question (「《XX》是啥梗？怎么那么火」)."""
     match = QUESTION.search(title)
-    name = match[1] if match else ""
-    name = re.sub(r"^(?:请问|求问|问一下|不懂就问|话说|所以|最近|现在|抖音|兄弟们|大佬们|各位)+", "", name)
+    name = match[1].strip() if match and not SHOWS.search(title) else ""
+    name = re.sub(r"^(?:请问|求问|求教|问一下|不懂就问|话说|所以|最近|现在|抖音|兄弟们|大佬们|各位|[.…]+)+",
+                  "", name)
     name = re.sub(r"(?:到底|究竟|这个|那个|又|都|这)$", "", name)
-    return "" if NOBODY.match(name) or len(store.normal(name)) < 2 else name
+    return "" if NOBODY.match(name) or name[:1] == "的" or len(store.normal(name)) < 2 else name
 
 
 def asked(db, minutes=5, log=print):
@@ -748,7 +754,7 @@ def asked(db, minutes=5, log=print):
                     found.setdefault(r.tid, (forum, said(r.title), said(r.text)))
         new = 0
         for tid, (forum, title, text) in found.items():
-            name = asked_about(title)
+            name = "" if SHOWS.search(text) else asked_about(title)
             page = f"tid {tid}"
             if not name or reader.late() or db.execute(
                     "select 1 from entry where source='tieba' and page=?", (page,)).fetchone():
@@ -898,17 +904,19 @@ def _free(threads, phrases):
 
 
 def heard(db, log=print):
-    """What the forums say again and again and no encyclopedia has: short lines sent whole in
-    many threads, and phrases one community uses far more than the others. The first bring
-    the everyday lines that look like memes too, the second the names and memes of a game
-    that has no list anywhere (Dota2). Adds them as entries of the source "heard"."""
+    """What the forums say again and again and no encyclopedia has. Short lines sent whole in
+    many threads are added as entries of the source "heard": they bring the everyday lines
+    that look like memes too. The phrases one game's forums use far more than the others are
+    only listed, the most common first, because most are pieces of ordinary sentences or the
+    game's own words: whoever runs it picks the names and memes among them (all Dota2 has,
+    which no encyclopedia lists) and adds those with names(). Returns the list, as text."""
     threads, whole = collections.defaultdict(lambda: collections.defaultdict(set)), {}
     for forum, tid, text in db.execute("select forum, tid, text from line where found='read'"):
         line = store.normal(text)
         if line:
             threads[community(forum)][tid].add(line)
     known = {name for meme in pool(db).values() for name in meme["names"]}
-    shares, new = {}, collections.Counter()
+    new = collections.Counter()
     for place, tids in threads.items():
         for lines in tids.values():
             for line in lines:
@@ -921,30 +929,67 @@ def heard(db, log=print):
             new[home] += add(db, "heard", f"line {line}", "", line, home, "",
                              f"{sum(places.values())} 个帖子里有人只发这一句")
             known.add(line)
-    games = {place: list(tids.values()) for place, tids in threads.items()
-             if len(tids) >= 100}
-    for place, lines in games.items():
-        shares[place] = {gram: n / len(lines) for gram, n in
-                         _grams(lines, max(3, len(lines) // 400)).items()}
-    for place, lines in games.items():
-        if place not in GAMES or len(games) < 4:  # nothing to compare it with yet
-            continue
-        others = [shares[other] for other in games if other != place]
-        special = {gram for gram, share in shares[place].items()
-                   if share * len(lines) >= HEARD_THREADS and gram not in known and
-                   share >= HEARD_MORE * max((other.get(gram, 0) for other in others), default=0)}
-        special = _free(lines, special)
-        for gram in sorted(special, key=len, reverse=True):
-            share = shares[place][gram]
-            longer = max((shares[place][other] for other in special
-                          if len(other) > len(gram) and gram in other), default=0)
-            if longer >= 0.6 * share:
-                continue  # always part of a longer one
-            new[place] += add(db, "heard", f"{place} {gram}", "", gram, place, "",
-                              f"{round(share * len(lines))} 个帖子里有，别的板块少见")
     db.commit()
     log(f"heard: {sum(new.values())} new, " + ", ".join(f"{GAMES.get(p, p)} {n}" for p, n in
                                                        new.most_common(8)))
+    games = {place: list(tids.values()) for place, tids in threads.items()
+             if len(tids) >= 100}
+    if len(games) < 4:  # nothing to compare them with yet
+        return ""
+    shares = {place: {gram: n / len(lines) for gram, n in
+                      _grams(lines, max(3, len(lines) // 400)).items()}
+              for place, lines in games.items()}
+    return "\n".join(_special(place, lines, shares, known) for place, lines in games.items()
+                     if place in GAMES)
+
+
+# What a piece of a sentence begins and ends with, more often than a name does
+OPENS = set("的了是个就都也还和这那么把被给跟着过吗呢吧啊在有不没我你他她它对说看比年能到会要让从向与及而但因所以"
+            "为又再只")
+CLOSES = set("的了是个就都也还和这那么把被给跟着在有不没我你他她它一吗呢吧啊能会要让从为又再只说看打到对去来上很太")
+
+
+def _special(place, lines, shares, known):
+    """The phrases a game's forums use far more than the others, on one line of a list."""
+    others = [share for other, share in shares.items() if other != place]
+    special = {gram for gram, share in shares[place].items()
+               if share * len(lines) >= HEARD_THREADS and gram not in known and
+               gram[0] not in OPENS and gram[-1] not in CLOSES and not re.search(r"\d", gram) and
+               share >= HEARD_MORE * max((other.get(gram, 0) for other in others), default=0)}
+    special = _free(lines, special)
+    found = {}
+    for gram in special:
+        share = shares[place][gram]
+        longer = max((shares[place][other] for other in special
+                      if len(other) > len(gram) and gram in other), default=0)
+        if longer < 0.6 * share:  # or it is always part of a longer one
+            found[gram] = round(share * len(lines))
+    most = sorted(found.items(), key=lambda item: (-item[1], item[0]))[:HEARD_SHOWN]
+    return f"{GAMES[place]}: " + " ".join(f"{gram}{times}" for gram, times in most)
+
+
+def names(db, path, log=print):
+    """Take the names of memes found elsewhere: in what heard() lists, or in what a web page
+    or whoever runs this knows. One a line, "home|name|other names|what is known|address" (the
+    last three may be left out); how Tieba uses them is looked up like the others', so a name
+    nobody uses is never counted."""
+    new, wrong = collections.Counter(), []
+    with open(path, encoding="utf-8") as f:
+        for number, line in enumerate(f, 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            home, name, others, text, url = (line.strip().split("|") + [""] * 5)[:5]
+            if line.count("|") > 4 or not home or not key_of(name):
+                wrong.append(f"line {number}: {line.strip()[:60]}")
+                continue
+            new[home] += add(db, "named", f"{home} {name}", url, name, home, "", text,
+                             aliases=[other.strip() for other in others.split(",") if other])
+    db.commit()
+    log(f"named: {sum(new.values())} new, " + ", ".join(f"{GAMES.get(p, p)} {n}" for p, n in
+                                                       new.most_common(8)))
+    for problem in wrong:
+        log(f"not taken: {problem}")
+    return sum(new.values())
 
 
 def _varied(lines, homes):
@@ -1405,9 +1450,11 @@ def export(db, path, log=print):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Collect memes from encyclopedias and Tieba.")
-    parser.add_argument("command", choices=("wiki", "geng", "learned", "tieba", "asked", "heard",
-                                            "count", "search", "batch", "take", "status", "export"))
-    parser.add_argument("file", nargs="?", help="take: the answers; export: where to write")
+    parser.add_argument("command", choices=(
+        "wiki", "geng", "learned", "tieba", "asked", "heard", "name", "count", "search", "batch",
+        "take", "status", "export"))
+    parser.add_argument("file", nargs="?",
+                        help="name: the names; take: the answers; export: where to write")
     parser.add_argument("--dump", help="wiki: the dump's .tar.gz")
     parser.add_argument("--minutes", type=float, default=20)
     parser.add_argument("--n", type=int, default=60, help="batch: how many memes")
@@ -1433,7 +1480,9 @@ def main(argv=None):
     elif args.command == "asked":
         asked(db, args.minutes)
     elif args.command == "heard":
-        heard(db)
+        print(heard(db))
+    elif args.command == "name":
+        names(db, args.file)
     elif args.command == "count":
         count(db)
     elif args.command == "search":
