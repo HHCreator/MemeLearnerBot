@@ -321,18 +321,19 @@ def check_model(model):
         raise ModelUnavailable(f"the model {model} isn't downloaded: ollama pull {model}{hint}")
 
 
-def _ask(messages, model, temperature=TEMPERATURE, tokens=None):
+def _ask(messages, model, temperature=TEMPERATURE, tokens=None, schema=None):
     """Send a chat to the model and return the reply text. tokens: the most it may write,
-    for a long answer (default ANSWER_TOKENS online; Ollama's own). Tests replace this."""
+    for a long answer (default ANSWER_TOKENS online; Ollama's own). schema: the JSON schema
+    of the answer, which Ollama holds a local model to. Tests replace this."""
     if online(model):
         return _ask_online(messages, model, temperature, tokens)
-    return _ask_ollama(messages, model, temperature, tokens)
+    return _ask_ollama(messages, model, temperature, tokens, schema)
 
 
 _always_thinks = set()  # models that refused "think": false in this run; it isn't sent again
 
 
-def _ask_ollama(messages, model, temperature=TEMPERATURE, tokens=None):
+def _ask_ollama(messages, model, temperature=TEMPERATURE, tokens=None, schema=None):
     """Send a chat to Ollama and return the reply text."""
     body = {
         "model": model,
@@ -344,6 +345,11 @@ def _ask_ollama(messages, model, temperature=TEMPERATURE, tokens=None):
     }
     if tokens:
         body["options"]["num_predict"] = tokens
+    if schema:
+        body["format"] = schema
+        # Qwen3.5 comes with a penalty of 1.5 on every word it already wrote, which pushes it
+        # away from saying the same of two lines, as a list of labels has to
+        body["options"]["presence_penalty"] = 0
     if model in _always_thinks:
         del body["think"]
     for _ in range(3):

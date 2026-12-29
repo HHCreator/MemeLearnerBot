@@ -201,6 +201,52 @@ class Collection(unittest.TestCase):
         with open(os.path.join(self.work, "memes.jsonl"), encoding="utf-8") as f:
             self.assertEqual(len([json.loads(line) for line in f]), 2)
 
+    def test_a_job_for_a_local_model_asks_without_the_answers(self):
+        self.entry("挖掘机", text="指总在野区刷野的选手")
+        self.entry("挖掘机技术哪家强", home=collect.NET, text="出自一所技校的广告")
+        for tid in range(4):
+            self.lines("抗压背锅", tid, f"第{tid}个说他是挖掘机的人")
+            self.lines("cs赛事", 10 + tid, f"问第{tid}遍挖掘机技术哪家强")
+        collect.count(self.db, self.log)
+        os.makedirs(self.keep)
+        with open(os.path.join(self.keep, collect.SOLVED), "w", encoding="utf-8") as f:
+            json.dump([{"question": {"name": "真香"}, "answer": {"verdict": "梗"}}], f)
+        path = os.path.join(self.work, "job.json")
+
+        def made(make, **more):
+            make(self.db, path, keep=self.keep, log=self.log, **more)
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+        job = made(collect.job, n=5, models=("一号", "二号"))
+        self.assertEqual([run["as"] + run["model"] for run in job["runs"]], ["a一号", "b二号"])
+        self.assertEqual(job["examples"][0]["question"]["name"], "真香")
+        self.assertEqual(set(job["fields"]["verdict"]["one"]), set(collect.VERDICTS))
+        items = {item["id"]: item for item in job["items"]}
+        self.assertEqual(set(items), {"挖掘机", "挖掘机技术哪家强"})
+        asked = items["挖掘机"]["question"]
+        self.assertEqual((asked["home"], asked["seen"], asked["told"]),
+                         ("英雄联盟", "英雄联盟 4 句，CS 4 句", []))
+        self.assertIn("指总在野区刷野的选手", asked["encyclopedia"][0])
+        self.assertEqual(len(asked["lines"]), len(items["挖掘机"]["lines"]))
+        self.assertTrue(asked["lines"][0].startswith("1. "))
+
+        collect.batch(self.db, 5, work=self.work)
+        answers = os.path.join(self.work, "answers.txt")
+        with open(answers, "w", encoding="utf-8") as f:
+            f.write("1|梗|||外号|调侃|选手|||总在野区刷野的打野|||1,2|3\n")
+        self.assertEqual(collect.take(self.db, answers, work=self.work, log=self.log)[0], [])
+        name, = [row["name"] for row in collect.rows(self.db)]
+        exam = made(collect.exam)
+        item, = exam["items"]
+        self.assertEqual(item["id"], name)
+        self.assertEqual(item["key"]["meaning"], "总在野区刷野的打野")
+        self.assertEqual(sorted(map(str, item["key"]["uses"][:3])).count("用了") +
+                         sorted(map(str, item["key"]["uses"][3:])).count("用了"), 2)
+        self.assertNotIn("总在野区刷野的打野", json.dumps(item["question"], ensure_ascii=False))
+        other, = made(collect.job, n=5)["items"]  # what is explained is shown with names like it
+        self.assertEqual(other["question"]["told"], [
+            {"name": name, "meaning": "总在野区刷野的打野"}])
+
     def test_a_plain_word_needs_only_its_verdict_and_maybe_a_meaning(self):
         shown = {"1": {"no": 1, "key": "拿下", "examples": [["lol", "这局拿下"]]}}
         self.assertEqual(collect._answer("1|日常", shown)["meaning"], "")
