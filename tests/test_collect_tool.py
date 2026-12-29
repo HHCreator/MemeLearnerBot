@@ -247,6 +247,70 @@ class Collection(unittest.TestCase):
         self.assertEqual(other["question"]["told"], [
             {"name": name, "meaning": "总在野区刷野的打野"}])
 
+    def test_only_what_the_models_disagree_on_and_a_sample_is_looked_at(self):
+        names = [f"说法{chr(0x5000 + number)}" for number in range(24)]
+        for number, name in enumerate(names):
+            self.entry(name, text=f"第{number}条介绍{chr(0x6000 + number)}")
+            for tid in range(4):
+                self.lines("抗压背锅", 100 * number + tid, f"{chr(0x7000 + 30 * tid + number)}了{name}啊")
+        self.entry("说法")
+        self.db.execute("insert into told(key, verdict, name, aliases, made, tone, about, good, "
+                        "literal, by) values('说法','梗','说法','[]','','','','[]','[]','claude')")
+        collect.count(self.db, self.log)
+        job, answers, fixes = (os.path.join(self.work, name) for name in (
+            "job.json", "job.jsonl", "fixes.txt"))
+        collect.job(self.db, job, n=50, keep=self.keep, log=self.log)
+
+        def answer(verdict="梗", **changes):
+            return dict({"look": "看了", "verdict": verdict, "same": "", "meaning": "说人打得差",
+                         "uses": ["用了", "用了", "字面", "看不出"], "made": ["外号"], "tone": ["骂"],
+                         "about": ["选手"], "source": "", "origin": ""}, **changes)
+        with open(job, encoding="utf-8") as f:
+            ids = [item["id"] for item in json.load(f)["items"]]
+        self.assertEqual(len(ids), 24)
+        plain = {"made": [], "tone": [], "about": []}
+        said = {(name, run): answer() for name in ids for run in "ab"}
+        said[ids[0], "b"] = answer("日常", **plain)
+        said[ids[1], "b"] = answer("名字", **plain)
+        said[ids[2], "a"], said[ids[2], "b"] = answer("术语", **plain), answer("日常", **plain)
+        said[ids[3], "a"] = said[ids[3], "b"] = answer("不收", same="说法", meaning="", **plain)
+        with open(answers, "w", encoding="utf-8") as f:
+            for (name, run), one in said.items():
+                f.write(json.dumps({"id": name, "run": run, "answer": one,
+                                    "wrong": ["x"] if (name, run) == (ids[4], "b") else []}) + "\n")
+            f.write('{"id": "cut off')
+        page = collect.check(job, answers)
+        self.assertIn("24 个：3 个说法不一，全看；另外 21 个一致，抽 10 个看", page)
+        unsure, sample = page.split("== 抽查")
+        numbers = {name: unsure.split(f" {name} [")[0].rsplit("#", 1)[1] for name in ids
+                   if f" {name} [" in unsure}
+        self.assertEqual(set(numbers), {ids[0], ids[1], ids[4]})
+        self.assertIn("a 梗 [外号 骂 选手] 说人打得差", unsure)
+        self.assertIn("b 日常 说人打得差", unsure)
+
+        def taken(*lines):
+            with open(fixes, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines))
+            right = collect.accept(self.db, job, answers, fixes, self.log)
+            return right, {row["key"]: row for row in collect.rows(self.db) if row["key"] != "说法"}
+        self.assertEqual(taken(f"{numbers[ids[0]]}|b"), (1, {}))  # two others have no answer
+        looked = [f"{numbers[ids[0]]}|b", f"{numbers[ids[1]]}|a|另一个意思",
+                  f"{numbers[ids[4]]}|梗|||谐音|夸|选手|||新的讲法|||1|2"]
+        right, found = taken(*looked, "4|日常", "5|日常")
+        self.assertEqual((right, len(found)), (0.8, 13))  # too many wrong: only what was seen
+        self.db.execute("delete from told where key!='说法'")
+        right, found = taken(*looked, "4|日常|平常话")
+        self.assertEqual((right, len(found)), (0.9, 24))
+        self.assertEqual((found[ids[0]]["verdict"], found[ids[0]]["by"]), ("日常", "claude"))
+        self.assertEqual((found[ids[1]]["meaning"], found[ids[1]]["made"]), ("另一个意思", ["外号"]))
+        self.assertEqual((found[ids[4]]["meaning"], len(found[ids[4]]["good"])), ("新的讲法", 1))
+        unseen = [row for row in found.values() if row["by"] == collect.RUNS[0]]
+        self.assertEqual(len(unseen), 11)
+        meme = next(row for row in unseen if row["verdict"] == "梗")
+        self.assertEqual((len(meme["good"]), len(meme["literal"]), collect.in_use(meme)), (2, 1, True))
+        aliases, = self.db.execute("select aliases from told where key='说法'").fetchone()
+        self.assertEqual(json.loads(aliases), [ids[3]])
+
     def test_a_plain_word_needs_only_its_verdict_and_maybe_a_meaning(self):
         shown = {"1": {"no": 1, "key": "拿下", "examples": [["lol", "这局拿下"]]}}
         self.assertEqual(collect._answer("1|日常", shown)["meaning"], "")

@@ -17,6 +17,8 @@ a model (docs/COLLECT.md has the plan, what counts as enough, and the rules).
     python tools/collect.py job FILE [--n 300]     the next memes to explain, as a job for a
                                                    model on your computer (local_work.py)
     python tools/collect.py exam FILE [--n 160]    ... and explained ones, to examine models
+    python tools/collect.py check FILE --answers FILE    what of a job's answers to look at
+    python tools/collect.py accept FILE --answers FILE --fixes FILE    ... and take them all
     python tools/collect.py status                 how far it is from enough
     python tools/collect.py export                 memes.jsonl: every meme explained so far
 
@@ -106,6 +108,8 @@ JOB_TEXT = 200  # characters of an encyclopedia's text a local model is given, a
 #                 where it comes from: what it reads costs no usage, only a little time
 JOB_ENTRIES = 3  # encyclopedias' entries it is given for one meme
 JOB_ALIKE = 4  # explained memes with a name like it
+SAMPLE = 0.1  # of the answers two models agree on, the share that is looked at too,
+LEAST_RIGHT = 0.9  # ... and how much of it must be right for the others to be taken unseen
 # What is enough (docs/COLLECT.md): memes explained and seen in use, in all and of each
 # game, and phrases that look like memes but aren't, for a model to learn the difference
 TARGETS = {"all": 3000, "lol": 300, "cs2": 200, "dota2": 100, "valorant": 100, "not": 1000}
@@ -1369,12 +1373,7 @@ def take(db, path, by="claude", work=WORK, log=print):
         except ValueError as error:
             wrong.append(f"{line[:60]}: {error}")
             continue
-        meme = memes[row["key"]]
-        row["name"] = row["name"] or meme["name"]
-        row["home"] = row["home"] or meme["home"]
-        db.execute("insert or replace into told values(:key,:verdict,:name,:aliases,:made,:tone,"
-                   ":about,:home,:source,:meaning,:origin,:english,:good,:literal,:by,:at)",
-                   dict(row, by=by, at=time.strftime("%Y-%m-%d")))
+        _tell(db, dict(row, by=by), memes)
         kept += 1
     db.commit()
     missing = sorted(set(shown) - {line.split("|")[0].strip() for line in answers}, key=int)
@@ -1564,6 +1563,157 @@ def exam(db, path, n=160, models=RUNS, keep=None, log=print):
     _write_job(path, f"考试：{len(items)} 个讲过的梗", items, models, solved, log)
 
 
+# -- checking a job's answers -----------------------------------------------------------------
+
+def _answers(path):
+    """{item's id: {run: answer}} of a job, the ones in the right form."""
+    found = collections.defaultdict(dict)
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue  # an empty line, or one cut off when the window was closed
+            if record["wrong"]:
+                found[record["id"]].pop(record["run"], None)
+            else:
+                found[record["id"]][record["run"]] = record["answer"]
+    return found
+
+
+def agreed(said):
+    """Whether the answers to one question ({run: answer}) say the same: the same verdict, or
+    all something that is no meme, whichever of them; one answer alone agrees with nothing."""
+    verdicts = {answer["verdict"] for answer in said.values()}
+    return len(said) > 1 and (len(verdicts) == 1 or verdicts <= {"术语", "名字", "日常"})
+
+
+def _to_check(job, answers):
+    """A job's items in the order they are looked at: (the ones its models disagree on, a
+    sample of the others, the others)."""
+    items = sorted(job["items"], key=lambda item: _by_chance(item["id"]))
+    unsure = [item for item in items if not agreed(answers.get(item["id"], {}))]
+    others = [item for item in items if agreed(answers.get(item["id"], {}))]
+    size = min(len(others), max(10, round(SAMPLE * len(others))))
+    return unsure, others[:size], others[size:]
+
+
+def _told_short(run, answer):
+    """A model's answer on one line of a page."""
+    kinds = " ".join("，".join(answer[field]) for field in ("made", "tone", "about")
+                     if answer[field])
+    more = "".join(f"（{word}：{answer[field]}）" for field, word in (
+        ("same", "同"), ("source", "来自"), ("origin", "出处")) if answer[field])
+    return f"  {run} {answer['verdict']}{f' [{kinds}]' if kinds else ''} {answer['meaning']}{more}"
+
+
+def check(path, answers_path):
+    """What there is to look at of a job's answers, as a page: first the memes the models
+    disagree on, each to be answered (accept() says how), then a sample of the others, of
+    which only the wrong ones are."""
+    with open(path, encoding="utf-8") as f:
+        job = json.load(f)
+    answers = _answers(answers_path)
+    unsure, sample, others = _to_check(job, answers)
+    page = [f"{len(job['items'])} 个：{len(unsure)} 个说法不一，全看；另外 {len(sample) + len(others)}"
+            f" 个一致，抽 {len(sample)} 个看"]
+    for number, item in enumerate(unsure + sample, 1):
+        if number == len(unsure) + 1:
+            page.append("== 抽查：只写不对的")
+        asked, said = item["question"], answers.get(item["id"], {})
+        page.append(f"#{number} {asked['name']} [{asked['home']}]"
+                    + (f" 单独发{asked['alone']}" if asked["alone"] else ""))
+        page += [f"  {text[:NET_TEXT]}{'…' if len(text) > NET_TEXT else ''}"
+                 for text in asked["encyclopedia"][:1]]
+        page += ["  " + line for line in asked["lines"][:SHOWN if number <= len(unsure) else 2]]
+        shown = sorted(said.items())[:None if number <= len(unsure) else 1]
+        page += [_told_short(run, answer) for run, answer in shown]
+    return "\n".join(page)
+
+
+def accept(db, path, answers_path, fixes_path, log=print):
+    """Take a job's answers. fixes: what was written after reading check()'s page, a line for
+    each meme the models disagree on, and for each wrong one of the sample:
+
+        no|a                the first model is right (or b, ...)
+        no|a|meaning        ... but for the meaning
+        no|verdict|...      neither: an answer as take() has it
+
+    The rest is taken unseen, as the first model said it, when LEAST_RIGHT of the sample is
+    right; else only what was looked at is. Returns how much of the sample was right."""
+    with open(path, encoding="utf-8") as f:
+        job = json.load(f)
+    answers, memes = _answers(answers_path), pool(db)
+    unsure, sample, others = _to_check(job, answers)
+    seen = {str(number): item for number, item in enumerate(unsure + sample, 1)}
+    with open(fixes_path, encoding="utf-8") as f:
+        fixes = dict(line.strip().split("|", 1) for line in f if "|" in line)
+    told, wrong = [], [f"{number}: no such number" for number in fixes if number not in seen]
+    for number, item in seen.items():
+        said, fix = answers.get(item["id"], {}), fixes.get(number)
+        if fix is None and int(number) <= len(unsure):
+            wrong.append(f"{number} {item['question']['name']}: no answer")
+            continue
+        run, _, meaning = (fix or min(said)).partition("|")
+        try:
+            if run in said:
+                answer = dict(said[run], **({"meaning": meaning} if meaning else {}))
+                told.append(_row(item, answer, memes, "claude"))
+            else:
+                told.append(dict(_answer(f"1|{fix}", {"1": {
+                    "key": item["id"], "examples": item["lines"]}}), by="claude"))
+        except ValueError as error:
+            wrong.append(f"{number} {item['question']['name']}: {error}")
+    right = 1 - sum(int(number) > len(unsure) for number in fixes if number in seen) / max(
+        1, len(sample))
+    if wrong:
+        log("nothing taken:\n  " + "\n  ".join(wrong))
+        return right
+    log(f"{right:.0%} of the {len(sample)} looked at are right")
+    if right >= LEAST_RIGHT:
+        models = {run["as"]: run["model"] for run in job["runs"]}
+        for item in others:
+            run, answer = min(answers[item["id"]].items())
+            told.append(_row(item, answer, memes, models[run]))
+    else:
+        log(f"less than {LEAST_RIGHT:.0%}: the other {len(others)} are not taken")
+    for row in told:
+        _tell(db, row, memes)
+    db.commit()
+    log(f"kept {len(told)} of {len(job['items'])}")
+    return right
+
+
+def _row(item, answer, memes, by):
+    """A model's answer as a row of told."""
+    picked = {use: [line for line, label in zip(item["lines"], answer["uses"]) if label == use]
+              for use in USES}
+    row = {field: answer.get(field, "") for field in ("verdict", "meaning", "source", "origin")}
+    row.update({field: ",".join(answer[field]) for field in ("made", "tone", "about")})
+    row.update(key=item["id"], name=item["id"] if "XX" in item["id"] else "", aliases="[]",
+               home="", english="", by=by, same=answer["same"],
+               good=json.dumps(picked["用了"][:SHOWN], ensure_ascii=False),
+               literal=json.dumps(picked["字面"][:SHOWN], ensure_ascii=False))
+    return row
+
+
+def _tell(db, row, memes):
+    """Keep an explanation; another way of writing a meme that was told already becomes an
+    alias of that one."""
+    meme = memes[row["key"]]
+    row = dict(row, name=row["name"] or meme["name"], home=row["home"] or meme["home"],
+               at=time.strftime("%Y-%m-%d"))
+    db.execute("insert or replace into told values(:key,:verdict,:name,:aliases,:made,:tone,"
+               ":about,:home,:source,:meaning,:origin,:english,:good,:literal,:by,:at)", row)
+    first = db.execute("select key, aliases from told where name=? and verdict='梗'",
+                       (row.get("same") or "",)).fetchone()
+    if row["verdict"] == "不收" and first:
+        aliases = json.loads(first[1])
+        if row["name"] not in aliases:
+            db.execute("update told set aliases=? where key=?", (
+                json.dumps(aliases + [row["name"]], ensure_ascii=False), first[0]))
+
+
 # -- how far ----------------------------------------------------------------------------------
 
 def rows(db):
@@ -1639,9 +1789,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Collect memes from encyclopedias and Tieba.")
     parser.add_argument("command", choices=(
         "wiki", "geng", "learned", "tieba", "asked", "heard", "name", "count", "search", "batch",
-        "take", "job", "exam", "status", "export"))
+        "take", "job", "exam", "check", "accept", "status", "export"))
     parser.add_argument("file", nargs="?",
-                        help="name: the names; take: the answers; job, exam, export: where to write")
+                        help="name: the names; take: the answers; check, accept: the job; "
+                             "job, exam, export: where to write")
+    parser.add_argument("--answers", help="check, accept: what the models answered (.jsonl)")
+    parser.add_argument("--fixes", help="accept: what was written after reading check's page")
     parser.add_argument("--dump", help="wiki: the dump's .tar.gz")
     parser.add_argument("--minutes", type=float, default=20)
     parser.add_argument("--n", type=int, help="batch, job, exam: how many memes")
@@ -1689,6 +1842,11 @@ def main(argv=None):
     elif args.command == "exam":
         exam(db, args.file, args.n or 160, args.model or RUNS, args.keep)
         return 0
+    elif args.command == "check":
+        print(check(args.file, args.answers))
+        return 0
+    elif args.command == "accept":
+        accept(db, args.file, args.answers, args.fixes)
     elif args.command == "status":
         status(db)
         return 0
