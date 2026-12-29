@@ -1113,6 +1113,15 @@ class OllamaTest(unittest.TestCase):
         self.assertEqual(again, dict(judging.UNLOOP, num_ctx=judging.CONTEXT))
         self.assertEqual(judging.usage["qwen3.5:9b"]["looped"], 0)
 
+    def test_an_answer_can_be_held_to_a_schema_without_a_penalty_for_repeating_labels(self):
+        ollama, schema = FakeOllama(), {"type": "object"}
+        with mock.patch.object(urllib.request, "urlopen", ollama):
+            judging._ask([], "qwen3.5:9b", tokens=500, schema=schema)
+        self.assertEqual(ollama.bodies[0]["format"], schema)
+        self.assertEqual(ollama.bodies[0]["options"], {
+            "temperature": judging.TEMPERATURE, "num_ctx": judging.LONG_CONTEXT,
+            "num_predict": 500, "presence_penalty": 0})
+
     def test_repeating_itself_again_leaves_the_question_unanswered_not_the_run_stopped(self):
         ollama = FakeOllama(["loop", "loop"])
         with mock.patch.object(urllib.request, "urlopen", ollama):
